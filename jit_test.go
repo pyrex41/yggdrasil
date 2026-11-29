@@ -261,20 +261,27 @@ func TestJitArtifactIsAProgram(t *testing.T) {
 	}
 }
 
-// Isolates communicate through channels in a native slice.
+// Concurrency survives in a native slice: isolates and channels, or `thread` on a
+// release from before them (0.5).  One test, so no release has a skip.
 func TestJitIsolate(t *testing.T) {
+	checkHost(t)
 	port, err := os.ReadFile(filepath.Join(jitCheckout(t), "src", "port", "shen-jit.kl"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(port), "channel.new") {
-		t.Skip("this Shen/JIT release has no channels")
-	}
-	src := filepath.Join(t.TempDir(), "isolate.shen")
 	body := `(define work S -> (channel.send S finished))
 (let R (channel.new 1) _ (isolate.spawn work (channel.sender R))
   (output "~A~%" (channel.receive R)))
 `
+	if !strings.Contains(string(port), "channel.new") {
+		body = `(set done false)
+(define work 0 -> (set done true) N -> (work (- N 1)))
+(thread (freeze (work 1000)))
+(define wait -> (if (value done) finished (wait)))
+(output "~A~%" (wait))
+`
+	}
+	src := filepath.Join(t.TempDir(), "concurrency.shen")
 	if err := os.WriteFile(src, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}

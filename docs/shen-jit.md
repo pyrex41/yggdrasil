@@ -1,6 +1,6 @@
 # Shen/JIT and kernel 43.7
 
-Yggdrasil's kernel is community ShenOSKernel 43.7
+Yggdrasil's default kernel is community ShenOSKernel 43.7
 ([provenance](../KLambda/PROVENANCE.md)), and [Shen/JIT](https://github.com/tizoc/shen-jit)
 is its reference host and a stage-2 target. No change to Shen/JIT is needed.
 

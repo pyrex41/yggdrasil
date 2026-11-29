@@ -9,8 +9,8 @@ Three things are versioned, and they move separately.
 | manifest schema | what a stage-2 builder reads | `manifest-version`, 4 since v0.1.1 |
 
 [`versions.json`](../versions.json) is the one table. The CLI embeds it,
-`scripts/sync-kernel.sh` and `flake.nix` read it, and `versions_test.go` holds the
-tree to it. `yggdrasil kernels` prints it.
+`scripts/sync-kernel.sh` and `flake.nix` read it, and `versions_test.go` checks the
+kernel directories, sets, row statuses and CI host pin against it. `yggdrasil kernels` prints it.
 
 ## Choosing a kernel
 

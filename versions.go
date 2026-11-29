@@ -101,7 +101,11 @@ func requireKernel(outdir, want string) error {
 		return nil
 	}
 	// Leave nothing a builder would pick up.
-	for _, name := range []string{"kernel.kl", "yggdrasil.manifest", "yggdrasil.manifest.txt"} {
+	names := []string{"kernel.kl", "yggdrasil.manifest", "yggdrasil.manifest.txt"}
+	if users, err := manifestUserFiles(outdir); err == nil {
+		names = append(names, users...)
+	}
+	for _, name := range names {
 		os.Remove(filepath.Join(outdir, name))
 	}
 	return fmt.Errorf("--kernel %s: the stage-1 host runs a different kernel; set $YGGDRASIL_HOST or --host to a host on %s", want, want)

@@ -55,6 +55,9 @@
             vendorHash = null;
             subPackages = [ "." ];
             doCheck = false; # the tests need Shen hosts; see checks
+            # The builders are embedded and run as they are; the Linux sandbox
+            # has no /usr/bin/env.
+            postPatch = "patchShebangs builders";
           };
           toolchain = pkgs.buildEnv { name = "yggdrasil-toolchain"; paths = tools pkgs; };
           default = yggdrasil;
