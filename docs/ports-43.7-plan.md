@@ -43,6 +43,13 @@ in one pass, and added namespace export/import/shadow; 43.6 fixed list patterns 
 patterns; 43.7 changed stlib exports and added `read-data` / `eval-data` (matters only if you
 ship stlib).
 
+Found on shen-lua, check yours: 43.5 changed which bucket a key goes in
+(`shen.dict-index` in `dict.kl`). A native `get` / `put` / `unput` / `arity` or native
+dictionary that copies the 43.4 rule disagrees with the kernel code and passes boot. Add a
+test that writes through the kernel path and reads through the native one, and the reverse.
+Also run `regressions/long-forms.shen` from the 43.7 tests: deeply nested forms broke a
+compiler limit there.
+
 ## Yggdrasil builder gate
 
 If the port has a Yggdrasil stage-2 builder (`yggdrasil-build`): it must fail on a
