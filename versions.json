@@ -44,7 +44,39 @@
     }
   },
   "sets": {
-    "43.4": { "host": { "shen-jit": "0.5" }, "targets": {} },
-    "43.7": { "host": { "shen-jit": "0.13" }, "targets": {} }
+    "43.4": {
+      "host": {
+        "shen-jit": "0.5"
+      },
+      "targets": {
+        "go": {
+          "rev": "4b9170562518f22f30924467b2390349091462dc",
+          "hash": "sha256-RaRJjulF85Pxd2cDSbM/IkbZfEwREUrt+5I+Y3YQUNs=",
+          "status": "verified",
+          "runtime_kernel": "43.4",
+          "checked_by": "scripts/parity-gate.sh --targets jit,go,js,lua on 43.4 slices, 10 fixtures, 2026-11-29, macOS arm64"
+        },
+        "lua": {
+          "rev": "9adc64f5e3925fa8613dd5ef966b080366c66beb",
+          "hash": "sha256-aV7+5hodD8QdbFoCCfz+ng0S4OgSzyv/z5BkRRMpwNY=",
+          "status": "verified",
+          "runtime_kernel": "43.4",
+          "checked_by": "scripts/parity-gate.sh --targets jit,go,js,lua on 43.4 slices, 10 fixtures, 2026-11-29, macOS arm64"
+        },
+        "js": {
+          "rev": "272aa9755f521f137d6f0c31af4e690734b3741e",
+          "hash": "sha256-7KLabaSvrnNeXtnlphafJKU2Vn6nMKBg8pyS735SwL4=",
+          "status": "verified",
+          "runtime_kernel": "43.4",
+          "checked_by": "scripts/parity-gate.sh --targets jit,go,js,lua on 43.4 slices, 10 fixtures, 2026-11-29, macOS arm64"
+        }
+      }
+    },
+    "43.7": {
+      "host": {
+        "shen-jit": "0.13"
+      },
+      "targets": {}
+    }
   }
 }
