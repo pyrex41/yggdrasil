@@ -16,6 +16,8 @@ support latest Shen. should all be in ../, clone repo w/ gh as needed"
   Do not touch the primary checkout, other worktrees or `*-k4311` directories.
 - Commit on `kernel-43.7`. **Never push.** No pull requests, issues or comments anywhere,
   and nothing at all on upstream (non-pyrex41) repositories.
+- If the global leak-guard git hook blocks a commit, do not bypass it (`LEAKGUARD_SKIP`,
+  `--no-verify` or editing its patterns). Leave the work staged and report the matched lines.
 - Toolchains come from the port's own flake: `nix develop path:<worktree> -c ...`.
   Several tools are not on PATH.
 - This Mac is shared with other agents and scans every file. Give every long command a
