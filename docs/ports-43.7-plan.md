@@ -1,4 +1,4 @@
-# Move the ports to ShenOSKernel 43.7
+# Add ShenOSKernel 43.7 to the ports, keeping 43.4
 
 Shared brief for the agents doing one port each. Read all of it.
 
@@ -30,8 +30,32 @@ support latest Shen. should all be in ../, clone repo w/ gh as needed"
   `4112f674b3d22a962324564b512bfcc2f9ee90ae`, commit `7b1d1305a4acab575cffda344c6048b14b0e37c7`.
 - Asset `ShenOSKernel-43.7.tar.gz`, SHA-256
   `55911dd95b719aa0eaeff8fbd926fcbbb9cfafab04dc01f6e283750b9461e487`.
-- The port moves to 43.7 as its only kernel. Old port releases remain the 43.4 versions.
-- See how the port moved to 43.4 (`git log`) and follow the same shape.
+- 43.4: tag `shen-43.4`, commit `f34b307b490880eedcfe1f5e5d3cc24ca3d2602e`, asset SHA-256
+  `15e7972e6bf0cd65d37c2eba85750b8839d2dbadda41027eae0c88e5017a2756`.
+- See how the port moved to 43.4 (`git log`).
+
+## Backwards compatibility (the user's requirement; replaces any "43.7 only" reading)
+
+The user: "ideally the ports can be backwards compatable no? at least for what they once
+supported. like everytime new version comes of shen, they should support it and what they did
+before i eman"
+
+- A new kernel is **added**. Nothing the port supports today is dropped: 43.7 and 43.4.
+- Convention, in the port's existing layout: one kernel directory per version
+  (`klambda/<version>/` or the equivalent), and the selection is `SHEN_KERNEL=<version>`:
+  a build variable where the kernel is compiled in, also an environment variable at run
+  time where the port loads kernel KL at boot. Default: 43.7. An unknown version is an
+  error that lists the supported ones.
+- `(version)` reports the selected kernel.
+- Natives, overrides and compiler special cases must be right for **each** kernel. Where
+  they differ, detect the feature in the loaded kernel (for example whether it defines
+  `shen.dict-index`) rather than comparing version strings, so Yggdrasil slices work too.
+- The Yggdrasil builder is certified for both: no warning on either.
+- Adding the next kernel should be a new directory plus one list entry, plus whatever the
+  diff really requires. Document that step in the README. Keep the sync/fetch script
+  checking each archive by hash.
+- Acceptance runs once per kernel: `(version)`, that kernel's own test suite, the port's
+  tests, and the dictionary check. CI covers both.
 
 ## The most important step
 
@@ -55,12 +79,12 @@ compiler limit there.
 If the port has a Yggdrasil stage-2 builder (`yggdrasil-build`): it must fail on a
 `manifest-version` it does not know (current versions: 3 and 4; keep any older ones already
 accepted), and only **warn** on a `kernel-version` it is not certified for. It is certified
-for 43.7. Never hard-reject a kernel version.
+for 43.4 and 43.7. Never hard-reject a kernel version.
 
 ## Acceptance
 
-1. `(version)` prints `43.7`.
-2. The 43.7 archive's own test suite, with pass and fail counts. Do not assume 154.
+1. `(version)` prints the selected kernel; 43.7 by default.
+2. Each archive's own test suite on its kernel, with pass and fail counts. Do not assume 154.
 3. The port's own tests and lint, as its CI runs them.
 4. If Yggdrasil has a target for this port, run its goldens:
    - make a private copy: `git -C ../yggdrasil archive main | tar -x -C <scratch>/ygg`

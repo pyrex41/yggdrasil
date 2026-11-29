@@ -29,10 +29,14 @@ executable can host a shake but cannot build the `jit` target.
 
 ## Support policy
 
-The latest kernel, plus every kernel that the newest release of a supported host
-runs: today 43.7 and 43.4. Only the host must match the slice's kernel. A target on
-another kernel is a row to verify, not a reason to keep a kernel. A kernel leaves
-when no supported host needs it; older Yggdrasil tags remain for anything earlier.
+Support accumulates: a new Shen kernel is added, and nothing already supported is
+dropped. That holds for Yggdrasil and for the ports, from the baseline of 43.4 and
+43.7. Older Yggdrasil tags remain for earlier kernels.
+
+Only the stage-1 host must run the slice's kernel. A target whose runtime is on
+another kernel is a combination to verify, and an unverified one can be wrong
+without saying so: ports on 43.4 build 43.7 slices that lose dictionary keys
+(`tests/dict-natives.shen`), because 43.5 changed which bucket a key goes in.
 
 ## A row's status
 
