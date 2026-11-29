@@ -1,31 +1,41 @@
 name: Shen/JIT compatibility
+# One job per Shen/JIT release in versions.json: a new row is tested without an
+# edit here.
 on:
   push:
   pull_request:
 jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      releases: ${{ steps.list.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          echo "releases=$(jq -c '[.hosts["shen-jit"] | to_entries[] | {version: .key, kernel: .value.kernel}]' versions.json)" >> "$GITHUB_OUTPUT"
   jit:
+    needs: matrix
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        version: ["0.11", "0.12"]
+        include: ${{ fromJSON(needs.matrix.outputs.releases) }}
+    name: jit ${{ matrix.version }} (kernel ${{ matrix.kernel }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
       - name: Build host and target sources
-        shell: bash
-        run: |
-          if [ '${{ matrix.version }}' = 0.11 ]; then
-            sh .github/build-shen-jit.sh "$RUNNER_TEMP/shen-jit"
-          else
-            git clone https://github.com/tizoc/shen-jit.git "$RUNNER_TEMP/shen-jit"
-            git -C "$RUNNER_TEMP/shen-jit" checkout 02c7dd31ff9402c1e00f6bd2823bca591d5ddbb5
-            make -C "$RUNNER_TEMP/shen-jit" deps
-            make -C "$RUNNER_TEMP/shen-jit"
-          fi
+        run: sh .github/build-shen-jit.sh "$RUNNER_TEMP/shen-jit" "${{ matrix.version }}"
       - name: Test host and JIT target
         env:
           YGGDRASIL_HOST: ${{ runner.temp }}/shen-jit/build/shen-jit
           YGGDRASIL_SHEN_JIT_DIR: ${{ runner.temp }}/shen-jit
-        run: go test -count=1 -run 'TestJit|TestKernelIs' ./...
+        run: go test -count=1 -run 'TestJit|TestKernelIs|TestReadDataSlice' ./...
+      - name: 43.4 output matches v0.2.2
+        if: matrix.kernel == '43.4'
+        env:
+          YGGDRASIL_HOST: ${{ runner.temp }}/shen-jit/build/shen-jit
+        run: go test -count=1 -tags golden434 -run TestGolden434 .

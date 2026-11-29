@@ -1,12 +1,14 @@
 \\                                           Yggdrasil
 \\                  descended from Yggdrasil 1.0, (c) Mark Tarver, 3 clause BSD
 \\
-\\ Tree-shaker for Shen programs, targeting the community ShenOSKernel 43.7
-\\ (Shen-Language/shen-sources, tag shen-43.7). See KLambda/PROVENANCE.md.
+\\ Tree-shaker for Shen programs, targeting the community ShenOSKernel
+\\ (Shen-Language/shen-sources) releases vendored under KLambda/; versions.json
+\\ lists them.  See KLambda/PROVENANCE.md.  Notes below that name 43.7 were
+\\ derived on it.
 \\
 \\ Stage 1 (this file): shake a program against that kernel and emit
 \\ minimal KL + a manifest.  Pure Shen against the certified kernel API.
-\\ The reference host is Shen/JIT, on the same 43.7 kernel;
+\\ The reference host is Shen/JIT, on the kernel being shaken;
 \\ any host whose `bootstrap` emits portable KL will do
 \\ (see docs/targets.md).  Other hosts may emit port-internal hooks from
 \\ their bootstrap compiler (see README, host-portability gotcha).  Stage 2
@@ -34,9 +36,10 @@
 \\ here is a kernel-defined global.  The public entry point is explicitly
 \\ dot-qualified instead.
 
-\\ ShenOSKernel-43.7 in shen-cl's boot.lsp order.  Every 43.7 .kl file holds
-\\ only defuns, so the order is not load-bearing for the port; it is the
-\\ order kernel.kl is written in.  This is the SHAKE UNIVERSE: the fifteen
+\\ The kernel is the host's own: KLambda/<(version)>/, one directory per
+\\ kernel in versions.json.  Each .kl file holds only defuns, so the order is
+\\ not load-bearing for the port; it is shen-cl's boot.lsp order, the one
+\\ kernel.kl is written in.  This is the SHAKE UNIVERSE: the fifteen
 \\ core files, dict.kl (the property vector is a shen.dict) and init.kl.
 \\ Deliberately left out, and not vendored: stlib.kl (it needs its own
 \\ stlib.initialise, and port runtimes do not all carry it) and the six
@@ -46,15 +49,19 @@
 \\ KL that bootstrap emits - and which a shaken artifact never calls.  A
 \\ program that calls a stlib or extension function at run time names a
 \\ function the slice does not define; see docs/shake.md.
-\\ Refuse a mixed bootstrap/slice kernel before compiling any user source.
-(if (= (version) "43.7") true
-    (simple-error "Yggdrasil requires a community Shen 43.7 stage-1 host"))
+(set *kernel-version* (version))
 
-(set *kernel* ["KLambda/toplevel.kl" "KLambda/core.kl" "KLambda/sys.kl"
- "KLambda/dict.kl" "KLambda/sequent.kl" "KLambda/yacc.kl" "KLambda/reader.kl"
- "KLambda/prolog.kl" "KLambda/track.kl" "KLambda/load.kl" "KLambda/writer.kl"
- "KLambda/macros.kl" "KLambda/declarations.kl" "KLambda/types.kl"
- "KLambda/t-star.kl" "KLambda/init.kl"])
+(set *kernel-dir* (cn "KLambda/" (cn (value *kernel-version*) "/")))
+
+\\ Refuse a mixed bootstrap/slice kernel before compiling any user source.
+(trap-error (close (open (cn (value *kernel-dir*) "init.kl") in))
+  (/. E (simple-error
+          (cn "Yggdrasil has no kernel " (cn (value *kernel-version*)
+              " to match this stage-1 host (yggdrasil kernels lists them)")))))
+
+(set *kernel* (map (/. F (cn (value *kernel-dir*) (cn F ".kl")))
+  ["toplevel" "core" "sys" "dict" "sequent" "yacc" "reader" "prolog" "track"
+   "load" "writer" "macros" "declarations" "types" "t-star" "init"]))
 
 \\ The call-graph cache is a DERIVED artifact and deliberately does NOT live
 \\ in KLambda/.  It used to, and main.go's go:embed then said `KLambda` --
@@ -79,7 +86,7 @@
 \\ version is in the file name for the one place where it is not: a shake
 \\ run straight from a repo checkout, where a cache an older kernel left
 \\ behind at the root would otherwise load as this kernel's graph.
-(set *callgraph-cache* "callgraph-cache-43.7.shen")
+(set *callgraph-cache* (cn "callgraph-cache-" (cn (value *kernel-version*) ".shen")))
 
 \\ The primitives: special forms plus everything the kernel calls but does
 \\ not define.  Derived mechanically: symbols in call position across
@@ -2067,7 +2074,7 @@
   Dir UserFiles Fns Required Optional Globals NeedsEval Computed NPruned Reaches Cannot InitOrder Strip ->
     (let Sink (open (@s Dir "/yggdrasil.manifest") out)
          W1 (pr-kl-line ["yggdrasil-manifest" 4] Sink)
-         W2 (pr-kl-line ["kernel-version" "43.7"] Sink)
+         W2 (pr-kl-line ["kernel-version" (value *kernel-version*)] Sink)
          W3 (pr-kl-line ["kernel" "kernel.kl"] Sink)
          W4 (pr-kl-line ["init" shen.initialise] Sink)
          W5 (pr-kl-line ["user" | UserFiles] Sink)
@@ -2090,7 +2097,7 @@
   Dir UserFiles Fns Required Optional Globals NeedsEval Computed NPruned Reaches Cannot InitOrder Strip ->
     (let Sink (open (@s Dir "/yggdrasil.manifest.txt") out)
          W1 (pr (make-string "manifest-version=4~%") Sink)
-         W2 (pr (make-string "kernel-version=43.7~%") Sink)
+         W2 (pr (make-string "kernel-version=~A~%" (value *kernel-version*)) Sink)
          W3 (pr (make-string "kernel=kernel.kl~%") Sink)
          W4 (pr (make-string "init=shen.initialise~%") Sink)
          W5 (ygg.mapc (/. F (pr (make-string "user=~A~%" F) Sink)) UserFiles)

@@ -1,12 +1,19 @@
 #!/bin/sh
-# Builds the pinned Shen/JIT release in DIR: DIR/build/shen-jit is the stage-1
-# host, and DIR is what the jit target's builder reads.
+# Builds a Shen/JIT release in DIR: DIR/build/shen-jit is the stage-1 host, and
+# DIR is what the jit target's builder reads.  Without VERSION it builds the pin
+# in shen-jit.ref; with one, that release as versions.json records it.
 #
-#   sh .github/build-shen-jit.sh DIR
+#   sh .github/build-shen-jit.sh DIR [VERSION]
 set -eu
 here=$(dirname "$0")
-version=$(sed -n 's/^version=//p' "$here/shen-jit.ref")
-sha256=$(sed -n 's/^sha256=//p' "$here/shen-jit.ref")
+if [ $# -ge 2 ]; then
+    version=$2
+    sha256=$(python3 -c 'import json, sys
+print(json.load(open(sys.argv[1]))["hosts"]["shen-jit"][sys.argv[2]]["sha256"])' "$here/../versions.json" "$version")
+else
+    version=$(sed -n 's/^version=//p' "$here/shen-jit.ref")
+    sha256=$(sed -n 's/^sha256=//p' "$here/shen-jit.ref")
+fi
 # macOS's sha256sum -c exits 0 on a line it cannot parse, so an empty pin has to
 # be refused here.
 case "$sha256" in

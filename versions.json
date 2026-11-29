@@ -1,0 +1,50 @@
+{
+  "_comment": [
+    "The versions this repository supports. Read by the CLI (embedded), by",
+    "scripts/sync-kernel.sh and by flake.nix.  docs/versions.md explains it.",
+    "A target row is `verified` only when checked_by names what ran;",
+    "otherwise it is `declared` or `unknown`."
+  ],
+  "manifest_version": 4,
+  "default_kernel": "43.7",
+  "kernels": {
+    "43.4": {
+      "tag": "shen-43.4",
+      "commit": "f34b307b490880eedcfe1f5e5d3cc24ca3d2602e",
+      "sha256": "15e7972e6bf0cd65d37c2eba85750b8839d2dbadda41027eae0c88e5017a2756"
+    },
+    "43.7": {
+      "tag": "shen-43.7",
+      "commit": "7b1d1305a4acab575cffda344c6048b14b0e37c7",
+      "sha256": "55911dd95b719aa0eaeff8fbd926fcbbb9cfafab04dc01f6e283750b9461e487"
+    }
+  },
+  "hosts": {
+    "shen-jit": {
+      "0.5": {
+        "kernel": "43.4",
+        "commit": "246e4f9046ae6fdcfee6eb071827577c350ae7c5",
+        "sha256": "a22e578769b68a5ea2a7c247667cb455c6fc1ab0741c7e9b880e878c6abd230a"
+      },
+      "0.11": {
+        "kernel": "43.7",
+        "commit": "406d25c7e239aa96d85717c32941f414d9edf5b3",
+        "sha256": "08c44e320e5be3f5b008a01e90c8595869c5bcbf2cd468ff47bf9000c3b8b210"
+      },
+      "0.12": {
+        "kernel": "43.7",
+        "commit": "02c7dd31ff9402c1e00f6bd2823bca591d5ddbb5",
+        "sha256": "71a895cbebb821413b6f016881bdb7edd69b42735a11b4f30d11a185b0de59d5"
+      },
+      "0.13": {
+        "kernel": "43.7",
+        "commit": "8eef99690ea6c4a1aae7f8996c2232dbc86773c6",
+        "sha256": "6dc45fd9e854d794560e71b93dc32afd3f977471de1da8a38889c373448b35f2"
+      }
+    }
+  },
+  "sets": {
+    "43.4": { "host": { "shen-jit": "0.5" }, "targets": {} },
+    "43.7": { "host": { "shen-jit": "0.13" }, "targets": {} }
+  }
+}

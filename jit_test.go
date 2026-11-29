@@ -78,26 +78,6 @@ func TestJitBuilderRecipe(t *testing.T) {
 	}
 }
 
-// The kernel is what yggdrasil.shen asks a host for, and what the manifest says.
-func TestKernelIs437(t *testing.T) {
-	init, err := os.ReadFile("KLambda/init.kl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(init), `(set *version* "43.7")`) {
-		t.Error(`KLambda/init.kl does not set *version* to "43.7"`)
-	}
-	shaker, err := os.ReadFile("yggdrasil.shen")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{`(= (version) "43.7")`, `["kernel-version" "43.7"]`, `kernel-version=43.7~%`} {
-		if !strings.Contains(string(shaker), want) {
-			t.Errorf("yggdrasil.shen lacks %s", want)
-		}
-	}
-}
-
 var (
 	klDefunRe   = regexp.MustCompile(`\(defun (\S+) \(`)
 	klValueRe   = regexp.MustCompile(`\(value ([^\s()]+)\)`)
@@ -112,7 +92,7 @@ func TestJitNativeOverridesMatchPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	kernel := map[string]bool{}
-	files, err := filepath.Glob("KLambda/*.kl")
+	files, err := filepath.Glob("KLambda/*/*.kl")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,6 +263,13 @@ func TestJitArtifactIsAProgram(t *testing.T) {
 
 // Isolates communicate through channels in a native slice.
 func TestJitIsolate(t *testing.T) {
+	port, err := os.ReadFile(filepath.Join(jitCheckout(t), "src", "port", "shen-jit.kl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(port), "channel.new") {
+		t.Skip("this Shen/JIT release has no channels")
+	}
 	src := filepath.Join(t.TempDir(), "isolate.shen")
 	body := `(define work S -> (channel.send S finished))
 (let R (channel.new 1) _ (isolate.spawn work (channel.sender R))

@@ -26,6 +26,10 @@ if [ ! -f "$SHEN_JIT/src/port/shen-jit.kl" ]; then
     exit 3
 fi
 SHEN_JIT="$(cd "$SHEN_JIT" && pwd)"
+# A release whose lowerer is a single file has its own builder.
+if [ ! -f "$SHEN_JIT/src/lowerer/inline.shen" ]; then
+    SHEN_JIT="$SHEN_JIT" exec "$ROOT/builders/jit/build-pre0.8.sh" "$@"
+fi
 SHEN_JIT_BIN="${SHEN_JIT_BIN:-$SHEN_JIT/build/shen-jit}"
 RUNTIME="$SHEN_JIT/build/runtime"
 LOWER_KL="$SHEN_JIT/build/port/lower.kl"
@@ -75,9 +79,12 @@ if [ ! -f "$WORK/tools/namespaces.shen" ]; then
     sed -i.bak '/^(stage0.namespaces.initialise)$/d' "$WORK/tools/stage0.shen"
 fi
 
+# Support defuns come from the slice's own kernel, not the port's.
+KERNEL="$(sed -n 's/^kernel-version=//p' "$MANIFEST")"
+[ -d "$ROOT/KLambda/$KERNEL" ] || { echo "jit: no kernel '$KERNEL' under $ROOT/KLambda" >&2; exit 1; }
 UNIVERSE=""
 for f in toplevel core sys dict sequent yacc reader prolog track load writer macros declarations types t-star init; do
-    UNIVERSE="$UNIVERSE \"$ROOT/KLambda/$f.kl\""
+    UNIVERSE="$UNIVERSE \"$ROOT/KLambda/$KERNEL/$f.kl\""
 done
 
 "$SHEN_JIT_BIN" eval \
