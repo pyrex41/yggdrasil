@@ -2533,7 +2533,7 @@
 \\ a list somebody had checked.  If you set ygg.*prune-init* by hand on a
 \\ host, you are pruning against shen-go's reads, whatever you then build.
 (set ygg.*port-reads*
-     [*argv* *fresh* *home-directory* *hush* *property-vector* *sterror* *stinput* *stoutput* shen-jit.*at-end* shen-jit.*before-save* shen-jit.*checked* shen-jit.*entry* shen-jit.*free-prolog-vectors* shen-jit.*guards-dead* shen-jit.*input-mark* shen-jit.*isolate* shen-jit.*module-roots* shen-jit.*representations* shen-jit.*startup-datatypes* shen-jit.defined shen-jit.lower.*fixed* shen-jit.lower.*fresh* shen-jit.lower.*inline-depth* shen-jit.module.*library* shen.*datatypes* shen.*gensym* shen.*package* shen.*prolog-memory* shen.*residue* shen.*tc* shen.*userdefs*])
+     [*argv* *fresh* *home-directory* *hush* *property-vector* *sterror* *stinput* *stoutput* shen-jit.*around-typecheck* shen-jit.*at-end* shen-jit.*before-save* shen-jit.*checked* shen-jit.*entry* shen-jit.*free-prolog-vectors* shen-jit.*guards-dead* shen-jit.*input-mark* shen-jit.*isolate* shen-jit.*module-roots* shen-jit.*representations* shen-jit.*startup-datatypes* shen-jit.defined shen-jit.lower.*fixed* shen-jit.lower.*fresh* shen-jit.lower.*inline-depth* shen-jit.module.*library* shen.*datatypes* shen.*gensym* shen.*package* shen.*prolog-memory* shen.*residue* shen.*tc* shen.*userdefs*])
 
 \\ (value V) with a literal V anywhere in a defun's body - unlike
 \\ ygg.io-reads this DOES descend into lambda and freeze, because a defun

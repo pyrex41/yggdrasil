@@ -80,23 +80,33 @@ func TestReadDataModeIsDecidedByDeclarationAndEntryPoints(t *testing.T) {
 // go, skipping when the go builder is not available.
 func goArtifact(t *testing.T, prog string, host []string, full bool) []string {
 	t.Helper()
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skip("no go toolchain")
-	}
+	return readDataArtifact(t, "go", prog, host, full)
+}
+
+// readDataArtifact shakes prog and builds it for target, skipping when that
+// target's port or toolchain is absent.
+func readDataArtifact(t *testing.T, target, prog string, host []string, full bool) []string {
+	t.Helper()
 	builders, err := loadBuilders()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(siblingDir("go", builders["go"]), "cmd", "yggdrasil-build")); err != nil {
-		t.Skip("no sibling shen-go checkout")
+	marker := map[string]string{"go": "cmd/yggdrasil-build", "jit": "src/port/shen-jit.kl"}[target]
+	if _, err := os.Stat(filepath.Join(siblingDir(target, builders[target]), marker)); err != nil {
+		t.Skipf("no sibling %s port checkout", target)
+	}
+	for _, tool := range builders[target].Needs {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("no %s on PATH", tool)
+		}
 	}
 	dir := t.TempDir()
 	if _, err := shakeMode(prog, dir, host, "sub", true, shakeOpts{full: full}); err != nil {
 		t.Fatalf("shake %s (full=%v): %v", prog, full, err)
 	}
-	argv, err := build("go", dir, false)
+	argv, err := build(target, dir, false)
 	if err != nil || argv == nil {
-		t.Fatalf("go build of %s (full=%v): %v", prog, full, err)
+		t.Fatalf("%s build of %s (full=%v): %v", target, prog, full, err)
 	}
 	return argv
 }
@@ -140,7 +150,15 @@ func TestReadDataSliceReadsWhatTheFullKernelReads(t *testing.T) {
 // not trip a refusal.
 func TestReadDataSliceRefusesFormsThatEvaluate(t *testing.T) {
 	host := checkHost(t)
-	argv := goArtifact(t, "tests/read-data.shen", host, false)
+	for _, target := range []string{"go", "jit"} {
+		t.Run(target, func(t *testing.T) {
+			refusesFormsThatEvaluate(t, readDataArtifact(t, target, "tests/read-data.shen", host, false))
+		})
+	}
+}
+
+func refusesFormsThatEvaluate(t *testing.T, argv []string) {
+	t.Helper()
 	for _, tc := range []struct {
 		input, want string
 	}{
