@@ -74,4 +74,5 @@ revision and hash as `declared`. Run the parity gate, then record `checked_by`.
   `lua`). `jit` comes from the host. The others need sibling checkouts.
 - Nix covers Linux and arm64 macOS. Windows uses release binaries.
 - Stage-2 builders live partly in the port repositories; their kernel and manifest
-  checks are theirs.
+  checks are theirs. What was run against which port revision is in
+  [ports-43.7.md](ports-43.7.md).
