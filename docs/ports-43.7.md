@@ -48,6 +48,7 @@ earlier release, so a port is safe for 43.7 only from its merge below.
 | `erlang` | shen-erl#10 | `b8c3501` | verified (1) |
 | `rust` | shen-rust#39 | `8094582` | verified (1); CI checks out v0.2.0 (`23265ee`) |
 | `c` | shen-c#31 | `d64801e` | verified (1); `shen-c.yml` checks out v0.7.0 (`6da7262`) |
+| `scheme` | shen-scheme#15 | `9aa804e` | verified (3), 43.4 and 43.7 |
 | `swift` | shen-swift#13 | `1d92d86` | verified (1) |
 | `joy` | shen-joy#5 | `8930045` | verified for `joy-sum` (1) |
 | `julia` | shen-julia#19 | `cd4990a` | declared (2) |
@@ -55,6 +56,10 @@ earlier release, so a port is safe for 43.7 only from its merge below.
 
 1. The merged file tree is the one in the run above.
 2. The merged tree differs from the one that ran, so the row is not marked verified.
+3. Added after the run above: upstream 0.55 plus `SHEN_KERNEL` selection. On
+   Yggdrasil `9ec4e3a`, 10 of 12 fixtures pass on each kernel; `metaeval` and
+   `read-data-eval` are capability skips, since this target's artifacts cannot
+   evaluate code.
 
 shen-truffle was merged with its CI red: the GraalVM 25.2 download in
 `graalvm/setup-graalvm` fails, on the previous master too. Its CI steps passed
