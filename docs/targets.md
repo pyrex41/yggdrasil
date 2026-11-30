@@ -299,9 +299,9 @@ shen-cl reference, with user KL identical modulo gensym numbering. On 42.2
 this has been re-verified for shen-cl (`kernel-42.2`, the reference), shen-go
 (`kernel-42.2`, on `fib`, `prolog`, `metaeval` and `read-data`), shen-lua
 (`kernel-42.2` checkout, on `fib`) and upstream shen-scheme 0.50 (on `fib`);
-the other rows below are as measured on S42. Whatever the host, it must run
-ShenOSKernel 42.2 itself, or the user KL its `bootstrap` emits comes from a
-different kernel than the slice it is shaken against.
+the other rows below are as measured on S42. Those measurements are history:
+today the shaker loads the kernel vendored for the host's own `(version)` and
+refuses a host whose kernel is not vendored ([versions.md](versions.md)).
 
 The expression is always the same; only the launcher syntax differs. Write
 `SHAKE` for `'(yggdrasil.shake ["prog.shen"] "out")'`.
