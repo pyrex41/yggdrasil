@@ -50,8 +50,8 @@
       },
       "targets": {
         "scheme": {
-          "rev": "0772e251e03bfbd8e5fb5ac34a6721cd2e3b2c7e",
-          "hash": "sha256-O2MqKoMRm/TPJpUvxllxhROay0U/AGqqjKyqIsx8St4=",
+          "rev": "9aa804e94dcaba3af85e277a6e8c8f27668f1bd9",
+          "hash": "sha256-lPQ+fuANcfK2C51Vu4WpDenDCJScGziulTmIHAHT7hk=",
           "status": "verified",
           "runtime_kernel": "43.4",
           "checked_by": "scripts/parity-gate.sh at yggdrasil 9ec4e3a with a checkout of this rev built for 43.4, Shen/JIT 0.5, Chez 10.4.1 running the artifacts, 43.4 slices, 2026-11-30, macOS arm64: 10 of 12 fixtures pass; metaeval and read-data-eval are capability skips"
@@ -85,8 +85,8 @@
       },
       "targets": {
         "scheme": {
-          "rev": "0772e251e03bfbd8e5fb5ac34a6721cd2e3b2c7e",
-          "hash": "sha256-O2MqKoMRm/TPJpUvxllxhROay0U/AGqqjKyqIsx8St4=",
+          "rev": "9aa804e94dcaba3af85e277a6e8c8f27668f1bd9",
+          "hash": "sha256-lPQ+fuANcfK2C51Vu4WpDenDCJScGziulTmIHAHT7hk=",
           "status": "verified",
           "runtime_kernel": "43.7",
           "checked_by": "scripts/parity-gate.sh at yggdrasil 9ec4e3a with a checkout of this rev built for 43.7, Shen/JIT 0.13, Chez 10.4.1 running the artifacts, 43.7 slices, 2026-11-30, macOS arm64: 10 of 12 fixtures pass; metaeval and read-data-eval are capability skips"

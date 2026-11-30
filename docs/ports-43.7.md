@@ -48,7 +48,7 @@ earlier release, so a port is safe for 43.7 only from its merge below.
 | `erlang` | shen-erl#10 | `b8c3501` | verified (1) |
 | `rust` | shen-rust#39 | `8094582` | verified (1); CI checks out v0.2.0 (`23265ee`) |
 | `c` | shen-c#31 | `d64801e` | verified (1); `shen-c.yml` checks out v0.7.0 (`6da7262`) |
-| `scheme` | shen-scheme#15 | `0772e25` | verified (3), 43.4 and 43.7 |
+| `scheme` | shen-scheme#15 | `9aa804e` | verified (3), 43.4 and 43.7 |
 | `swift` | shen-swift#13 | `1d92d86` | verified (1) |
 | `joy` | shen-joy#5 | `8930045` | verified for `joy-sum` (1) |
 | `julia` | shen-julia#19 | `cd4990a` | declared (2) |
