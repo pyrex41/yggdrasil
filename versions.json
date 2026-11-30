@@ -50,11 +50,11 @@
       },
       "targets": {
         "go": {
-          "rev": "4b9170562518f22f30924467b2390349091462dc",
-          "hash": "sha256-RaRJjulF85Pxd2cDSbM/IkbZfEwREUrt+5I+Y3YQUNs=",
-          "status": "declared",
+          "rev": "56bba02706d20e035456507609338a9ec58651b5",
+          "hash": "sha256-99WXTWc0rK2cefa4PpCTi1qsmEcUz+yDZSwmfzwfqrU=",
+          "status": "verified",
           "runtime_kernel": "43.4",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c in nix develop .#set-43_4 (this rev), 43.4 slices, 2026-11-30, macOS arm64: 11 of 12 fixtures pass; dict-natives fails"
+          "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_4 (this rev), 43.4 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
         },
         "lua": {
           "rev": "9adc64f5e3925fa8613dd5ef966b080366c66beb",
@@ -76,7 +76,22 @@
       "host": {
         "shen-jit": "0.13"
       },
-      "targets": {}
+      "targets": {
+        "go": {
+          "rev": "56bba02706d20e035456507609338a9ec58651b5",
+          "hash": "sha256-99WXTWc0rK2cefa4PpCTi1qsmEcUz+yDZSwmfzwfqrU=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_7 (this rev), 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "lua": {
+          "rev": "e61517a1e39cb7ca774b56135db3e3146c15a62e",
+          "hash": "sha256-VQ0DU/0LX/9BNHXdx8SlzEWAO5D6rKdgAnc+4RyK+xY=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_7 (this rev), 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        }
+      }
     }
   }
 }

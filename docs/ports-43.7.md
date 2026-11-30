@@ -3,8 +3,8 @@
 Integration run of 2026-11-30, macOS arm64: `scripts/parity-gate.sh --min-targets 1`
 at Yggdrasil `9a38f2c`, one run per target and kernel, in a clean environment.
 Hosts: Shen/JIT 0.13 (43.7 slices) and 0.5 (43.4 slices). Each port is its local
-`kernel-43.7` branch. **None of these commits is pushed**, so `versions.json` and the
-CI pins do not name them yet.
+`kernel-43.7` branch. The revisions below are the ones that ran; merged revisions follow in
+[Merged and pinned](#merged-and-pinned).
 
 | target | port | revision in the run | 43.7 | 43.4 |
 |---|---|---|---|---|
@@ -32,17 +32,31 @@ work), Linux, Windows, and any CI.
 
 The previously pinned releases on 43.4 slices, same Yggdrasil commit: lua `9adc64f`
 (from `.#set-43_4`) and js `272aa97` pass 12/12. **go `4b91705`, the current 43.4
-pin, fails `dict-natives`** and stays broken for such programs until the shen-go
-branch is merged and pinned.
+pin, fails `dict-natives`** and is replaced below.
 
-## Rollout order
+## Merged and pinned
 
-`tests/dict-natives.shen` fails on a 43.7 slice with the ports' released versions, so
-the order matters:
+As of 2026-11-30. `tests/dict-natives.shen` fails on a 43.7 slice built by a port's
+earlier release, so a port is safe for 43.7 only from its merge below.
 
-1. Review, push and merge each port branch.
-2. Record the merged revisions: `scripts/pin-target.sh`, `.github/shen-go.ref`,
-   `.github/shen-rust.ref` (and the `v0.1.2` assertion in `rust_test.go` and
-   `shen-rust.yml`), the `shen-c.yml` ref, `parity-gate.yml`.
-3. Run Yggdrasil CI, then merge Yggdrasil.
-4. Update Bifrost's `adapters.json` (kernel fields, install refs and notes).
+| target | merged | revision | pinned in `versions.json` |
+|---|---|---|---|
+| `go`, `kl` | shen-go#69 | `56bba02` | 43.4 and 43.7, run from the Nix sets: 12/12 |
+| `lua` | shen-lua#105 | `e61517a` | 43.7, run from the Nix set: 12/12 (43.4 stays on `9adc64f`) |
+| `lisp` | shen-cl#35 | `2b0e305` | not yet |
+| `erlang` | shen-erl#10 | `b8c3501` | not yet |
+| `rust` | shen-rust#39 | `8094582` | not yet; CI still checks out v0.1.2 |
+| `swift` | shen-swift#13 | `1d92d86` | not yet |
+| `joy` | shen-joy#5 | `8930045` | not yet |
+
+Each of those merges has the same file tree as the branch head that was pushed.
+`js`, `julia`, `c` and `truffle` are not merged. Until `js` is, a 43.7 `js` build
+from ShenScript's default branch can lose dictionary keys.
+
+## Remaining
+
+1. Merge the other four ports.
+2. Pin the rest with `scripts/pin-target.sh`, and move `.github/shen-rust.ref` (with
+   the `v0.1.2` assertion in `rust_test.go` and `shen-rust.yml`) and the `shen-c.yml`
+   ref.
+3. Update Bifrost's `adapters.json` (kernel fields, install refs and notes).

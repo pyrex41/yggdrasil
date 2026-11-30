@@ -49,4 +49,8 @@
 # Moved 2026-11-09 to shen-go v1.8.0 (4b91705, the merge of pyrex41/shen-go#68).
 # Previous pin:
 #   b50c3011c1f624cba75c1f48dd3741ee4f09d3fb
-4b9170562518f22f30924467b2390349091462dc
+# Moved 2026-11-30 to 56bba02, the merge of pyrex41/shen-go#69: kernel 43.7
+# with 43.4 kept, and native dictionaries that follow the loaded kernel's bucket
+# rule (4b91705 loses dictionary keys on 43.7 slices). Previous pin:
+#   4b9170562518f22f30924467b2390349091462dc
+56bba02706d20e035456507609338a9ec58651b5
