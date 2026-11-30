@@ -39,24 +39,31 @@ pin, fails `dict-natives`** and is replaced below.
 As of 2026-11-30. `tests/dict-natives.shen` fails on a 43.7 slice built by a port's
 earlier release, so a port is safe for 43.7 only from its merge below.
 
-| target | merged | revision | pinned in `versions.json` |
+| target | merged | revision | `versions.json` 43.7 row |
 |---|---|---|---|
-| `go`, `kl` | shen-go#69 | `56bba02` | 43.4 and 43.7, run from the Nix sets: 12/12 |
-| `lua` | shen-lua#105 | `e61517a` | 43.7, run from the Nix set: 12/12 (43.4 stays on `9adc64f`) |
-| `lisp` | shen-cl#35 | `2b0e305` | not yet |
-| `erlang` | shen-erl#10 | `b8c3501` | not yet |
-| `rust` | shen-rust#39 | `8094582` | not yet; CI still checks out v0.1.2 |
-| `swift` | shen-swift#13 | `1d92d86` | not yet |
-| `joy` | shen-joy#5 | `8930045` | not yet |
+| `go`, `kl` | shen-go#69, released v1.9.0 | `56bba02` | verified from the Nix sets, 43.4 and 43.7 |
+| `lua` | shen-lua#105, released v0.14.0 | `e61517a` | verified from the Nix set (43.4 stays on `9adc64f`) |
+| `lisp` | shen-cl#35 | `2b0e305` | verified (1) |
+| `js` | ShenScript#21 | `81c2959` | verified (1) |
+| `erlang` | shen-erl#10 | `b8c3501` | verified (1) |
+| `rust` | shen-rust#39 | `8094582` | verified (1); CI still checks out v0.1.2 |
+| `c` | shen-c#31 | `d64801e` | verified (1); `shen-c.yml` still checks out `7297406` |
+| `swift` | shen-swift#13 | `1d92d86` | verified (1) |
+| `joy` | shen-joy#5 | `8930045` | verified for `joy-sum` (1) |
+| `julia` | shen-julia#19 | `cd4990a` | declared (2) |
+| `truffle` | shen-truffle#10 | `a3cda85` | declared (2) |
 
-Each of those merges has the same file tree as the branch head that was pushed.
-`js`, `julia`, `c` and `truffle` are not merged. Until `js` is, a 43.7 `js` build
-from ShenScript's default branch can lose dictionary keys.
+1. The merged file tree is the one in the run above.
+2. The merged tree differs from the one that ran, so the row is not marked verified.
+
+shen-truffle was merged with its CI red: the GraalVM 25.2 download in
+`graalvm/setup-graalvm` fails, on the previous master too. Its CI steps passed
+locally on both kernels, including the native build, with GraalVM CE 25.2.4 from
+Nix on macOS arm64.
 
 ## Remaining
 
-1. Merge the other four ports.
-2. Pin the rest with `scripts/pin-target.sh`, and move `.github/shen-rust.ref` (with
-   the `v0.1.2` assertion in `rust_test.go` and `shen-rust.yml`) and the `shen-c.yml`
-   ref.
+1. Fix shen-truffle's GraalVM download in CI.
+2. Move `.github/shen-rust.ref` (with the `v0.1.2` assertion in `rust_test.go` and
+   `shen-rust.yml`) and the `shen-c.yml` ref.
 3. Update Bifrost's `adapters.json` (kernel fields, install refs and notes).

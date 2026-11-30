@@ -90,6 +90,67 @@
           "status": "verified",
           "runtime_kernel": "43.7",
           "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_7 (this rev), 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "lisp": {
+          "rev": "2b0e30563964838b21ea85c00e737956c6da8537",
+          "hash": "sha256-dxVWGofCU2NmtdTPXIaEZe8i1Ujn4lhWPE7k78XMdeo=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (9d9c115), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "js": {
+          "rev": "81c2959fbd75d47e651da57f00dc05ac57be9f66",
+          "hash": "sha256-YP1GidRf+bus0ObsCG04k+ZKDnZ0kTRdbgy6Dsy+BlQ=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (7a97a5e), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "erlang": {
+          "rev": "b8c3501c2566df0692444a1cbd9fbf5d6254de6e",
+          "hash": "sha256-Dv/uZ5dzgic4UaC5JmODYP+KeE7HUSxl2LRIHwLGVgE=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (8f83d44), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "rust": {
+          "rev": "80945822b903c014a0f3b79512d57e60d430f831",
+          "hash": "sha256-28elUekQ8jThq/eFUcSdqQ+7L+SFOuTN3wH2XnQS/sw=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (0e170f9), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "c": {
+          "rev": "d64801e838a05e895365d330b85a666834e900da",
+          "hash": "sha256-QECC4H1zyjMMLzR7N6L3N6Zxrmu5KvmBTuXBvwcGNnk=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (59ad3e2), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "swift": {
+          "rev": "1d92d867f8ea62003358b294d80da5bef58aa862",
+          "hash": "sha256-aH+CHZMgIbkd2tpW11ArxSCAanbZLoCyA5YmceimTgM=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (216346c), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        },
+        "julia": {
+          "rev": "cd4990ad9c3578f6a62d10beedcbad367facd7ff",
+          "hash": "sha256-eKRYztK9Qi3e1pUoiOkFf6Jx1xN8qzpV1h+gNjf8kGo=",
+          "status": "declared",
+          "runtime_kernel": "43.7"
+        },
+        "truffle": {
+          "rev": "a3cda85d42abc6a4681c9b08f0b0cec189495ab8",
+          "hash": "sha256-Ns1m+TTQafO3WF77z3iKesRMnAeqmw0oy0hDVbmwj9o=",
+          "status": "declared",
+          "runtime_kernel": "43.7"
+        },
+        "joy": {
+          "rev": "89300451c2f214dfda6586a00c8c10fc800d1c57",
+          "hash": "sha256-j4+cfOARdfILNoTqaq0jUP85Vh6f/cYM0NuGzrmGSQY=",
+          "status": "verified",
+          "runtime_kernel": "43.7",
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (9cbce8d), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: joy-sum, the one fixture this bounded target accepts, passes"
         }
       }
     }
