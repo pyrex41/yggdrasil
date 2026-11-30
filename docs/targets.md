@@ -49,7 +49,7 @@ Paths below are relative to the sibling port checkout unless they start with
 | `kl` | `go build ./cmd/kl` in the shen-go checkout, then `yggdrasil program-file` concatenates `kernel.kl`, `(shen.initialise)` and the user files into one KL stream | the slice run directly on shen-go's bare KLambda VM, no stage-2 compiler in between | |
 | `lisp` | `builders/lisp/build.sh <dir> <exe>` (`LISP_IMPL=sbcl\|clisp\|ecl`, `SHEN_CL`) | saved image, or a linked executable under ECL | SBCL 2.6.8 ~121 MB, ~25 ms, or ~11.5 MB and ~0.22 s with `YGGDRASIL_SBCL_COMPRESSION=1`; CLISP ~7.8 MB, ECL ~620 KB plus libecl (S42-era figures, not re-measured) |
 | `lua` | `luajit shen-lua/bin/yggdrasil-build.lua <dir> <out.lua>` | self-contained `.lua` | ~350 KB, ~20 ms |
-| `rust` | `cargo run --release -p yggdrasil-build -- <dir> <outdir>` in shen-rust v0.1.2, then `cargo build --release` | static binary. Eval-free shakes link with no default features. The same scaffold builds `wasm32-wasip1` | ~0.9 MB, ~2.7 ms native. Wasm after `wasm-opt -Oz` ~266 KB (~81 KB brotli), ~8.1 ms in Node |
+| `rust` | `cargo run --release -p yggdrasil-build -- <dir> <outdir>` in shen-rust v0.2.0, then `cargo build --release` | static binary. Eval-free shakes link with no default features. The same scaffold builds `wasm32-wasip1` | ~0.9 MB, ~2.7 ms native. Wasm after `wasm-opt -Oz` ~266 KB (~81 KB brotli), ~8.1 ms in Node |
 | `scheme` | `builders/scheme/build.sh <dir> <outdir>` (`SHEN_SCHEME`) | Scheme program dir plus a `run` launcher (`chez --script`), compiled with shen-scheme's own `kl->scheme`; overridden kernel functions (`pr`, `shen.char-stoutput?`, dict ops) come from its `overrides.scm`, exactly as its own build does. The artifact carries no KL-to-Scheme compiler, so a `needs-eval=true` slice is refused as a capability SKIP (exit 3) | ~100 KB plus Chez; ~0.4 s (compiles at load) |
 | `swift` | `builders/swift/build.sh <dir> <outdir>` (`SHEN_SWIFT`) | the slice plus a `run` launcher driving the shen-swift tree-walking interpreter in `--shaken` mode | |
 | `truffle` | `mvn -DskipTests package` in shen-truffle, then `java -jar target/yggdrasil-builder.jar --format jvm --runtime target/shen-truffle.jar <dir> <out>` | relocatable JVM application at `app-truffle/bin/shen-truffle` | |
@@ -88,10 +88,10 @@ kernel against the full 2,500-line one.
 
 A target whose tools are absent is skipped rather than failed.
 
-### The `rust` target, shen-rust v0.1.2
+### The `rust` target, shen-rust v0.2.0
 
 The checkout is the commit in [`.github/shen-rust.ref`](../.github/shen-rust.ref)
-(`c8e3f0aa30897e377f14e929e2183ac47e37de9b`, tag `v0.1.2`), via
+(`23265ee7825197b091055cd3fbdedcb79c207bc8`, tag `v0.2.0`), via
 `YGGDRASIL_SHEN_RUST_DIR` or `../shen-rust`. The recipe runs
 `cargo run --release -p yggdrasil-build` there. The generated crate
 path-depends on that checkout. Feature flags stay the builder's:
@@ -102,7 +102,7 @@ adds `interpreter` only. The recipe does not pass `--full`.
 `boot_aot_slice` registers `value/or`, `<-address/or` and `<-vector/or`
 before kernel top-level forms and `shen.initialise`. The generated `main`
 calls `boot_aot_slice` and does not install those overrides itself.
-`(port)` and `(release)` follow the crate version and report `0.1.2`.
+`(port)` and `(release)` follow the crate version and report `0.2.0`.
 
 On wasm32 the generated entry calls `run` directly. The 1 GB stack thread
 is `#[cfg(not(target_arch = "wasm32"))]`. `*home-directory*` is `"/"` when
@@ -110,7 +110,8 @@ the host has no process cwd.
 
 `tests/fib.shen` (81 kernel functions), measured 2026-11-11 on x86-64
 Linux, rustc 1.99.1, best of five. The 0.1.1 column is the same fixture
-and machine from 2026-11-10:
+and machine from 2026-11-10. Both are 43.4 releases; 0.2.0 has not been
+measured:
 
 | artifact | v0.1.2 | v0.1.1 |
 |---|---:|---:|

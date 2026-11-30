@@ -328,7 +328,7 @@
     "run_impl": "shen-rust",
     "dir_env": "YGGDRASIL_SHEN_RUST_DIR",
     "_comment": [
-      "Pinned checkout: .github/shen-rust.ref (shen-rust v0.1.2).",
+      "Pinned checkout: .github/shen-rust.ref (shen-rust v0.2.0).",
       "Feature selection is yggdrasil-build's, not this recipe's: an",
       "eval-free manifest (cannot-reach=eval or needs-eval=false) gets",
       "default-features = false; needs-eval=true gets interpreter only;",
