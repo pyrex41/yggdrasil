@@ -10,10 +10,10 @@ import (
 	"testing"
 )
 
-// shen-rust v0.1.2, the commit .github/shen-rust.ref names.
-const shenRustV012 = "c8e3f0aa30897e377f14e929e2183ac47e37de9b"
+// shen-rust v0.2.0, the commit .github/shen-rust.ref names.
+const shenRustPin = "23265ee7825197b091055cd3fbdedcb79c207bc8"
 
-func TestRustPinIsV012(t *testing.T) {
+func TestRustPinMatchesCheckout(t *testing.T) {
 	dir := rustCheckout(t)
 	out, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
 	if err != nil {
@@ -21,15 +21,15 @@ func TestRustPinIsV012(t *testing.T) {
 	}
 	head := strings.TrimSpace(string(out))
 	pin := rustPinSHA(t)
-	if head != pin || head != shenRustV012 {
-		t.Fatalf("checkout %s, pin file %s, v0.1.2 %s", head, pin, shenRustV012)
+	if head != pin || head != shenRustPin {
+		t.Fatalf("checkout %s, pin file %s, v0.2.0 %s", head, pin, shenRustPin)
 	}
 	cargo, err := os.ReadFile(filepath.Join(dir, "Cargo.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(cargo), `version = "0.1.2"`) {
-		t.Fatal("workspace Cargo.toml is not version 0.1.2")
+	if !strings.Contains(string(cargo), `version = "0.2.0"`) {
+		t.Fatal("workspace Cargo.toml is not version 0.2.0")
 	}
 	boot, err := os.ReadFile(filepath.Join(dir, "crates", "shen-rust", "src", "interp", "boot.rs"))
 	if err != nil {
@@ -78,7 +78,7 @@ func TestRustEvalFreeFibNativeAndWasm(t *testing.T) {
 	}
 	mainSrc := mustRead(t, filepath.Join(scaffold, "src", "main.rs"))
 	if strings.Contains(mainSrc, "register_hot_overrides") {
-		t.Fatal("generated main still patches boot with register_hot_overrides; v0.1.2 does that inside boot_aot_slice")
+		t.Fatal("generated main still patches boot with register_hot_overrides; boot_aot_slice does that since v0.1.2")
 	}
 	if !strings.Contains(mainSrc, "boot::boot_aot_slice") {
 		t.Fatal("eval-free scaffold did not call boot_aot_slice")
@@ -185,7 +185,7 @@ func TestRustPortAndRelease(t *testing.T) {
 		t.Fatalf("rust build: argv=%v err=%v", argv, err)
 	}
 	stdout := runCmd(t, argv[0], argv[1:]...)
-	if stdout != "port 0.1.2\nrelease 0.1.2\n" {
+	if stdout != "port 0.2.0\nrelease 0.2.0\n" {
 		t.Fatalf("stdout = %q", stdout)
 	}
 }

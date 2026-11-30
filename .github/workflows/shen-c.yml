@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: pyrex41/shen-c
-          ref: 7297406a3113e3fce83ebfd5127d2fe3a082683b  # pyrex41/shen-c#29 merge, kernel 43.4
+          ref: 6da7262046568c2ba57a273f8a6346f5d32404d9  # v0.7.0, kernel 43.7
           path: shen-c
       - uses: actions/setup-go@v5
         with:
