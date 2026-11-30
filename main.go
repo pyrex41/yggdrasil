@@ -63,8 +63,8 @@ import (
 // TestEmbeddedTreeHasNoGeneratedCache covers the same property for the other
 // two trees, which have no generator writing into them.
 //
-//go:embed yggdrasil.shen builders.json
-//go:embed KLambda/*.kl KLambda/LICENSE KLambda/PROVENANCE.md
+//go:embed yggdrasil.shen builders.json versions.json
+//go:embed KLambda/*/*.kl KLambda/*/LICENSE KLambda/PROVENANCE.md
 //go:embed Primitives
 //go:embed builders
 var embedded embed.FS
@@ -238,9 +238,9 @@ func yggRoot() (string, error) {
 // ---- host (stage 1) ----
 
 // defaultHost resolves the stage-1 host launcher argv, or nil. Preference:
-// $YGGDRASIL_HOST / $BIFROST_SHEN_JIT, then sibling shen-jit. A host must run the
-// slice's own kernel, ShenOSKernel 43.7, which yggdrasil.shen checks; the other
-// ports are stage-2 targets until they move to it.
+// $YGGDRASIL_HOST / $BIFROST_SHEN_JIT, then sibling shen-jit. The host's kernel
+// is the slice's kernel; yggdrasil.shen refuses one not vendored under KLambda/
+// (versions.json lists them).
 func defaultHost() []string {
 	for _, env := range []string{"YGGDRASIL_HOST", "BIFROST_SHEN_JIT"} {
 		if v := os.Getenv(env); v != "" {
@@ -326,7 +326,7 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 	}
 	if host == nil {
 		// Exit 3: nothing is wrong with the program, this machine just cannot check it.
-		return "", capabilityError{message: "no Shen host launcher found. Set $YGGDRASIL_HOST (or $BIFROST_SHEN_JIT) to a Shen 43.7 launcher, e.g.\n  YGGDRASIL_HOST=/path/to/shen-jit/build/shen-jit yggdrasil shake .."}
+		return "", capabilityError{message: noHost("shake")}
 	}
 	prog, _ = filepath.Abs(prog)
 	outdir, _ = filepath.Abs(outdir)
@@ -454,7 +454,7 @@ func runCheck(prog string, host []string, evalStyle string) (out, ver string, ok
 		host = defaultHost()
 	}
 	if host == nil {
-		return "", "", false, fmt.Errorf("no Shen host launcher found. Set $YGGDRASIL_HOST (or $BIFROST_SHEN_JIT) to a Shen 43.7 launcher, e.g.\n  YGGDRASIL_HOST=/path/to/shen-jit/build/shen-jit yggdrasil check ...")
+		return "", "", false, errors.New(noHost("check"))
 	}
 	prog, _ = filepath.Abs(prog)
 	if _, statErr := os.Stat(prog); statErr != nil {
@@ -1098,7 +1098,7 @@ func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil <shake|build|run|check|why|facts|trace-check|parity|lower|lower-check|scip-check|contract|targets> ...")
+		fmt.Fprintln(os.Stderr, "usage: yggdrasil <shake|build|run|check|why|facts|trace-check|parity|lower|lower-check|scip-check|contract|targets|kernels> ...")
 		return 2
 	}
 	cmd, rest := args[0], args[1:]
@@ -1119,6 +1119,8 @@ func run(args []string) int {
 			fmt.Printf("%-6s runs on %-10s needs %s\n", t, b.RunImpl, strings.Join(b.Needs, ", "))
 		}
 		return 0
+	case "kernels":
+		return cmdKernels()
 	case "shake", "build", "run":
 		return cmdStage(cmd, rest)
 	case "check":
@@ -1162,6 +1164,7 @@ func cmdStage(cmd string, rest []string) int {
 	hostFlag := fs.String("host", "", `stage-1 host launcher (e.g. "node /p/shen.js"); default: shen-jit`)
 	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the shake expr (sub | positional)")
 	target := fs.String("target", "", "stage-2 target: one of the entries in builders.json, which `yggdrasil targets` lists (naming them here too is a second copy that goes stale, and did)")
+	kernel := fs.String("kernel", "", "require the slice to be on this kernel (see yggdrasil kernels); the stage-1 host decides it")
 	web := fs.Bool("web", false, "with --target js: emit a browser-safe ES module (passes --web to ShenScript's builder)")
 	typecheck := fs.Bool("typecheck", false, "typecheck PROG under (tc +) on the host before shaking; failure aborts with no artifacts, success is recorded as typechecked= in the manifest")
 	trace := fs.Bool("trace", false, "weave runtime call tracing into the emitted KL: every defun records its entry and every (value V) its read, to ./"+traceFileName+" at run time (see yggdrasil trace-check)")
@@ -1170,7 +1173,7 @@ func cmdStage(cmd string, rest []string) int {
 	noShake := fs.Bool("no-shake", false, "emit the FULL program (every kernel defun, the eval-capable initialiser, no trimming) instead of the shaken slice; the manifest records shaken=false. The reference build for scip-check")
 	// Allow flags after the PROG/OUTDIR positionals (Go's flag stops at the
 	// first non-flag token otherwise).
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "target")); err != nil {
+	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "target", "kernel")); err != nil {
 		return 2
 	}
 	// The whole mode of this stage-1 run, decided once, here, and passed to
@@ -1222,6 +1225,10 @@ func cmdStage(cmd string, rest []string) int {
 			fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 			return shakeExitCode(err)
 		}
+		if err := requireKernel(out, *kernel); err != nil {
+			fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+			return 1
+		}
 		if *typecheck {
 			if err := appendTypecheckManifest(out, host, checkedKernel); err != nil {
 				fmt.Fprintln(os.Stderr, "yggdrasil: recording typecheck in manifest:", err)
@@ -1248,6 +1255,10 @@ func cmdStage(cmd string, rest []string) int {
 	if _, err := shakeMode(prog, outdir, host, *evalStyle, true, opts); err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 		return shakeExitCode(err)
+	}
+	if err := requireKernel(outdir, *kernel); err != nil {
+		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+		return 1
 	}
 	if *typecheck {
 		abs, _ := filepath.Abs(outdir)
@@ -1354,7 +1365,7 @@ func runWhy(prog string, target string, host []string, evalStyle string) (string
 		host = defaultHost()
 	}
 	if host == nil {
-		return "", fmt.Errorf("no Shen host launcher found. Set $YGGDRASIL_HOST (or $BIFROST_SHEN_JIT) to a Shen 43.7 launcher, e.g.\n  YGGDRASIL_HOST=/path/to/shen-jit/build/shen-jit yggdrasil why ...")
+		return "", errors.New(noHost("why"))
 	}
 	prog, _ = filepath.Abs(prog)
 	if _, statErr := os.Stat(prog); statErr != nil {
@@ -1456,7 +1467,7 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 		host = defaultHost()
 	}
 	if host == nil {
-		return "", fmt.Errorf("no Shen host launcher found. Set $YGGDRASIL_HOST (or $BIFROST_SHEN_JIT) to a Shen 43.7 launcher, e.g.\n  YGGDRASIL_HOST=/path/to/shen-jit/build/shen-jit yggdrasil facts ...")
+		return "", errors.New(noHost("facts"))
 	}
 	prog, _ = filepath.Abs(prog)
 	outdir, _ = filepath.Abs(outdir)

@@ -27,6 +27,6 @@ path = "pybin/hatch_build.py"
 # Ship the Go sources + everything the binary embeds, so the wheel builds from
 # an sdist / git checkout (the gitignored callgraph cache regenerates at runtime).
 include = [
-  "pybin", "go.mod", "*.go", "yggdrasil.shen", "builders.json",
+  "pybin", "go.mod", "*.go", "yggdrasil.shen", "builders.json", "versions.json",
   "KLambda", "Primitives", "builders", "README.md",
 ]

@@ -187,6 +187,21 @@
   [N | Ns] -> N where (element? N Ns)
   [_ | Ns] -> (yggdrasil.jit.duplicate Ns))
 
+\\ A read-data slice replaces the kernel functions through which the reader
+\\ evaluates with ones raising an error that starts "yggdrasil read-data:"
+\\ (*read-data-cuts* in yggdrasil.shen).  Where the port overrides one of those,
+\\ the slice's refusal must win, or the artifact reads on where it promised to
+\\ raise.  The message is how the builder knows one, so the names stay in one
+\\ place.
+(define yggdrasil.jit.refusal?
+  (@s "yggdrasil read-data:" _) -> true
+  [X | Y] -> (or (yggdrasil.jit.refusal? X) (yggdrasil.jit.refusal? Y))
+  _ -> false)
+
+(define yggdrasil.jit.overridden?
+  PortT D -> (and (cons? (yggdrasil.jit.lookup PortT (yggdrasil.jit.name D)))
+                  (not (yggdrasil.jit.refusal? D))))
+
 (define yggdrasil.jit.build-checked
   Slice Users Eval PortFiles Universe Out
   -> (let UForms (mapcan (/. U (yggdrasil.jit.read (cn Slice (cn "/" U)))) Users)
@@ -219,9 +234,9 @@
           Slicing (map (/. N (shen.dict-> Kept N [N]))
                        (append (yggdrasil.jit.names KDs) (yggdrasil.jit.names UDs)))
           Stubbed (map (/. N (shen.dict-> Kept N [N])) (yggdrasil.jit.names Stubs))
-          Overrides (stage0.filter (/. D (cons? (yggdrasil.jit.lookup PortT (yggdrasil.jit.name D)))) KDs)
+          Overrides (stage0.filter (/. D (yggdrasil.jit.overridden? PortT D)) KDs)
           Replaced (map (/. D (yggdrasil.jit.lookup PortT (yggdrasil.jit.name D))) Overrides)
-          KRest  (stage0.filter (/. D (not (cons? (yggdrasil.jit.lookup PortT (yggdrasil.jit.name D))))) KDs)
+          KRest  (stage0.filter (/. D (not (yggdrasil.jit.overridden? PortT D))) KDs)
           KIndex (yggdrasil.jit.index KTops 0)
           UIndex (yggdrasil.jit.index UTops (length KTops))
           Tops   (append KIndex UIndex)

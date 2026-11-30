@@ -35,7 +35,9 @@ for f in "${USER_KLS[@]}"; do
 done
 
 echo "yggdrasil/erlang: building shen-erl runtime ..." >&2
-make -C "$SHEN_ERL" >&2
+# Only the compiler and runtime are used. A bare make would also rebuild the
+# port's whole kernel in the checkout.
+make -C "$SHEN_ERL" erlc-compile >&2
 
 mkdir -p "$OUT/bin" "$OUT/ebin"
 cp "$SHEN_ERL/bin/shen-erl" "$OUT/bin/shen-erl"

@@ -42,6 +42,7 @@ on:
       - "yggdrasil.shen"
       - "main.go"
       - "KLambda/**"
+      - "versions.json"
       - ".github/workflows/analysis-oracle.yml"
       - ".github/shen-jit.ref"
       - ".github/build-shen-jit.sh"

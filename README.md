@@ -26,14 +26,15 @@ checkout; set `YGGDRASIL_HOST` to any Shen launcher to override. Stage 2 needs
 the target port as a sibling checkout (`../shen-go`, `../shen-lua`, and so on)
 or a `YGGDRASIL_SHEN_<PORT>_DIR` variable pointing at one.
 
-The host must run the same community kernel as the vendored slice,
-ShenOSKernel 43.7, and the shaker refuses any other.
-[Shen/JIT](https://github.com/tizoc/shen-jit) is the reference host; versions 0.11 and 0.12 use this kernel. Its release archives
-are a single executable. Other stage-1 hosts need kernel 43.7; stage-2
-compatibility must be checked separately. Stage-2 targets also need the public
-`char-stream?`, `read-unit-string`, and `write-string` interfaces.
-[`docs/shen-jit.md`](docs/shen-jit.md) records the 43.7 support and earlier checks on 43.4 and 43.2, and
-[`docs/shen-cl-43.1.md`](docs/shen-cl-43.1.md) the earlier move to 43.1.
+The shake is on the host's own kernel. ShenOSKernel 43.7 (the default) and 43.4
+are supported; `yggdrasil kernels` lists them with their hosts, and `--kernel`
+asserts one. [`docs/versions.md`](docs/versions.md) covers version sets, Nix and
+the support policy. [Shen/JIT](https://github.com/tizoc/shen-jit) is the reference
+host: 0.11 to 0.13 for 43.7, 0.5 for 43.4. Its release archives are a single
+executable. Stage-2 compatibility is recorded per target; targets also need the
+public `char-stream?`, `read-unit-string`, and `write-string` interfaces.
+[`docs/shen-jit.md`](docs/shen-jit.md) and
+[`docs/shen-cl-43.1.md`](docs/shen-cl-43.1.md) record earlier moves.
 
 ## Use
 
@@ -99,6 +100,7 @@ assumed.
 
 | | |
 |---|---|
+| [`docs/versions.md`](docs/versions.md) | kernel and port versions, backwards compatibility, Nix sets |
 | [`docs/verification-guide.md`](docs/verification-guide.md) | the tour: what is checked, how, and what is assumed |
 | [`docs/targets.md`](docs/targets.md) | per-target builders, artifact sizes, running the shaker on each port |
 | [`docs/shake.md`](docs/shake.md) | how the shake works: reachability, eval-stripping, initialisation, pruning |
@@ -125,10 +127,10 @@ Without them, host-gated tests skip by name and CI asserts the exact skip count.
 
 ## Lineage
 
-The kernel is the community ShenOSKernel 43.7 (Shen-Language/shen-sources, tag
-`shen-43.7`, also used by Shen/JIT 0.11 and 0.12), vendored byte-for-byte under
-[`KLambda/`](KLambda/); [`KLambda/PROVENANCE.md`](KLambda/PROVENANCE.md) has the
-hashes and the lineage decision. Yggdrasil 1.0 targeted an earlier community
+The kernels are community ShenOSKernel releases (Shen-Language/shen-sources),
+vendored byte-for-byte under [`KLambda/<version>/`](KLambda/);
+[`KLambda/PROVENANCE.md`](KLambda/PROVENANCE.md) has the hashes and the lineage
+decision. Yggdrasil 1.0 targeted an earlier community
 kernel; this repository retargeted it to Tarver's S41.2 and S42.0 for a while,
 was briefly published under another Norse name, and now carries the original
 name and the community kernel line again.

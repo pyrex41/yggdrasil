@@ -1,6 +1,6 @@
 # Shen/JIT and kernel 43.7
 
-Yggdrasil's kernel is community ShenOSKernel 43.7
+Yggdrasil's default kernel is community ShenOSKernel 43.7
 ([provenance](../KLambda/PROVENANCE.md)), and [Shen/JIT](https://github.com/tizoc/shen-jit)
 is its reference host and a stage-2 target. No change to Shen/JIT is needed.
 
@@ -74,7 +74,7 @@ What the build leaves in `<exe>.build/stage0/`:
 
 ## The other ports
 
-The shaker requires a 43.7 host. The following historical 43.4 qualification used:
+The shaker takes the host's kernel ([versions](versions.md)). The following historical 43.4 qualification used:
 Shen/JIT 0.5, shen-scheme 0.54, shen-cl v3.3.0, shen-go v1.8.0, shen-lua v0.13.0,
 ShenScript v1.1.0-rc.3, shen-julia v0.4.0, shen-c v0.6.0, and shen-rust v0.1.2, shen-swift,
 shen-erl and shen-truffle at merged commits. shen-joy's bounded subset and its
