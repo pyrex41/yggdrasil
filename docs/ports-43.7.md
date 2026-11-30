@@ -30,8 +30,10 @@ CI pins do not name them yet.
 fixtures skip. Not run: `truffle-native` in this run, `scheme` (not part of this
 work), Linux, Windows, and any CI.
 
-The previously pinned releases on 43.4 slices, same commit: lua `9adc64f` and js
-`272aa97` pass 12/12; go `4b91705` fails `dict-natives`.
+The previously pinned releases on 43.4 slices, same Yggdrasil commit: lua `9adc64f`
+(from `.#set-43_4`) and js `272aa97` pass 12/12. **go `4b91705`, the current 43.4
+pin, fails `dict-natives`** and stays broken for such programs until the shen-go
+branch is merged and pinned.
 
 ## Rollout order
 
