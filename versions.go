@@ -36,6 +36,7 @@ type versionTable struct {
 
 // targetRow is one target release tried against one kernel's slices.
 type targetRow struct {
+	Repo      string `json:"repo,omitempty"` // owner/name, when not pyrex41's port
 	Rev       string `json:"rev"`
 	Hash      string `json:"hash,omitempty"`
 	Kernel    string `json:"runtime_kernel,omitempty"`

@@ -106,11 +106,12 @@
           "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_7 (this rev), 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
         },
         "lisp": {
-          "rev": "2b0e30563964838b21ea85c00e737956c6da8537",
-          "hash": "sha256-dxVWGofCU2NmtdTPXIaEZe8i1Ujn4lhWPE7k78XMdeo=",
+          "repo": "Shen-Language/shen-cl",
+          "rev": "2abac34d9c65112faa05d061511dc8b36362e0b1",
+          "hash": "sha256-O69VUeCo6R81s0lUY3Letl7wkAK9oDEPhAIIzaBVmFo=",
           "status": "verified",
           "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (9d9c115), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+          "checked_by": "scripts/parity-gate.sh at yggdrasil 32bb216 with a checkout of this rev built with SBCL 2.6.7, Shen/JIT 0.13, 43.7 slices, 2026-12-02, macOS arm64: 12 of 12 fixtures pass"
         },
         "js": {
           "rev": "81c2959fbd75d47e651da57f00dc05ac57be9f66",

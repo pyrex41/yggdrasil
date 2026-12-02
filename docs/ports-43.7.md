@@ -67,3 +67,13 @@ locally on both kernels, including the native build, with GraalVM CE 25.2.4 from
 Nix on macOS arm64. shen-truffle#11 has since removed that workflow.
 
 Bifrost 0.7.0 carries these ports and the kernel selection.
+
+## `lisp` moved to the official shen-cl
+
+2026-12-02. The `lisp` row now pins `2abac34`, the head of
+[Shen-Language/shen-cl#73](https://github.com/Shen-Language/shen-cl/pull/73)
+(upstream 3.2.0 on 43.7), in place of the fork's `2b0e305`. The parity gate
+passes 12 of 12 on macOS arm64. That build lacks fixes the fork has: it keeps
+SBCL's default 2MB stack, so deep non-tail recursion that the fork runs
+(100,000 frames in the check made) exhausts it, and the fork's arm64
+large-form fallback is not in it.
