@@ -107,7 +107,7 @@
         },
         "lisp": {
           "repo": "Shen-Language/shen-cl",
-          "rev": "2abac34d9c65112faa05d061511dc8b36362e0b1",
+          "rev": "5bafcfc3f6556a3bafc4f469d509de42887544bd",
           "hash": "sha256-O69VUeCo6R81s0lUY3Letl7wkAK9oDEPhAIIzaBVmFo=",
           "status": "verified",
           "runtime_kernel": "43.7",
