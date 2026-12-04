@@ -107,11 +107,11 @@
         },
         "lisp": {
           "repo": "Shen-Language/shen-cl",
-          "rev": "5bafcfc3f6556a3bafc4f469d509de42887544bd",
-          "hash": "sha256-O69VUeCo6R81s0lUY3Letl7wkAK9oDEPhAIIzaBVmFo=",
+          "rev": "8c6dcdfbd792649472f0318c8390a21a164b8980",
+          "hash": "sha256-tAaUQ9BuwkWJT+moPOOYUFroPjUaLyyoP17NomLMMII=",
           "status": "verified",
           "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 7ff0da4 with a checkout of this rev built with SBCL 2.6.7, Shen/JIT 0.13, 43.7 slices, 2026-12-02, macOS arm64: 12 of 12 fixtures pass"
+          "checked_by": "scripts/parity-gate.sh at yggdrasil c53c2a1 with a checkout of this rev built with SBCL 2.6.7, Shen/JIT 0.13, 43.7 slices, 2026-12-03, macOS arm64: 12 of 12 fixtures pass"
         },
         "js": {
           "rev": "81c2959fbd75d47e651da57f00dc05ac57be9f66",
