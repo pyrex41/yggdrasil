@@ -70,14 +70,15 @@ Bifrost 0.7.0 carries these ports and the kernel selection.
 
 ## `lisp` moved to the official shen-cl
 
-2026-12-02. The `lisp` row now pins `5bafcfc`, upstream master after
-[Shen-Language/shen-cl#73](https://github.com/Shen-Language/shen-cl/pull/73)
-merged (3.2.0 on 43.7), in place of the fork's `2b0e305`. At yggdrasil
-`7ff0da4` the parity gate passes 12 of 12 on macOS arm64 with that commit built
-with SBCL 2.6.7, and `go test ./...` passes.
+2026-12-03. The `lisp` row now pins `8c6dcdf`, upstream master after
+[#72](https://github.com/Shen-Language/shen-cl/pull/72) (REPL end of input),
+[#75](https://github.com/Shen-Language/shen-cl/pull/75) (build-time control stack
+size) and [#74](https://github.com/Shen-Language/shen-cl/pull/74) (large constant
+literals as quoted data) merged. At Yggdrasil `c53c2a1` the parity gate passes 12
+of 12 on macOS arm64 with that commit built with SBCL 2.6.7, and `go test ./...`
+passes. The default stack is still SBCL's 2MB; build with
+`make build-sbcl SbclControlStack=64MB` for deeper recursion.
 
-That build lacks fixes the fork has: it keeps SBCL's default 2MB stack, so deep
-non-tail recursion that the fork runs (100,000 frames in the check made)
-exhausts it, and the fork's arm64 large-form fallback is not in it. Both are
-open upstream as [#75](https://github.com/Shen-Language/shen-cl/pull/75) and
-[#74](https://github.com/Shen-Language/shen-cl/pull/74).
+The row first moved to the official shen-cl on 2026-12-02, at `5bafcfc` (after
+[#73](https://github.com/Shen-Language/shen-cl/pull/73), 3.2.0 on 43.7), in place of
+the fork's `2b0e305`.
