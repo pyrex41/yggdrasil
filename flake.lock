@@ -18,7 +18,58 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "shen-jit": "shen-jit",
+        "shen-scheme": "shen-scheme",
+        "shen-wasm": "shen-wasm"
+      }
+    },
+    "shen-jit": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796911367,
+        "narHash": "sha256-FNnzWcSIIt14n58wD3Nj6WCB2FWk/IHRwJBRjgylPiA=",
+        "owner": "tizoc",
+        "repo": "shen-jit",
+        "rev": "c25f594870b85b09373ed5e88691a86ad61db041",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tizoc",
+        "repo": "shen-jit",
+        "type": "github"
+      }
+    },
+    "shen-scheme": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796253433,
+        "narHash": "sha256-Jx1IjExGuNeiKXV3ct2E++5sWBDZSoA7vv54PCU2t2c=",
+        "owner": "tizoc",
+        "repo": "shen-scheme",
+        "rev": "b3fe2468ae083064df1093b013001974ca75c612",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tizoc",
+        "repo": "shen-scheme",
+        "type": "github"
+      }
+    },
+    "shen-wasm": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797012390,
+        "narHash": "sha256-G8l2j4UTwdodaFIyZcWta4oqTIH8TF8oPhlqzEqWDzQ=",
+        "owner": "pyrex41",
+        "repo": "shen-wasm",
+        "rev": "d6674358e18cf449753077a001f3dc14ead46f4b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pyrex41",
+        "repo": "shen-wasm",
+        "type": "github"
       }
     }
   },

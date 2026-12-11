@@ -21,3 +21,8 @@ KLambda/callgraph-*.shen
 # Runtime trace written by a --trace artifact run from the repo root.
 /yggdrasil.trace
 .claude/worktrees/
+
+# The ShenOSKernel is not vendored: scripts/sync-kernel.sh (or the Nix
+# devShell / package) fetches the release pinned in versions.json, checks its
+# SHA-256, and writes KLambda/<version>/ for go:embed.
+/KLambda/*/

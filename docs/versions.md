@@ -4,34 +4,43 @@ Three things are versioned, and they move separately.
 
 | | what it fixes | where it is recorded |
 |---|---|---|
-| kernel | the semantics, and the universe a shake draws from | `KLambda/<version>/` |
+| kernel | the semantics, and the universe a shake draws from | `versions.json` (release tag, commit, archive SHA-256) |
 | port release | a host or target runtime, its builder, its facts | `versions.json`, `builders.json` |
 | manifest schema | what a stage-2 builder reads | `manifest-version`, 4 since v0.1.1 |
 
 [`versions.json`](../versions.json) is the one table. The CLI embeds it,
 `scripts/sync-kernel.sh` and `flake.nix` read it, and `versions_test.go` checks the
-kernel directories, sets, row statuses and CI host pin against it. `yggdrasil kernels` prints it.
+kernel directories and host rows against it. `yggdrasil kernels` prints it.
 
-## Choosing a kernel
+## The kernel is pinned, not vendored
 
-The stage-1 host decides: the shaker loads `KLambda/<(version)>/` and refuses a host
-whose kernel is not there. `--kernel V` on `shake`, `build` and `run` asserts which
-one you meant, and removes the slice if the host disagrees.
+Yggdrasil supports one kernel: ShenOSKernel **43.7**. Its `.kl` files are not in git.
+`versions.json` pins the release by tag, commit and archive SHA-256, and the binary
+embeds `KLambda/43.7/` at build time:
 
 ```bash
-nix develop .#set-43_4        # CLI, Shen/JIT 0.5, pinned go and lua targets
-yggdrasil run prog.shen out/ --target go --kernel 43.4
+nix build                    # fetchurl by that SHA-256, unpacked into KLambda/ in preBuild
+nix develop                  # shellHook writes KLambda/43.7/ (a no-op once it is there)
+sh scripts/sync-kernel.sh    # without Nix: curl, verify the SHA-256, extract
 ```
 
-Without Nix, point `YGGDRASIL_HOST` at a host on that kernel and the
-`YGGDRASIL_SHEN_*_DIR` variables at matching port checkouts. A release's single
-executable can host a shake but cannot build the `jit` target.
+`go build` and `go test` need `KLambda/43.7/` first; `go:embed` fails without it, so
+`go install github.com/pyrex41/yggdrasil@…` does not work. CI runs
+`scripts/sync-kernel.sh` after checkout.
+
+## Choosing a host
+
+The stage-1 host decides the kernel: the shaker loads `KLambda/<(version)>/` and
+refuses a host whose kernel is not there, so a 43.4 host is refused. `--kernel 43.7`
+on `shake`, `build` and `run` asserts it. Hosts on 43.7: Shen/JIT 0.16, shen-scheme,
+and shen-wasm (`YGGDRASIL_HOST="tsx /path/to/shen-wasm/scripts/shen-wasm-cli.mjs"`,
+after `npm run bootstrap:shen` in that checkout).
 
 ## Support policy
 
-Support accumulates: a new Shen kernel is added, and nothing already supported is
-dropped. That holds for Yggdrasil and for the ports, from the baseline of 43.4 and
-43.7. Older Yggdrasil tags remain for earlier kernels.
+43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. A new kernel
+replaces 43.7 by adding it to `versions.json`, moving the hosts, and removing the old
+row, unless a reason to carry two is written down here.
 
 Only the stage-1 host must run the slice's kernel. A target whose runtime is on
 another kernel is a combination to verify, and an unverified one can be wrong
@@ -48,20 +57,16 @@ without saying so: ports on 43.4 build 43.7 slices that lose dictionary keys
 
 ## Compatibility held by tests
 
-- On a 43.4 host the shaker writes what v0.2.2 wrote, for the fixtures in
-  `testdata/shake-43.4-v0.2.2.sha256` (`go test -tags golden434`).
 - `shen-jit-compat.yml` runs one job per Shen/JIT release in the table.
-- Releases whose lowerer is one file (0.5) are built by `builders/jit/build-pre0.8.sh`,
-  the v0.2.2 builder. Releases between 0.5 and 0.11 are not in the table.
 - `builders.json` lists for `jit` are the union over releases; the tests require
   coverage of the checkout, so a union passes on each. `go`'s `native_overrides` is
   compared both ways and describes one release at a time.
 
 ## Adding things
 
-**A kernel.** Add it to `versions.json` (tag, commit, archive SHA-256), run
-`scripts/sync-kernel.sh`, add a host and a set, and run the tests with that host.
-The last four moves needed no shaker logic; if one does, give that kernel its own file.
+**A kernel.** Put it in `versions.json` (tag, commit, archive SHA-256), run
+`scripts/sync-kernel.sh` (it removes `KLambda/` directories no longer listed),
+move the hosts to it, and run the tests with one of them.
 
 **A host release.** Add its row. CI builds and tests it.
 

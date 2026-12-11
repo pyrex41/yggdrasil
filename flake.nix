@@ -22,6 +22,24 @@
       systems = [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ];
       each = f: nixpkgs.lib.genAttrs systems (system: f system nixpkgs.legacyPackages.${system});
 
+      versions = builtins.fromJSON (builtins.readFile ./versions.json);
+
+      # The ShenOSKernel releases in versions.json, fetched by their archive
+      # SHA-256 (the same hash scripts/sync-kernel.sh checks) and unpacked.
+      # Nothing under KLambda/<version>/ is vendored in git.
+      kernelSrc = pkgs: version: k: pkgs.runCommand "ShenOSKernel-${version}" {
+        src = pkgs.fetchurl {
+          url = "https://github.com/Shen-Language/shen-sources/releases/download/${k.tag}/ShenOSKernel-${version}.tar.gz";
+          sha256 = k.sha256;
+        };
+      } ''
+        mkdir -p $out
+        tar -xzf $src -C $out --strip-components=1
+      '';
+      kernelArgs = pkgs: nixpkgs.lib.concatStringsSep " "
+        (nixpkgs.lib.mapAttrsToList (v: k: "${v}=${kernelSrc pkgs v k}") versions.kernels);
+      syncKernel = pkgs: "PATH=${pkgs.jq}/bin:$PATH sh scripts/sync-kernel.sh ${kernelArgs pkgs}";
+
       tools = pkgs: with pkgs; [
         go_1_27
         git
@@ -56,6 +74,7 @@
           src = pkgs.lib.cleanSource ./.;
           vendorHash = null;
           subPackages = [ "." ];
+          preBuild = syncKernel pkgs;
           doCheck = false; # tests need a stage-1 Shen host; see checks
         };
         default = yggdrasil;
@@ -99,6 +118,11 @@
             YGGDRASIL_SHEN_WASM_SRC = "${shen-wasm}";
             YGGDRASIL_SHEN_SCHEME_SRC = "${shen-scheme}";
           };
+          # go:embed needs KLambda/<version>/ in the working tree (copies, not
+          # symlinks); this is a no-op once the pinned kernel is in place.
+          shellHook = ''
+            ${syncKernel pkgs}
+          '';
         };
       });
     };

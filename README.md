@@ -18,7 +18,10 @@ hosts:
 - [`tizoc/shen-scheme`](https://github.com/tizoc/shen-scheme)
 
 The CLI auto-detects sibling checkouts (`../shen-jit`, `../shen-wasm`,
-`../shen-scheme`) or `PATH`, or you can set `$YGGDRASIL_HOST` / `--host`.
+`../shen-scheme`) or `PATH`, or you can set `$YGGDRASIL_HOST` / `--host`. The host
+must run kernel 43.7. For shen-wasm, use
+`YGGDRASIL_HOST="tsx /path/to/shen-wasm/scripts/shen-wasm-cli.mjs"`, since its CLI
+needs `tsx`.
 
 ## Usage
 
@@ -41,7 +44,12 @@ yggdrasil kernels
 
 ## Development
 
+The ShenOSKernel 43.7 sources are pinned in `versions.json` (release tag and archive
+SHA-256), not vendored. `nix develop` and `nix build` fetch them by that hash; without
+Nix, run `scripts/sync-kernel.sh` before `go build` / `go test`. See
+[docs/versions.md](docs/versions.md).
+
 ```sh
-nix develop
+nix develop          # or: sh scripts/sync-kernel.sh
 go test ./...
 ```

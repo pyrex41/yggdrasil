@@ -6,11 +6,6 @@
   "manifest_version": 4,
   "default_kernel": "43.7",
   "kernels": {
-    "43.4": {
-      "tag": "shen-43.4",
-      "commit": "f34b307b490880eedcfe1f5e5d3cc24ca3d2602e",
-      "sha256": "15e7972e6bf0cd65d37c2eba85750b8839d2dbadda41027eae0c88e5017a2756"
-    },
     "43.7": {
       "tag": "shen-43.7",
       "commit": "7b1d1305a4acab575cffda344c6048b14b0e37c7",
@@ -21,11 +16,6 @@
     "shen-jit": {
       "repo": "tizoc/shen-jit",
       "releases": {
-        "0.5": {
-          "kernel": "43.4",
-          "commit": "246e4f9046ae6fdcfee6eb071827577c350ae7c5",
-          "sha256": "a22e578769b68a5ea2a7c247667cb455c6fc1ab0741c7e9b880e878c6abd230a"
-        },
         "0.16": {
           "kernel": "43.7",
           "commit": "c25f594870b85b09373ed5e88691a86ad61db041"
@@ -37,7 +27,7 @@
       "releases": {
         "main": {
           "kernel": "43.7",
-          "commit": "31f39c3a02bae5572c67d5cc2ab896112e37a548"
+          "commit": "d6674358e18cf449753077a001f3dc14ead46f4b"
         }
       }
     },
