@@ -57,6 +57,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the pinned ShenOSKernel into KLambda/ (checked by hash)
+        shell: bash
+        run: sh scripts/sync-kernel.sh
 
       - uses: actions/setup-go@v5
         with:

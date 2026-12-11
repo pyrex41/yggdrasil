@@ -23,7 +23,7 @@ func TestKernelIsVendoredForEveryVersion(t *testing.T) {
 	}
 	slices.SortFunc(got, versionLess)
 	if want := sortedVersions(v.Kernels); !slices.Equal(got, want) {
-		t.Fatalf("KLambda/ holds %v, versions.json names %v", got, want)
+		t.Fatalf("KLambda/ holds %v, versions.json names %v (run scripts/sync-kernel.sh)", got, want)
 	}
 	for _, k := range got {
 		init, err := os.ReadFile(filepath.Join("KLambda", k, "init.kl"))

@@ -140,6 +140,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the pinned ShenOSKernel into KLambda/ (checked by hash)
+        shell: bash
+        run: sh scripts/sync-kernel.sh
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
@@ -195,6 +198,9 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the pinned ShenOSKernel into KLambda/ (checked by hash)
+        shell: bash
+        run: sh scripts/sync-kernel.sh
 
       - uses: actions/setup-go@v5
         with:

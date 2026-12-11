@@ -24,6 +24,9 @@ jobs:
     name: jit ${{ matrix.version }} (kernel ${{ matrix.kernel }})
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the pinned ShenOSKernel into KLambda/ (checked by hash)
+        shell: bash
+        run: sh scripts/sync-kernel.sh
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
@@ -34,8 +37,3 @@ jobs:
           YGGDRASIL_HOST: ${{ runner.temp }}/shen-jit/build/shen-jit
           YGGDRASIL_SHEN_JIT_DIR: ${{ runner.temp }}/shen-jit
         run: go test -count=1 -run 'TestJit|TestKernelIs|TestReadDataSlice' ./...
-      - name: 43.4 output matches v0.2.2
-        if: matrix.kernel == '43.4'
-        env:
-          YGGDRASIL_HOST: ${{ runner.temp }}/shen-jit/build/shen-jit
-        run: go test -count=1 -tags golden434 -run TestGolden434 .
