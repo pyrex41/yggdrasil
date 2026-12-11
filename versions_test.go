@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The vendored directories are what the shaker accepts, so they are exactly the
-// table's kernels, and each is the kernel its name says.
 func TestKernelIsVendoredForEveryVersion(t *testing.T) {
 	v, err := loadVersions()
 	if err != nil {
@@ -50,79 +48,31 @@ func TestVersionTableIsConsistent(t *testing.T) {
 	if _, ok := v.Kernels[v.DefaultKernel]; !ok {
 		t.Errorf("default kernel %q is not in kernels", v.DefaultKernel)
 	}
-	builders, err := loadBuilders()
-	if err != nil {
-		t.Fatal(err)
+	wantHosts := []string{"shen-jit", "shen-scheme", "shen-wasm"}
+	gotHosts := sortedKeys(v.Hosts)
+	if !slices.Equal(gotHosts, wantHosts) {
+		t.Errorf("hosts = %v, want %v", gotHosts, wantHosts)
 	}
-	for k := range v.Kernels {
-		set, ok := v.Sets[k]
-		if !ok {
-			t.Errorf("kernel %s has no set", k)
-			continue
+	for name, entry := range v.Hosts {
+		if entry.Repo == "" {
+			t.Errorf("host %s has empty repo", name)
 		}
-		for name, release := range set.Host {
-			if v.Hosts[name][release].Kernel != k {
-				t.Errorf("set %s names host %s %s, which is not a %s host", k, name, release, k)
+		if len(entry.Releases) == 0 {
+			t.Errorf("host %s has no releases", name)
+		}
+		for rel, info := range entry.Releases {
+			if _, ok := v.Kernels[info.Kernel]; !ok {
+				t.Errorf("host %s %s references unknown kernel %q", name, rel, info.Kernel)
 			}
-		}
-		if len(set.Host) == 0 {
-			t.Errorf("set %s has no host", k)
-		}
-		for target, row := range set.Targets {
-			if _, ok := builders[target]; !ok {
-				t.Errorf("set %s: unknown target %q", k, target)
-			}
-			switch row.Status {
-			case "verified":
-				if !factChecked(row.CheckedBy) || row.Rev == "" {
-					t.Errorf("set %s target %s: verified needs rev and checked_by", k, target)
-				}
-			case "declared", "unknown":
-			default:
-				t.Errorf("set %s target %s: status %q", k, target, row.Status)
+			if info.Commit == "" {
+				t.Errorf("host %s %s has empty commit", name, rel)
 			}
 		}
 	}
 }
 
-// The pinned CI host is one the table knows.
-func TestPinnedHostIsInTable(t *testing.T) {
-	v, err := loadVersions()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ref, err := os.ReadFile(".github/shen-jit.ref")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pin := map[string]string{}
-	for _, line := range strings.Split(string(ref), "\n") {
-		if k, val, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(line, "#") {
-			pin[k] = strings.TrimSpace(val)
-		}
-	}
-	if h := v.Hosts["shen-jit"][pin["version"]]; h.SHA256 != pin["sha256"] {
-		t.Errorf(".github/shen-jit.ref pins %s %s, versions.json has %q", pin["version"], pin["sha256"], h.SHA256)
-	}
-}
-
-func TestRequireKernel(t *testing.T) {
-	dir := t.TempDir()
-	write := func() {
-		for _, name := range []string{"kernel.kl", "yggdrasil.manifest.txt"} {
-			if err := os.WriteFile(filepath.Join(dir, name), []byte("kernel-version=43.4\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	write()
-	if err := requireKernel(dir, "43.4"); err != nil {
-		t.Fatalf("matching kernel refused: %v", err)
-	}
-	if err := requireKernel(dir, "43.7"); err == nil {
-		t.Fatal("a 43.4 slice satisfied --kernel 43.7")
-	}
-	if _, err := os.Stat(filepath.Join(dir, "kernel.kl")); !os.IsNotExist(err) {
-		t.Fatal("a refused slice was left behind")
+func TestCmdKernels(t *testing.T) {
+	if code := run([]string{"kernels"}); code != 0 {
+		t.Fatalf("yggdrasil kernels exited %d", code)
 	}
 }

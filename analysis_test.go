@@ -45,21 +45,6 @@ func kernelDefunSet(t *testing.T, path string) map[string]bool {
 	return out
 }
 
-// relWithRefeval evaluates analysis.dl's rules with the Python reference
-// evaluator and returns one output relation.
-func relWithRefeval(t *testing.T, factsDir, rel string) map[string]bool {
-	t.Helper()
-	py, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("no python3 and no souffle: cannot evaluate the rules")
-	}
-	out, err := exec.Command(py, filepath.Join("analysis", "refeval.py"), factsDir, rel).CombinedOutput()
-	if err != nil {
-		t.Fatalf("refeval.py %s: %v\n%s", rel, err, out)
-	}
-	return lineSet(string(out))
-}
-
 // souffleRun compiles and runs analysis.dl with real Soufflé once, and
 // returns a reader for its output relations.
 func souffleRun(t *testing.T, souffle, factsDir string) func(string) map[string]bool {
@@ -145,9 +130,9 @@ func TestAnalysisOracleMatchesShake(t *testing.T) {
 	if err != nil || len(fixtures) == 0 {
 		t.Fatalf("no fixtures in tests/: %v", err)
 	}
-	souffle, _ := exec.LookPath("souffle")
-	if souffle == "" {
-		t.Log("souffle not on PATH; evaluating the rules with analysis/refeval.py only")
+	souffle, err := exec.LookPath("souffle")
+	if err != nil {
+		t.Skip("souffle not on PATH; run inside `nix develop` to evaluate analysis/analysis.dl")
 	}
 
 	for _, prog := range fixtures {
@@ -167,44 +152,28 @@ func TestAnalysisOracleMatchesShake(t *testing.T) {
 				t.Fatalf("facts: %v", err)
 			}
 			want := kernelDefunSet(t, filepath.Join(shakeDir, "kernel.kl"))
+			rel := souffleRun(t, souffle, factsDir)
 
-			py := relWithRefeval(t, factsDir, "reach")
-			if extra, missing := diffSets(py, want); len(extra)+len(missing) > 0 {
-				t.Errorf("refeval reach != kernel.kl defuns (%d vs %d)\n  extra: %v\n  missing: %v",
-					len(py), len(want), sample(extra), sample(missing))
+			got := rel("reach")
+			if extra, missing := diffSets(got, want); len(extra)+len(missing) > 0 {
+				t.Errorf("souffle reach != kernel.kl defuns (%d vs %d)\n  extra: %v\n  missing: %v",
+					len(got), len(want), sample(extra), sample(missing))
 			}
 
-			// The stage-3 computed-name relation decides nothing, so it has
-			// no kernel.kl to be checked against; what it does have is the
-			// shake's own answer, in the manifest. All three must agree.
-			pyCN := relWithRefeval(t, factsDir, "computedName")
-			if extra, missing := diffSets(pyCN, manifestComputedNames(t, shakeDir)); len(extra)+len(missing) > 0 {
-				t.Errorf("refeval computedName != the manifest's computed-names\n  only rules: %v\n  only manifest: %v",
+			gotCN := rel("computedName")
+			if extra, missing := diffSets(gotCN, manifestComputedNames(t, shakeDir)); len(extra)+len(missing) > 0 {
+				t.Errorf("souffle computedName != the manifest's computed-names\n  only rules: %v\n  only manifest: %v",
 					sample(extra), sample(missing))
 			}
 
-			// Stage 4's deadInit decides nothing on this path either (the
-			// shake under test ran with --prune-init off, so its pruned-init=
-			// is 0 by construction); what it must do is mean the same thing to
-			// both engines, over the reach set they have just agreed on.
-			pyDead := relWithRefeval(t, factsDir, "deadInit")
-
-			// Stage 2's readBeforeWrite is the one relation the shake
-			// itself answers yes or no to: this fixture shook, so the
-			// shake's own ygg.dl derived no violation, and the oracle
-			// must derive none either. weakRead is the other half -- it
-			// IS the manifest's init-order= key (empty: checked,
-			// non-empty: checked-weak), so the two engines are checked
-			// against each other there the way they are on
-			// computed-names=.
-			pyRBW := relWithRefeval(t, factsDir, "readBeforeWrite")
-			if len(pyRBW) > 0 {
-				extra, _ := diffSets(pyRBW, map[string]bool{})
+			rbw := rel("readBeforeWrite")
+			if len(rbw) > 0 {
+				extra, _ := diffSets(rbw, map[string]bool{})
 				t.Errorf("the shake accepted this program but the rules derive readBeforeWrite: %v", sample(extra))
 			}
-			pyWeak := relWithRefeval(t, factsDir, "weakRead")
+			weak := rel("weakRead")
 			wantKey := "checked"
-			if len(pyWeak) > 0 {
+			if len(weak) > 0 {
 				wantKey = "checked-weak"
 			}
 			manifest, err := os.ReadFile(filepath.Join(shakeDir, "yggdrasil.manifest.txt"))
@@ -212,44 +181,9 @@ func TestAnalysisOracleMatchesShake(t *testing.T) {
 				t.Fatalf("reading manifest: %v", err)
 			}
 			if got := manifestKey(t, string(manifest), "init-order"); got != wantKey {
-				extra, _ := diffSets(pyWeak, map[string]bool{})
-				t.Errorf("manifest says init-order=%s but refeval's weakRead has %d tuple(s) %v, which means %s",
-					got, len(pyWeak), sample(extra), wantKey)
-			}
-
-			if souffle != "" {
-				rel := souffleRun(t, souffle, factsDir)
-				so := rel("reach")
-				if extra, missing := diffSets(so, want); len(extra)+len(missing) > 0 {
-					t.Errorf("souffle reach != kernel.kl defuns (%d vs %d)\n  extra: %v\n  missing: %v",
-						len(so), len(want), sample(extra), sample(missing))
-				}
-				if extra, missing := diffSets(so, py); len(extra)+len(missing) > 0 {
-					t.Errorf("souffle and refeval.py disagree on the same rules\n  only souffle: %v\n  only refeval: %v",
-						sample(extra), sample(missing))
-				}
-				if extra, missing := diffSets(rel("computedName"), pyCN); len(extra)+len(missing) > 0 {
-					t.Errorf("souffle and refeval.py disagree on computedName\n  only souffle: %v\n  only refeval: %v",
-						sample(extra), sample(missing))
-				}
-				if extra, missing := diffSets(rel("deadInit"), pyDead); len(extra)+len(missing) > 0 {
-					t.Errorf("souffle and refeval.py disagree on deadInit\n  only souffle: %v\n  only refeval: %v",
-						sample(extra), sample(missing))
-				}
-				// The stage-2 rules go through the same engine as the rest.
-				// The nightly analysis-oracle workflow makes Souffle PARSE
-				// them (it evaluates the whole .dl) but only diffs `reach`;
-				// this is the one place their tuples are compared, so
-				// without Souffle here the "three engines agree on
-				// readBeforeWrite" claim is a two-engine one.
-				if extra, missing := diffSets(rel("readBeforeWrite"), pyRBW); len(extra)+len(missing) > 0 {
-					t.Errorf("souffle and refeval.py disagree on readBeforeWrite\n  only souffle: %v\n  only refeval: %v",
-						sample(extra), sample(missing))
-				}
-				if extra, missing := diffSets(rel("weakRead"), pyWeak); len(extra)+len(missing) > 0 {
-					t.Errorf("souffle and refeval.py disagree on weakRead\n  only souffle: %v\n  only refeval: %v",
-						sample(extra), sample(missing))
-				}
+				extra, _ := diffSets(weak, map[string]bool{})
+				t.Errorf("manifest says init-order=%s but souffle's weakRead has %d tuple(s) %v, which means %s",
+					got, len(weak), sample(extra), wantKey)
 			}
 		})
 	}

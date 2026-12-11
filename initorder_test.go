@@ -6,6 +6,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -188,7 +189,11 @@ func TestInitOrderRuleInRefeval(t *testing.T) {
 			}
 		}
 		assertSuccIsLinear(t, dir)
-		got := relWithRefeval(t, dir, "readBeforeWrite")
+		souffle, err := exec.LookPath("souffle")
+		if err != nil {
+			t.Skip("souffle not on PATH; run inside `nix develop`")
+		}
+		got := souffleRun(t, souffle, dir)("readBeforeWrite")
 		if len(got) != len(tc.want) {
 			t.Fatalf("%s: readBeforeWrite = %v, want %d tuple(s)", tc.prog, got, len(tc.want))
 		}

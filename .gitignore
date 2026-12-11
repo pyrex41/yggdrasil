@@ -8,7 +8,6 @@ KLambda/callgraph-*.shen
 *.fasl
 
 # Compiled Go binary bundled into the uvx wheel at build time.
-pybin/*/_bin/
 
 # Default `go build` output. `/ygg` is the name docs/port-contract.md and the
 # acceptance commands build under (`go build -o ./ygg .`).

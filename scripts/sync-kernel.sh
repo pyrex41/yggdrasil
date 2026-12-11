@@ -1,16 +1,12 @@
 #!/bin/sh
 # Refreshes KLambda/<version>/ for every kernel in versions.json from its
 # Shen-Language/shen-sources release, checked by hash.  KLambda/PROVENANCE.md
-# says what is vendored and why.  Needs curl, tar and python3.
+# says what is vendored and why.  Needs curl, tar and jq.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-python3 -c '
-import json, sys
-for v, k in json.load(open(sys.argv[1]))["kernels"].items():
-    print(v, k["tag"], k["sha256"])
-' "$ROOT/versions.json" > "$WORK/kernels"
+jq -r '.kernels | to_entries[] | "\(.key) \(.value.tag) \(.value.sha256)"' "$ROOT/versions.json" > "$WORK/kernels"
 while read -r VERSION TAG SHA256; do
     curl -fsSL --retry 3 -o "$WORK/k.tar.gz" \
         "https://github.com/Shen-Language/shen-sources/releases/download/$TAG/ShenOSKernel-$VERSION.tar.gz"

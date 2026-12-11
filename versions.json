@@ -1,9 +1,7 @@
 {
   "_comment": [
-    "The versions this repository supports. Read by the CLI (embedded), by",
-    "scripts/sync-kernel.sh and by flake.nix.  docs/versions.md explains it.",
-    "A target row is `verified` only when checked_by names what ran;",
-    "otherwise it is `declared` or `unknown`."
+    "The kernels and stage-1 Shen hosts this repository supports. Read by the CLI",
+    "(embedded), by scripts/sync-kernel.sh and by flake.nix."
   ],
   "manifest_version": 4,
   "default_kernel": "43.7",
@@ -21,151 +19,34 @@
   },
   "hosts": {
     "shen-jit": {
-      "0.5": {
-        "kernel": "43.4",
-        "commit": "246e4f9046ae6fdcfee6eb071827577c350ae7c5",
-        "sha256": "a22e578769b68a5ea2a7c247667cb455c6fc1ab0741c7e9b880e878c6abd230a"
-      },
-      "0.11": {
-        "kernel": "43.7",
-        "commit": "406d25c7e239aa96d85717c32941f414d9edf5b3",
-        "sha256": "08c44e320e5be3f5b008a01e90c8595869c5bcbf2cd468ff47bf9000c3b8b210"
-      },
-      "0.12": {
-        "kernel": "43.7",
-        "commit": "02c7dd31ff9402c1e00f6bd2823bca591d5ddbb5",
-        "sha256": "71a895cbebb821413b6f016881bdb7edd69b42735a11b4f30d11a185b0de59d5"
-      },
-      "0.13": {
-        "kernel": "43.7",
-        "commit": "8eef99690ea6c4a1aae7f8996c2232dbc86773c6",
-        "sha256": "6dc45fd9e854d794560e71b93dc32afd3f977471de1da8a38889c373448b35f2"
-      }
-    }
-  },
-  "sets": {
-    "43.4": {
-      "host": {
-        "shen-jit": "0.5"
-      },
-      "targets": {
-        "scheme": {
-          "rev": "9aa804e94dcaba3af85e277a6e8c8f27668f1bd9",
-          "hash": "sha256-lPQ+fuANcfK2C51Vu4WpDenDCJScGziulTmIHAHT7hk=",
-          "status": "verified",
-          "runtime_kernel": "43.4",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9ec4e3a with a checkout of this rev built for 43.4, Shen/JIT 0.5, Chez 10.4.1 running the artifacts, 43.4 slices, 2026-11-30, macOS arm64: 10 of 12 fixtures pass; metaeval and read-data-eval are capability skips"
+      "repo": "tizoc/shen-jit",
+      "releases": {
+        "0.5": {
+          "kernel": "43.4",
+          "commit": "246e4f9046ae6fdcfee6eb071827577c350ae7c5",
+          "sha256": "a22e578769b68a5ea2a7c247667cb455c6fc1ab0741c7e9b880e878c6abd230a"
         },
-        "go": {
-          "rev": "56bba02706d20e035456507609338a9ec58651b5",
-          "hash": "sha256-99WXTWc0rK2cefa4PpCTi1qsmEcUz+yDZSwmfzwfqrU=",
-          "status": "verified",
-          "runtime_kernel": "43.4",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_4 (this rev), 43.4 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "lua": {
-          "rev": "9adc64f5e3925fa8613dd5ef966b080366c66beb",
-          "hash": "sha256-aV7+5hodD8QdbFoCCfz+ng0S4OgSzyv/z5BkRRMpwNY=",
-          "status": "verified",
-          "runtime_kernel": "43.4",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c in nix develop .#set-43_4 (this rev), 43.4 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "js": {
-          "rev": "272aa9755f521f137d6f0c31af4e690734b3741e",
-          "hash": "sha256-7KLabaSvrnNeXtnlphafJKU2Vn6nMKBg8pyS735SwL4=",
-          "status": "verified",
-          "runtime_kernel": "43.4",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c, git archive of this rev (node_modules from a later checkout), Shen/JIT 0.5, 43.4 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
+        "0.16": {
+          "kernel": "43.7",
+          "commit": "c25f594870b85b09373ed5e88691a86ad61db041"
         }
       }
     },
-    "43.7": {
-      "host": {
-        "shen-jit": "0.13"
-      },
-      "targets": {
-        "scheme": {
-          "rev": "9aa804e94dcaba3af85e277a6e8c8f27668f1bd9",
-          "hash": "sha256-lPQ+fuANcfK2C51Vu4WpDenDCJScGziulTmIHAHT7hk=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9ec4e3a with a checkout of this rev built for 43.7, Shen/JIT 0.13, Chez 10.4.1 running the artifacts, 43.7 slices, 2026-11-30, macOS arm64: 10 of 12 fixtures pass; metaeval and read-data-eval are capability skips"
-        },
-        "go": {
-          "rev": "56bba02706d20e035456507609338a9ec58651b5",
-          "hash": "sha256-99WXTWc0rK2cefa4PpCTi1qsmEcUz+yDZSwmfzwfqrU=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_7 (this rev), 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "lua": {
-          "rev": "e61517a1e39cb7ca774b56135db3e3146c15a62e",
-          "hash": "sha256-VQ0DU/0LX/9BNHXdx8SlzEWAO5D6rKdgAnc+4RyK+xY=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil ea14631 in nix develop .#set-43_7 (this rev), 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "lisp": {
-          "repo": "Shen-Language/shen-cl",
-          "rev": "8c6dcdfbd792649472f0318c8390a21a164b8980",
-          "hash": "sha256-tAaUQ9BuwkWJT+moPOOYUFroPjUaLyyoP17NomLMMII=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil c53c2a1 with a checkout of this rev built with SBCL 2.6.7, Shen/JIT 0.13, 43.7 slices, 2026-12-03, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "js": {
-          "rev": "81c2959fbd75d47e651da57f00dc05ac57be9f66",
-          "hash": "sha256-YP1GidRf+bus0ObsCG04k+ZKDnZ0kTRdbgy6Dsy+BlQ=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (7a97a5e), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "erlang": {
-          "rev": "b8c3501c2566df0692444a1cbd9fbf5d6254de6e",
-          "hash": "sha256-Dv/uZ5dzgic4UaC5JmODYP+KeE7HUSxl2LRIHwLGVgE=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (8f83d44), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "rust": {
-          "rev": "80945822b903c014a0f3b79512d57e60d430f831",
-          "hash": "sha256-28elUekQ8jThq/eFUcSdqQ+7L+SFOuTN3wH2XnQS/sw=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (0e170f9), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "c": {
-          "rev": "d64801e838a05e895365d330b85a666834e900da",
-          "hash": "sha256-QECC4H1zyjMMLzR7N6L3N6Zxrmu5KvmBTuXBvwcGNnk=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (59ad3e2), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "swift": {
-          "rev": "1d92d867f8ea62003358b294d80da5bef58aa862",
-          "hash": "sha256-aH+CHZMgIbkd2tpW11ArxSCAanbZLoCyA5YmceimTgM=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (216346c), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: 12 of 12 fixtures pass"
-        },
-        "julia": {
-          "rev": "cd4990ad9c3578f6a62d10beedcbad367facd7ff",
-          "hash": "sha256-eKRYztK9Qi3e1pUoiOkFf6Jx1xN8qzpV1h+gNjf8kGo=",
-          "status": "declared",
-          "runtime_kernel": "43.7"
-        },
-        "truffle": {
-          "rev": "a3cda85d42abc6a4681c9b08f0b0cec189495ab8",
-          "hash": "sha256-Ns1m+TTQafO3WF77z3iKesRMnAeqmw0oy0hDVbmwj9o=",
-          "status": "declared",
-          "runtime_kernel": "43.7"
-        },
-        "joy": {
-          "rev": "89300451c2f214dfda6586a00c8c10fc800d1c57",
-          "hash": "sha256-j4+cfOARdfILNoTqaq0jUP85Vh6f/cYM0NuGzrmGSQY=",
-          "status": "verified",
-          "runtime_kernel": "43.7",
-          "checked_by": "scripts/parity-gate.sh at yggdrasil 9a38f2c with a sibling checkout whose file tree is this rev's (9cbce8d), Shen/JIT 0.13, 43.7 slices, 2026-11-30, macOS arm64: joy-sum, the one fixture this bounded target accepts, passes"
+    "shen-wasm": {
+      "repo": "pyrex41/shen-wasm",
+      "releases": {
+        "main": {
+          "kernel": "43.7",
+          "commit": "31f39c3a02bae5572c67d5cc2ab896112e37a548"
+        }
+      }
+    },
+    "shen-scheme": {
+      "repo": "tizoc/shen-scheme",
+      "releases": {
+        "main": {
+          "kernel": "43.7",
+          "commit": "b3fe2468ae083064df1093b013001974ca75c612"
         }
       }
     }
