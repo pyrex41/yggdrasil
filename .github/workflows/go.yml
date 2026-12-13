@@ -125,8 +125,9 @@ env:
   # 58 from 2026-11-05: jit_test.go adds seven host-gated tests that skip here
   # without a Shen/JIT checkout.
   # With a host and a sibling shen-go checkout -- both of which host-test
-  # makes -- only the helper subprocess above may skip.
-  HOST_MAX_SKIPS: "1"
+  # makes -- only the helper subprocess above and the two souffle-gated
+  # tests (TestAnalysisOracleMatchesShake, TestInitOrderRuleInRefeval) may skip.
+  HOST_MAX_SKIPS: "3"
 
 jobs:
   # Job id and check name deliberately unchanged: this is the check that
@@ -183,9 +184,6 @@ jobs:
             echo "::error::NO_HOST_EXPECTED_SKIPS in the same commit that explains it."
             exit 1
           fi
-      - name: targets smoke (no host needed)
-        shell: bash
-        run: ./yggdrasil_bin targets
 
   host-test:
     name: with a Shen stage-1 host

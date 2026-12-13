@@ -9,7 +9,7 @@ here=$(dirname "$0")
 if [ $# -ge 2 ]; then
     version=$2
     sha256=$(python3 -c 'import json, sys
-print(json.load(open(sys.argv[1]))["hosts"]["shen-jit"][sys.argv[2]]["sha256"])' "$here/../versions.json" "$version")
+print(json.load(open(sys.argv[1]))["hosts"]["shen-jit"]["releases"][sys.argv[2]]["sha256"])' "$here/../versions.json" "$version")
 else
     version=$(sed -n 's/^version=//p' "$here/shen-jit.ref")
     sha256=$(sed -n 's/^sha256=//p' "$here/shen-jit.ref")
