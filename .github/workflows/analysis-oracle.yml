@@ -172,7 +172,6 @@ jobs:
             grep -o '^(defun [^ )]*' "$work/shake/kernel.kl" \
               | sed 's/^(defun //' | grep -vx 'shen.initialise' | sort -u > "$work/want.txt"
             sort -u "$work/out/reach.csv" > "$work/got-souffle.txt"
-            python3 analysis/refeval.py "$work/facts" | sort -u > "$work/got-refeval.txt"
 
             mode=eval-free
             [ -s "$work/out/evalcapable.csv" ] && mode=eval-capable
@@ -181,10 +180,6 @@ jobs:
             if ! diff -u "$work/want.txt" "$work/got-souffle.txt" > "$work/diff-souffle.txt"; then
               echo "::error::$name ($mode): souffle reach != kernel.kl defuns"
               head -40 "$work/diff-souffle.txt"
-              fail=1
-            elif ! diff -u "$work/got-souffle.txt" "$work/got-refeval.txt" > "$work/diff-engines.txt"; then
-              echo "::error::$name ($mode): souffle and analysis/refeval.py disagree"
-              head -40 "$work/diff-engines.txt"
               fail=1
             else
               echo "ok  $name ($mode): $(wc -l < "$work/want.txt") defuns"

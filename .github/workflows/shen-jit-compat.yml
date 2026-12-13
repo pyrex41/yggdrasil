@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          echo "releases=$(jq -c '[.hosts["shen-jit"] | to_entries[] | {version: .key, kernel: .value.kernel}]' versions.json)" >> "$GITHUB_OUTPUT"
+          echo "releases=$(jq -c '[.hosts["shen-jit"].releases | to_entries[] | {version: .key, kernel: .value.kernel}]' versions.json)" >> "$GITHUB_OUTPUT"
   jit:
     needs: matrix
     runs-on: ubuntu-24.04
