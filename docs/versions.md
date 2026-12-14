@@ -32,7 +32,7 @@ sh scripts/sync-kernel.sh    # without Nix: curl, verify the SHA-256, extract
 
 The stage-1 host decides the kernel: the shaker loads `KLambda/<(version)>/` and
 refuses a host whose kernel is not there, so a 43.4 host is refused. `--kernel 43.7`
-on `shake`, `build` and `run` asserts it. Hosts on 43.7: Shen/JIT 0.16, shen-scheme,
+on `shake`, `build` and `run` asserts it. Hosts on 43.7: Shen/JIT 0.16 and 0.18, shen-scheme,
 and shen-wasm (`YGGDRASIL_HOST="tsx /path/to/shen-wasm/scripts/shen-wasm-cli.mjs"`,
 after `npm run bootstrap:shen` in that checkout).
 
@@ -58,9 +58,7 @@ without saying so: ports on 43.4 build 43.7 slices that lose dictionary keys
 ## Compatibility held by tests
 
 - `shen-jit-compat.yml` runs one job per Shen/JIT release in the table.
-- `builders.json` lists for `jit` are the union over releases; the tests require
-  coverage of the checkout, so a union passes on each. `go`'s `native_overrides` is
-  compared both ways and describes one release at a time.
+- Each compatibility job runs the Go test suite with that release as its host.
 
 ## Adding things
 

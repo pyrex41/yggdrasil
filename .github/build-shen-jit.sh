@@ -6,25 +6,26 @@
 #   sh .github/build-shen-jit.sh DIR [VERSION]
 set -eu
 here=$(dirname "$0")
-if [ $# -ge 2 ]; then
-    version=$2
-    sha256=$(python3 -c 'import json, sys
-print(json.load(open(sys.argv[1]))["hosts"]["shen-jit"]["releases"][sys.argv[2]]["sha256"])' "$here/../versions.json" "$version")
+version=${2:-$(sed -n 's/^version=//p' "$here/shen-jit.ref")}
+commit=$(python3 -c 'import json, sys
+print(json.load(open(sys.argv[1]))["hosts"]["shen-jit"]["releases"][sys.argv[2]]["commit"])' "$here/../versions.json" "$version")
+sha256=$(python3 -c 'import json, sys
+print(json.load(open(sys.argv[1]))["hosts"]["shen-jit"]["releases"][sys.argv[2]].get("sha256", ""))' "$here/../versions.json" "$version")
+if [ -n "$sha256" ]; then
+    case "$sha256" in
+        *[!0-9a-f]*|"") echo "build-shen-jit: bad sha256 for $version" >&2; exit 1 ;;
+    esac
+    [ "${#sha256}" -eq 64 ] || { echo "build-shen-jit: bad sha256 for $version" >&2; exit 1; }
+    name=shen-jit-$version.tar.gz
+    mkdir -p "$1"
+    curl -fsSL --retry 3 -o "$1/$name" "https://github.com/tizoc/shen-jit/releases/download/v$version/$name"
+    echo "$sha256  $1/$name" | { command -v sha256sum > /dev/null && sha256sum -c - || shasum -a 256 -c -; }
+    tar -C "$1" --strip-components=1 -xzf "$1/$name"
+    rm "$1/$name"
 else
-    version=$(sed -n 's/^version=//p' "$here/shen-jit.ref")
-    sha256=$(sed -n 's/^sha256=//p' "$here/shen-jit.ref")
+    git clone https://github.com/tizoc/shen-jit.git "$1"
+    git -C "$1" checkout --detach "$commit"
+    make -C "$1" deps
 fi
-# macOS's sha256sum -c exits 0 on a line it cannot parse, so an empty pin has to
-# be refused here.
-case "$sha256" in
-    *[!0-9a-f]*|"") echo "build-shen-jit: bad sha256 for $version" >&2; exit 1 ;;
-esac
-[ "${#sha256}" -eq 64 ] || { echo "build-shen-jit: bad sha256 for $version" >&2; exit 1; }
-name=shen-jit-$version.tar.gz
-mkdir -p "$1"
-curl -fsSL --retry 3 -o "$1/$name" "https://github.com/tizoc/shen-jit/releases/download/v$version/$name"
-echo "$sha256  $1/$name" | { command -v sha256sum > /dev/null && sha256sum -c - || shasum -a 256 -c -; }
-tar -C "$1" --strip-components=1 -xzf "$1/$name"
-rm "$1/$name"
 make -C "$1"
 "$1/build/shen-jit" --version

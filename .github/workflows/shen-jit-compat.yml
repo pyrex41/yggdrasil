@@ -32,8 +32,8 @@ jobs:
           go-version: "1.27.x"
       - name: Build host and target sources
         run: sh .github/build-shen-jit.sh "$RUNNER_TEMP/shen-jit" "${{ matrix.version }}"
-      - name: Test host and JIT target
+      - name: Test with Shen/JIT host
         env:
           YGGDRASIL_HOST: ${{ runner.temp }}/shen-jit/build/shen-jit
           YGGDRASIL_SHEN_JIT_DIR: ${{ runner.temp }}/shen-jit
-        run: go test -count=1 -run 'TestJit|TestKernelIs|TestReadDataSlice' ./...
+        run: go test -count=1 ./...

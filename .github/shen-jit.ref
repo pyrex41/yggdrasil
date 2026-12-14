@@ -1,6 +1,5 @@
 # The Shen/JIT stage-1 host pin, read by every workflow that needs a Shen host,
 # through .github/build-shen-jit.sh.  It runs ShenOSKernel 43.7, the kernel in
-# KLambda/, which yggdrasil.shen requires of a host.  The release's source
-# tarball builds with a C compiler alone.  Moving the pin moves both lines.
-version=0.11
-sha256=08c44e320e5be3f5b008a01e90c8595869c5bcbf2cd468ff47bf9000c3b8b210
+# KLambda/, which yggdrasil.shen requires of a host. The commit is recorded
+# in versions.json; the build script uses the checkout's checksummed dependencies.
+version=0.18

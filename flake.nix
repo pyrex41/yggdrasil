@@ -51,12 +51,30 @@
         souffle
       ];
 
-      # Build tizoc/shen-jit from its git flake input.
+      # A git checkout needs the kernel and an earlier Shen/JIT to build stage 0.
+      # These are the same platform-specific archives pinned by tools/ci-deps.sh.
       mkShenJit = pkgs: pkgs.stdenv.mkDerivation {
         pname = "shen-jit";
         version = shen-jit.shortRev or "dev";
         src = shen-jit;
+        bootstrap = pkgs.fetchurl (let
+          archives = {
+            aarch64-darwin = { suffix = "macos-arm64"; hash = "4c21b9e3b100dec8411ca5a1685fd7acb6afc79d8c304b930af6bde4c5a7fb91"; };
+            aarch64-linux = { suffix = "linux-arm64-static"; hash = "2aad3cce35a39be0d9f8859122a4ad1582564ba6afad597054b2cfb2011f0f9d"; };
+            x86_64-linux = { suffix = "linux-x86_64-static"; hash = "4e569fe92e24a722afe406807e7ad3271fd2d6cc4b7744c981536f732e2953bd"; };
+          };
+          archive = archives.${pkgs.stdenv.hostPlatform.system};
+        in {
+          url = "https://github.com/tizoc/shen-jit/releases/download/v0.1/shen-jit-0.1-${archive.suffix}.tar.gz";
+          sha256 = archive.hash;
+        });
+        kernel = kernelSrc pkgs "43.7" versions.kernels."43.7";
         enableParallelBuilding = true;
+        preBuild = ''
+          mkdir -p .deps/shen-jit .deps/kernel
+          tar -xzf "$bootstrap" -C .deps/shen-jit --strip-components=1
+          cp -R "$kernel"/. .deps/kernel/
+        '';
         dontStrip = true; # the executable carries its image after the binary
         dontFixup = true;
         installPhase = ''
