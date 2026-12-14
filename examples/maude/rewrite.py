@@ -42,6 +42,8 @@ def rewrite(source):
         fn, arg, *parts = match.groups()
         p, f, t, a, b = map(encode, parts)
         term = module.parseTerm(f"branch(branch({p},{f},{t}),{a},{b})")
+        if term is None:
+            raise ValueError(f"Maude could not parse the conditional in {fn}")
         term.reduce()
         body = render(term)
         if body != f"(if {parts[0]} {parts[4]} {parts[3]})":

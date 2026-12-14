@@ -3,11 +3,11 @@
 This optional experiment runs after `yggdrasil shake`. The normal Go build,
 the exported kernel and the Shen runtime have no Maude dependency.
 
-From the repository root, use a Shen/JIT executable with the matching
-kernel and install the Python binding into a separate environment.
+Use the [pinned Shen/JIT checkout](../thorn/README.md) and build its
+standard library and THORN images as shown there. Install the Python
+binding into a separate environment from the Yggdrasil repository root.
 Tested on macOS arm64 with CPython 3.9.6 and maude 1.5.0. Use the interpreter
-that installed the wheel. Loading a CPython 3.9 wheel in 3.15 crashed at
-initialization.
+that installed the wheel.
 
 ```sh
 sh scripts/sync-kernel.sh
@@ -15,7 +15,7 @@ go build -o ./ygg .
 work=$(mktemp -d)
 python3 -m venv "$work/env"
 "$work/env/bin/python" -m pip install maude==1.5.0
-export YGGDRASIL_HOST="$PWD/../shen-jit/build/shen-jit"
+export YGGDRASIL_HOST="$PWD/../shen-jit-thorn/build/shen-jit"
 PYTHON="$work/env/bin/python" sh examples/maude/check.sh
 ```
 
@@ -57,8 +57,12 @@ them. The rewrite substitutes their bodies into that append. Removing
 definitions would be observable if a later caller used their names.
 Use only these isolated fixtures and write the result to a new file.
 
+The check below exports each fixture with the THORN host, performs
+the rewrite and runs both files in separate directories. It verifies
+the inference counts, unproved goals and all 15 proof files.
+
 ```sh
-"$work/env/bin/python" examples/maude/thorn.py out/meaning.kl rewritten.kl
+"$work/env/bin/python" -B examples/maude/check_thorn.py ../shen-jit-thorn ./ygg
 ```
 
 This step is independent of the [THORN benchmark](../thorn/).

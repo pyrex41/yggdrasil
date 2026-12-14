@@ -12,14 +12,15 @@ if len(sys.argv) not in (3, 4) or sys.argv[3:] not in ([], ["--audit"]):
     sys.exit("usage: bench.py SHEN_JIT_REPO YGGDRASIL_CLI [--audit]")
 repo, cli = (Path(p).resolve() for p in sys.argv[1:3])
 audit = sys.argv[3:] == ["--audit"]
+from fixtures import check_revision
+check_revision(repo)
 sys.path.insert(0, str(repo / "tests/bench"))
-from thorn_compile import AUDIT, cpu, same_proof, thorn_expected, thorn_ok
+from thorn_compile import AUDIT, cpu, same_proof, problem_cases, thorn_ok
 
 kernel = repo / ".deps/kernel/lib/thorn"
 prover = repo / "build/shen-jit-thorn"
-stock = [repo / "build/shen-jit-stlib", "eval", "-l", repo / "tests/thorn-setup.shen"]
-cases = thorn_expected()
-cases["meaning"] = [f"{n} inferences" for n in (56646, 58700, 80262400)]
+stock = [repo / "build/shen-jit-stlib", "eval", "-l", repo / "tools/thorn-setup.shen"]
+cases = problem_cases()
 
 
 def run(cmd, counters=False):
@@ -30,7 +31,11 @@ def run(cmd, counters=False):
     ms = (cpu() - start) * 1000
     if p.returncode:
         raise SystemExit((cmd, p.stdout[-500:], p.stderr[-500:]))
-    ins = int(re.search(r"(\d+)\s+instructions retired", p.stderr)[1]) / 1e9 if counters else None
+    ins = None
+    if counters:
+        match = re.search(r"(\d+)\s+instructions retired", p.stderr)
+        if match and int(match[1]) > 0:
+            ins = int(match[1]) / 1e9
     return ms, ins, p.stdout
 
 
@@ -84,7 +89,11 @@ def problem(name):
         samples = {k: [] for k in keys}
         for i in range(len(keys)):
             for k in keys[i:] + keys[:i]:
-                samples[k].append(measure(jobs[k], counters)[int(counters)])
+                value = measure(jobs[k], counters)[int(counters)]
+                if value is None:
+                    print(name, "instruction counters unavailable", file=sys.stderr)
+                    return
+                samples[k].append(value)
         for k, values in samples.items():
             print(name, *k, "G" if counters else "ms", median(values), values)
 
