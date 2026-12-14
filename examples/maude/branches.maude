@@ -1,0 +1,9 @@
+fmod BRANCHES is
+  protecting NAT .
+  sort Expr .
+  ops yes no : -> Expr .
+  op leaf : Nat -> Expr .
+  op branch : Expr Expr Expr -> Expr .
+  vars P A B : Expr .
+  eq branch(branch(P, no, yes), A, B) = branch(P, B, A) .
+endfm
