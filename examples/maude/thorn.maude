@@ -1,0 +1,15 @@
+fmod THORN-INLINE is
+  protecting NAT .
+  sort Term .
+  op data : Nat -> Term .
+  op use : Nat -> Term .
+  op bind : Nat Term Term -> Term .
+  ops db ask : Term -> Term .
+  op join : Term Term -> Term .
+  vars I J : Nat .
+  vars X Y : Term .
+  eq bind(I, X, use(I)) = X .
+  eq bind(I, X, ask(use(I))) = ask(X) .
+  ceq bind(I, X, bind(J, Y, db(join(use(I), use(J))))) = db(join(X, Y))
+    if I =/= J .
+endfm

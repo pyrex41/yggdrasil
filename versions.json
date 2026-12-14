@@ -18,7 +18,8 @@
       "releases": {
         "0.16": {
           "kernel": "43.7",
-          "commit": "c25f594870b85b09373ed5e88691a86ad61db041"
+          "commit": "c25f594870b85b09373ed5e88691a86ad61db041",
+          "sha256": "c346ec8ac32cd1dff096ddcb67cc1788f79529fd503faed416d71ecbf0c1e7fd"
         }
       }
     },

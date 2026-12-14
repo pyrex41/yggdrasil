@@ -42,6 +42,10 @@ yggdrasil facts tests/fib.shen facts-out/
 yggdrasil kernels
 ```
 
+Compare Shen source and exported KLambda in [four THORN launch configurations](examples/thorn/README.md).
+
+See [the optional Maude example](examples/maude/README.md) to rewrite an exported conditional and check both versions with Shen/JIT.
+
 ## Development
 
 The ShenOSKernel 43.7 sources are pinned in `versions.json` (release tag and archive

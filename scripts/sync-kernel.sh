@@ -17,7 +17,9 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 FILES="toplevel core sys dict sequent yacc reader prolog track load writer macros declarations types t-star init"
 
-jq -r '.kernels | to_entries[] | "\(.key) \(.value.tag) \(.value.sha256)"' "$ROOT/versions.json" > "$WORK/kernels"
+jq -r '.kernels | to_entries[] | "\(.key) \(.value.tag) \(.value.sha256)"' "$ROOT/versions.json" > "$WORK/kernels.raw"
+# Native jq on Windows writes CRLF. Keep the checksum field free of CR.
+tr -d '\r' < "$WORK/kernels.raw" > "$WORK/kernels"
 
 for d in "$ROOT"/KLambda/*/; do
     [ -d "$d" ] || continue
