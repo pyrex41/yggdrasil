@@ -1,8 +1,8 @@
 # Four ways to launch a THORN problem
 
-Use the [Shen/JIT THORN branch](https://github.com/pyrex41/shen-jit/tree/7634a6b80d4eff76d1249014a38aea7f1caa1265)
-in a fresh sibling directory. The driver checks the pinned revision before
-importing its proof checks. From the Yggdrasil repository root run
+Use the [Shen/JIT THORN branch](https://github.com/pyrex41/shen-jit/tree/4bc5f14ff29ec4c6dd7da7f19e2f80a465262946)
+in a fresh sibling directory. The driver checks the revision and refuses tracked edits before
+importing the proof checks. Build in the fresh checkout to avoid stale binaries. From the Yggdrasil repository root run
 
 ```sh
 jit=../shen-jit-thorn
