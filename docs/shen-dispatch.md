@@ -30,3 +30,8 @@ other downstream ports, platforms, or native installers.
 See [kernel rebuild](kernel-rebuild.md) for source generation and
 [self-hosting](self-host.md) for commands. The initial rollback point is
 f05ae38. Keep the prior release available through platform qualification.
+
+For the pinned Wasm host the launcher uses the checkout's local tsx CLI
+with Node and a 4 MB stack. A PATH installation of tsx is the fallback.
+Plain Node cannot load this host's TypeScript module graph. Rebuild the
+port using npm ci --legacy-peer-deps followed by npm run bootstrap:shen.

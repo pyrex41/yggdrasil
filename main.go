@@ -240,7 +240,13 @@ func defaultHost() []string {
 	if wasmCLI, err := filepath.Abs(filepath.Join(cwd, "..", "shen-wasm", "scripts", "shen-wasm-cli.mjs")); err == nil {
 		if _, err := os.Stat(wasmCLI); err == nil {
 			if node, err := exec.LookPath("node"); err == nil {
-				return []string{node, wasmCLI}
+				cli := filepath.Join(filepath.Dir(filepath.Dir(wasmCLI)), "node_modules", "tsx", "dist", "cli.mjs")
+				if info, err := os.Stat(cli); err == nil && info.Mode().IsRegular() {
+					return []string{node, cli, "--stack-size=4000", wasmCLI}
+				}
+				if tsx, err := exec.LookPath("tsx"); err == nil {
+					return []string{tsx, "--stack-size=4000", wasmCLI}
+				}
 			}
 		}
 	}
