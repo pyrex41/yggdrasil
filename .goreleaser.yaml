@@ -23,6 +23,7 @@ builds:
 archives:
   - id: yggdrasil
     name_template: "yggdrasil_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE, README.md, generated/LICENSE-shen-go, KLambda/*/LICENSE]
     format_overrides:
       - goos: windows
         formats: [zip]

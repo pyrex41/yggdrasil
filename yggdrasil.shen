@@ -3608,3 +3608,33 @@
 \\ writes goes through pr, so a kernel-pr host (shen-jit, shen-scheme) would
 \\ otherwise write zero-byte files and report that the shake failed.
 (set *hush* false)
+
+\\ ============================ host dispatcher ===========================
+\\ The native launcher supplies one data request to this boundary.  Keeping
+\\ mode selection and mutable analysis settings here means every host uses
+\\ the same Shen policy, while the launcher remains responsible only for
+\\ process, filesystem and timeout concerns.
+(define yggdrasil.dispatch
+  [shake Files Dir Full Prune Reads]
+   -> (let OldPrune (value ygg.*prune-init*)
+            OldReads (value ygg.*port-reads*)
+            SetPrune (set ygg.*prune-init* Prune)
+            SetReads (set ygg.*port-reads* Reads)
+            Result (if Full
+                      (yggdrasil.shake-full Files Dir)
+                      (yggdrasil.shake Files Dir))
+            RestoreReads (set ygg.*port-reads* OldReads)
+            RestorePrune (set ygg.*prune-init* OldPrune)
+            Result)
+  [check Files _ _ _ _] -> (yggdrasil.check Files)
+  [why Files _ _ _ _] -> (yggdrasil.why Files)
+  [why-trace Files Target _ _ _] -> (yggdrasil.why-trace Files Target)
+  [facts Files Dir _ Prune Reads]
+   -> (let OldPrune (value ygg.*prune-init*)
+            OldReads (value ygg.*port-reads*)
+            SetPrune (set ygg.*prune-init* Prune)
+            SetReads (set ygg.*port-reads* Reads)
+            Result (yggdrasil.facts Files Dir)
+            RestoreReads (set ygg.*port-reads* OldReads)
+            RestorePrune (set ygg.*prune-init* OldPrune)
+            Result))

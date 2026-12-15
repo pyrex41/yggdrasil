@@ -259,12 +259,34 @@ type shakeOpts struct {
 	portReads []string // --port-reads: globals a downstream runtime reads natively
 }
 
-func shakeExpr(prog, outdir string, o shakeOpts) (string, error) {
-	fn := "yggdrasil.shake"
-	if o.full {
-		fn = "yggdrasil.shake-full"
+// parsePortReads accepts only Shen symbol names before they enter the Shen
+// dispatcher request. This keeps command-line data out of source syntax.
+func parsePortReads(raw string) ([]string, error) {
+	if raw == "" {
+		return nil, nil
 	}
-	return fmt.Sprintf(`(%s [%q] %q)`, fn, prog, outdir), nil
+	if strings.ContainsAny(raw, "\n\r\t") {
+		return nil, fmt.Errorf("invalid --port-reads symbol list")
+	}
+	parts := strings.Fields(strings.ReplaceAll(raw, ",", " "))
+	for _, part := range parts {
+		if !validShenSymbol(part) {
+			return nil, fmt.Errorf("invalid --port-reads symbol %q", part)
+		}
+	}
+	return parts, nil
+}
+
+func validShenSymbol(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r > 127 || strings.ContainsRune("()[]{}\"'\\;`,", r) || r == '\n' || r == '\r' || r == '\t' || r == ' ' {
+			return false
+		}
+	}
+	return true
 }
 
 // only collapses a variadic shakeOpts to the single value it is allowed to
@@ -317,33 +339,10 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	// shakeExpr (trace.go) chooses the Shen entry point from the two modes
-	// that pick one -- yggdrasil.shake, .shake-full (--no-shake) or
-	// .shake-traced (--trace) -- and wrapShakeExpr (prune.go) then wraps
-	// whichever it chose with --prune-init's globals. The default path is
-	// byte-for-byte the expression this function has always sent.
-	expr, err := shakeExpr(prog, outdir, o)
-	if err != nil {
-		return "", err
+	out, runErr := (request{"shake", prog, outdir, o.full, o.pruneInit, o.portReads}).invoke(root, host, evalStyle)
+	if runErr != nil && out == "" {
+		return "", runErr
 	}
-	expr, err = wrapShakeExpr(expr, o)
-	if err != nil {
-		return "", err
-	}
-
-	var argv []string
-	if evalStyle == "positional" {
-		drv, done, err := driverFile("_shake_driver.shen", expr)
-		if err != nil {
-			return "", err
-		}
-		defer done()
-		argv = append(append([]string{}, host...), drv)
-	} else {
-		argv = append(append([]string{}, host...), "eval", "-q", "-l", "yggdrasil.shen", "-e", expr)
-	}
-
-	out, _ := runAt(wrapExecutable(argv), root)
 	kernel := filepath.Join(outdir, "kernel.kl")
 	if fi, err := os.Stat(kernel); err != nil || fi.Size() == 0 {
 		if sentinel, ok := shakeFailReport(out); ok {
@@ -441,21 +440,10 @@ func runCheck(prog string, host []string, evalStyle string) (out, ver string, ok
 	if err != nil {
 		return "", "", false, fmt.Errorf("materialising shaker: %w", err)
 	}
-	expr := fmt.Sprintf(`(yggdrasil.check ["%s"])`, prog)
-
-	var argv []string
-	if evalStyle == "positional" {
-		drv, done, err := driverFile("_check_driver.shen", expr)
-		if err != nil {
-			return "", "", false, err
-		}
-		defer done()
-		argv = append(append([]string{}, host...), drv)
-	} else {
-		argv = append(append([]string{}, host...), "eval", "-q", "-l", "yggdrasil.shen", "-e", expr)
+	out, err = (request{Action: "check", Program: prog}).invoke(root, host, evalStyle)
+	if err != nil && out == "" {
+		return "", "", false, err
 	}
-
-	out, _ = runAt(wrapExecutable(argv), root)
 	ver, ok = parseCheckOK(out)
 	return out, ver, ok, nil
 }
@@ -573,7 +561,16 @@ func manifestPairs(outdir string) map[string]bool {
 
 // ---- CLI ----
 
-func main() { os.Exit(run(os.Args[1:])) }
+func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--shen-worker" {
+		if err := worker(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(run(os.Args[1:]))
+}
 
 func run(args []string) int {
 	if len(args) == 0 {
@@ -598,10 +595,27 @@ func run(args []string) int {
 	}
 }
 
+func cliHost(option string) []string {
+	if parts := strings.Fields(option); len(parts) > 0 {
+		if parts[0] != "builtin" {
+			if hit := findExecutablePath(parts[0]); hit != "" {
+				parts[0] = hit
+			}
+		}
+		return parts
+	}
+	if os.Getenv("YGGDRASIL_HOST") != "builtin" {
+		if found := defaultHost(); found != nil {
+			return found
+		}
+	}
+	return []string{"builtin"}
+}
+
 func cmdShake(rest []string) int {
 	fs := flag.NewFlagSet("yggdrasil shake", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
+	hostFlag := fs.String("host", "", `stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
 	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the shake expr (sub | positional)")
 	kernel := fs.String("kernel", "", "require the slice to be on this kernel (see yggdrasil kernels); the stage-1 host decides it")
 	typecheck := fs.Bool("typecheck", false, "typecheck PROG under (tc +) on the host before shaking; failure aborts with no artifacts, success is recorded as typechecked= in the manifest")
@@ -611,9 +625,10 @@ func cmdShake(rest []string) int {
 	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "kernel", "port-reads")); err != nil {
 		return 2
 	}
-	var portReads []string
-	if *portReadsFlag != "" {
-		portReads = strings.Fields(strings.ReplaceAll(*portReadsFlag, ",", " "))
+	portReads, err := parsePortReads(*portReadsFlag)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+		return 2
 	}
 	opts := shakeOpts{
 		full:      *noShake,
@@ -625,13 +640,7 @@ func cmdShake(rest []string) int {
 		return 2
 	}
 	prog, outdir := fs.Arg(0), fs.Arg(1)
-	var host []string
-	if *hostFlag != "" {
-		host = strings.Fields(*hostFlag)
-		if hit := findExecutablePath(host[0]); hit != "" {
-			host[0] = hit
-		}
-	}
+	host := cliHost(*hostFlag)
 	var checkedKernel string
 	if *typecheck {
 		ver, err := check(prog, host, *evalStyle)
@@ -680,13 +689,7 @@ func cmdCheck(rest []string) int {
 		return 2
 	}
 	prog := fs.Arg(0)
-	var host []string
-	if *hostFlag != "" {
-		host = strings.Fields(*hostFlag)
-		if hit := findExecutablePath(host[0]); hit != "" {
-			host[0] = hit
-		}
-	}
+	host := cliHost(*hostFlag)
 	ver, err := check(prog, host, *evalStyle)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
@@ -720,24 +723,15 @@ func runWhy(prog string, target string, host []string, evalStyle string) (string
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	expr := fmt.Sprintf(`(yggdrasil.why ["%s"])`, prog)
+	req := request{Action: "why", Program: prog}
 	if target != "" {
-		expr = fmt.Sprintf(`(yggdrasil.why-trace ["%s"] %s)`, prog, target)
+		req.Action = "why-trace"
+		req.Destination = target
 	}
-
-	var argv []string
-	if evalStyle == "positional" {
-		drv, done, err := driverFile("_why_driver.shen", expr)
-		if err != nil {
-			return "", err
-		}
-		defer done()
-		argv = append(append([]string{}, host...), drv)
-	} else {
-		argv = append(append([]string{}, host...), "eval", "-q", "-l", "yggdrasil.shen", "-e", expr)
+	out, err := req.invoke(root, host, evalStyle)
+	if err != nil && out == "" {
+		return "", err
 	}
-
-	out, _ := runAt(wrapExecutable(argv), root)
 	report, ok := whyReport(out)
 	if !ok {
 		os.Stderr.WriteString(out)
@@ -774,13 +768,7 @@ func cmdWhy(rest []string) int {
 		return 2
 	}
 	prog := fs.Arg(0)
-	var host []string
-	if *hostFlag != "" {
-		host = strings.Fields(*hostFlag)
-		if hit := findExecutablePath(host[0]); hit != "" {
-			host[0] = hit
-		}
-	}
+	host := cliHost(*hostFlag)
 	report, err := runWhy(prog, *trace, host, *evalStyle)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
@@ -826,25 +814,10 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	expr := fmt.Sprintf(`(yggdrasil.facts ["%s"] "%s")`, prog, outdir)
-	expr, err = wrapShakeExpr(expr, o)
-	if err != nil {
+	out, err := (request{"facts", prog, outdir, false, o.pruneInit, o.portReads}).invoke(root, host, evalStyle)
+	if err != nil && out == "" {
 		return "", err
 	}
-
-	var argv []string
-	if evalStyle == "positional" {
-		drv, done, err := driverFile("_facts_driver.shen", expr)
-		if err != nil {
-			return "", err
-		}
-		defer done()
-		argv = append(append([]string{}, host...), drv)
-	} else {
-		argv = append(append([]string{}, host...), "eval", "-q", "-l", "yggdrasil.shen", "-e", expr)
-	}
-
-	out, _ := runAt(wrapExecutable(argv), root)
 	if !strings.Contains(out, "yggdrasil-facts:") {
 		os.Stderr.WriteString(out)
 		return "", fmt.Errorf("facts produced no dump (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
@@ -880,15 +853,16 @@ var factRelations = []string{
 func cmdFacts(rest []string) int {
 	fs := flag.NewFlagSet("yggdrasil facts", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
+	hostFlag := fs.String("host", "", `stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
 	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the facts expr (sub | positional)")
 	portReadsFlag := fs.String("port-reads", "", "space- or comma-separated list of globals read natively by the downstream runtime")
 	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "port-reads")); err != nil {
 		return 2
 	}
-	var portReads []string
-	if *portReadsFlag != "" {
-		portReads = strings.Fields(strings.ReplaceAll(*portReadsFlag, ",", " "))
+	portReads, err := parsePortReads(*portReadsFlag)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+		return 2
 	}
 	opts := shakeOpts{portReads: portReads}
 	if fs.NArg() < 2 {
@@ -896,13 +870,7 @@ func cmdFacts(rest []string) int {
 		return 2
 	}
 	prog, outdir := fs.Arg(0), fs.Arg(1)
-	var host []string
-	if *hostFlag != "" {
-		host = strings.Fields(*hostFlag)
-		if hit := findExecutablePath(host[0]); hit != "" {
-			host[0] = hit
-		}
-	}
+	host := cliHost(*hostFlag)
 	if _, err := facts(prog, outdir, host, *evalStyle, false, opts); err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 		return 1

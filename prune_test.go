@@ -9,6 +9,31 @@ import (
 	"testing"
 )
 
+func TestShakeExprUsesShenDispatcher(t *testing.T) {
+	expr, err := (request{Action: "shake", Program: "/tmp/program.shen", Destination: "/tmp/out",
+		Full: true, Prune: true, Reads: []string{"*stoutput*", "native.global"},
+	}).expression()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `(yggdrasil.dispatch [shake ["/tmp/program.shen"] "/tmp/out" true true [(intern "*stoutput*") (intern "native.global")]])`
+	if expr != want {
+		t.Fatalf("dispatcher expression = %q, want %q", expr, want)
+	}
+}
+
+func TestParsePortReadsRejectsSourceSyntax(t *testing.T) {
+	got, err := parsePortReads("*stoutput*, native.global")
+	if err != nil || len(got) != 2 || got[0] != "*stoutput*" || got[1] != "native.global" {
+		t.Fatalf("parsePortReads valid input = %#v, %v", got, err)
+	}
+	for _, raw := range []string{`foo) (do evil)`, `"quoted"`, `foo\\bar`, "bad\nname"} {
+		if _, err := parsePortReads(raw); err == nil {
+			t.Errorf("parsePortReads(%q) accepted source syntax", raw)
+		}
+	}
+}
+
 func initSets(t *testing.T, dir string) []string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(dir, "kernel.kl"))

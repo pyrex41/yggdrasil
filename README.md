@@ -8,6 +8,14 @@ functions, and emits that minimal slice as portable KLambda (`kernel.kl`,
 Target ports (such as [shen-wasm](https://github.com/pyrex41/shen-wasm))
 consume the emitted KLambda slice directly—Yggdrasil itself is target-agnostic.
 
+## Standalone use
+
+The binary includes a Shen/Go worker running the compiled Shen shaker.
+Use `yggdrasil shake tests/fib.shen out/ --host builtin` to select it
+explicitly. Automatic selection keeps external host precedence and falls
+back to the worker when none is installed. See [self-hosting](docs/self-host.md)
+and [kernel reproduction](docs/kernel-rebuild.md).
+
 ## Stage-1 Shen Hosts
 
 Yggdrasil (`yggdrasil.shen`) runs on any of the three supported stage-1 Shen

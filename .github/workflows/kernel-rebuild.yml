@@ -1,0 +1,63 @@
+name: Kernel source reproducibility
+
+on:
+  push:
+    paths:
+      - "scripts/kernel-rebuild.sh"
+      - "scripts/sync-kernel.sh"
+      - "versions.json"
+      - "docs/kernel-rebuild.md"
+      - ".github/workflows/kernel-rebuild.yml"
+  pull_request:
+    paths:
+      - "scripts/kernel-rebuild.sh"
+      - "scripts/sync-kernel.sh"
+      - "versions.json"
+      - "docs/kernel-rebuild.md"
+      - ".github/workflows/kernel-rebuild.yml"
+  workflow_dispatch:
+
+jobs:
+  source-reproducibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download pinned shen-compose
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/shen-compose.tgz" \
+            https://github.com/tizoc/shen-compose/releases/download/v0.4.0/shen-compose-0.4.0-linux-x86_64-static.tar.gz
+          printf '%s  %s\n' \
+            6ddfd5da8b1f85eb0be7afea961d8cd45c3eef349fc5bd942ab9ba3d22405199 \
+            "$RUNNER_TEMP/shen-compose.tgz" > "$RUNNER_TEMP/shen-compose.sha256"
+          sha256sum -c "$RUNNER_TEMP/shen-compose.sha256"
+          tar -xzf "$RUNNER_TEMP/shen-compose.tgz" -C "$RUNNER_TEMP"
+          echo "COMPOSE=$RUNNER_TEMP/shen-compose-0.4.0-linux-x86_64-static/shen-compose" >> "$GITHUB_ENV"
+      - name: Recompile the composed kernel twice
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 90 --retry 2 -o "$RUNNER_TEMP/scheme.tgz" https://github.com/tizoc/shen-scheme/releases/download/v0.51/shen-scheme-v0.51-linux-x64-bin.tar.gz
+          echo "0edcdbd6ab05f06ba2a7d27b6353503933a7e5a8b34b920d9764b641bcd48c65  $RUNNER_TEMP/scheme.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/scheme"
+          tar -xzf "$RUNNER_TEMP/scheme.tgz" --strip-components=1 -C "$RUNNER_TEMP/scheme"
+          export SHEN_HOST="$RUNNER_TEMP/scheme/bin/shen-scheme"
+          sh scripts/sync-kernel.sh
+          archive="$RUNNER_TEMP/ShenOSKernel-43.7.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            https://github.com/Shen-Language/shen-sources/releases/download/shen-43.7/ShenOSKernel-43.7.tar.gz
+          mkdir -p "$RUNNER_TEMP/layer"
+          printf '%s\n' '(features "core")' > "$RUNNER_TEMP/layer/manifest.shen"
+          printf '%s\n' '(target "core.shen")' > "$RUNNER_TEMP/layer/core.shen"
+          scripts/kernel-rebuild.sh --archive "$archive" --compose "$COMPOSE" \
+            --layer "$RUNNER_TEMP/layer" --output "$RUNNER_TEMP/out-a"
+          scripts/kernel-rebuild.sh --archive "$archive" --compose "$COMPOSE" \
+            --layer "$RUNNER_TEMP/layer" --output "$RUNNER_TEMP/out-b"
+          diff -ru "$RUNNER_TEMP/out-a/klambda" "$RUNNER_TEMP/out-b/klambda"
+          for f in KLambda/43.7/*.kl; do cmp "$f" "$RUNNER_TEMP/out-a/klambda/${f##*/}"; done
+          cmp "$RUNNER_TEMP/out-a/kernel-rebuild.receipt" "$RUNNER_TEMP/out-b/kernel-rebuild.receipt"
+          grep -q '^source-sha256=' "$RUNNER_TEMP/out-a/kernel-rebuild.receipt"
+      - name: Check script syntax
+        run: sh -n scripts/kernel-rebuild.sh

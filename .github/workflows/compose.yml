@@ -1,0 +1,52 @@
+name: Shen composition
+
+on:
+  push:
+    paths: ["*.go", "go.mod", "shen/**", "scripts/self-*/**", "scripts/self-host.sh", "compose/**", "yggdrasil.shen", ".github/workflows/compose.yml"]
+  pull_request:
+    paths: ["*.go", "go.mod", "shen/**", "scripts/self-*/**", "scripts/self-host.sh", "compose/**", "yggdrasil.shen", ".github/workflows/compose.yml"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+      - name: Install verified build tools
+        run: |
+          set -euo pipefail
+          field() { awk -F '"' -v key="$1" '$1 == key " = " { print $2 }' compose/tool.lock; }
+          fetch() {
+            local name="$1" version="$2" pin="$3"
+            local file="$name-$version-linux-x86_64-static"
+            curl -fsSL --max-time 90 --retry 2 "https://github.com/tizoc/$name/releases/download/v$version/$file.tar.gz" -o "$RUNNER_TEMP/$file.tar.gz"
+            echo "$pin  $RUNNER_TEMP/$file.tar.gz" | sha256sum -c -
+            tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$file.tar.gz"
+            echo "$RUNNER_TEMP/$file" >> "$GITHUB_PATH"
+          }
+          fetch shen-compose "$(field version)" "$(field linux_x86_64_static_sha256)"
+          fetch shen-jit "$(field jit_version)" "$(field jit_linux_x86_64_static_sha256)"
+      - name: Verify composition and upstream drift report
+        run: |
+          set -eu
+          mkdir -p compose/generated
+          shen-compose --config compose/compose.shen --list
+          shen-compose --config compose/compose.shen
+          shen-compose --config compose/compose.shen --check
+          repeat=$(mktemp -d)
+          shen-compose --config compose/compose.shen --output "$repeat"
+          diff -ru compose/generated "$repeat"
+          old=$(mktemp -d)
+          cp yggdrasil.shen "$old/yggdrasil.shen"
+          perl -0pi -e 's/\(map \(fn bootstrap\) \(ygg\.expand-files Files\)\)/(map (fn bootstrap) (ygg.expand-files []))/;' "$old/yggdrasil.shen"
+          shen-compose --config compose/compose.shen --review-against "$old" | tee "$RUNNER_TEMP/drift.txt"
+          grep -q changed "$RUNNER_TEMP/drift.txt"
+      - name: Run diagnostic and self-hosting checks
+        run: |
+          sh scripts/sync-kernel.sh
+          shen-jit eval -l compose/generated/yggdrasil.shen -e '(do (ygg.bootstrap-files ["tests/fib.shen"]) (value *ygg-bootstrap-trace*))' > trace.txt
+          grep -Fx 1 trace.txt
+          YGGDRASIL_HOST=$(command -v shen-jit) sh scripts/self-host.sh

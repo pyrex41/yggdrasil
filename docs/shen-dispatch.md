@@ -1,0 +1,30 @@
+# Shen dispatch and release evidence
+
+The command launcher resolves a host once per command. An explicit
+`--host builtin` or `YGGDRASIL_HOST=builtin` selects the compiled Shen worker.
+Otherwise automatic selection preserves external host priority and falls
+back to that worker. The child starts in the extracted resource directory,
+boots the embedded kernel, loads the checked-in compiled application, and
+calls `yggdrasil.dispatch` with typed request data. Each worker gets a new
+VM. External hosts still support eval and positional drivers.
+
+Shen owns shake, full shake, facts, check, why and trace dispatch. The Go
+boundary still handles flags, request encoding, filesystem access, process
+launch, embedding and caching, parsing result sentinels, manifest augmentation
+and exit codes. Moving the remaining policy into Shen and eliminating
+duplicate result parsing are open work. A standalone release still includes
+the Shen/Go runtime. No external Shen executable is required.
+
+## Evidence and remaining work
+
+On 2026-12-15, on macOS arm64, JIT 0.16 bootstrapped both full and sliced
+shakers. Each ran in Shen/Go and produced identical Fibonacci artifacts to
+the built-in worker. Both kernels were 337,753 bytes. Eval remains reachable.
+The native CLI also ran check, why and facts using the worker.
+The Go suite passed with JIT 0.16. The Bifrost strict parity case passed on
+JIT 0.16 and the Scheme port at 9aa804e. These checks do not qualify all
+other downstream ports, platforms, or native installers.
+
+See [kernel rebuild](kernel-rebuild.md) for source generation and
+[self-hosting](self-host.md) for commands. The initial rollback point is
+f05ae38. Keep the prior release available through platform qualification.

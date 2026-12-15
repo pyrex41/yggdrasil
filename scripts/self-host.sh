@@ -1,0 +1,73 @@
+#!/bin/sh
+# Build and qualify Yggdrasil shaking its own Shen source.
+#
+# This is intentionally a release-style check.  It uses a fresh staging
+# directory, a pinned kernel fetched by sync-kernel.sh, and a separately
+# selected stage-1 host. Compare generated outputs to the release input.
+set -eu
+
+SELF_ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+SELF_HOST=${YGGDRASIL_HOST:-}
+SELF_KEEP=${YGGDRASIL_SELF_KEEP:-0}
+
+if [ -z "$SELF_HOST" ]; then
+  for candidate in \
+    "$SELF_ROOT/../shen-jit/build/shen-jit" \
+    "$SELF_ROOT/../shen-jit-0.16-macos-arm64/shen-jit" \
+    "$(command -v shen-jit 2>/dev/null || true)"; do
+    if [ -x "$candidate" ]; then SELF_HOST=$candidate; break; fi
+  done
+fi
+[ -n "$SELF_HOST" ] || { echo "self-host: set YGGDRASIL_HOST to a Shen 43.7 host" >&2; exit 3; }
+
+SELF_TMP=$(mktemp -d "${TMPDIR:-/tmp}/yggdrasil-self.XXXXXX")
+cleanup_self() {
+  if [ "$SELF_KEEP" = 1 ]; then
+    echo "self-host: kept $SELF_TMP" >&2
+  else
+    rm -rf "$SELF_TMP"
+  fi
+}
+trap cleanup_self EXIT INT TERM
+
+sh "$SELF_ROOT/scripts/sync-kernel.sh"
+(cd "$SELF_ROOT" && go build -o "$SELF_TMP/yggdrasil" .)
+cp "$SELF_ROOT/yggdrasil.shen" "$SELF_TMP/"
+(cd "$SELF_ROOT/scripts/self-artifact-run" && go build -o "$SELF_TMP/self-artifact-run" .)
+
+mkdir -p "$SELF_TMP/full-a" "$SELF_TMP/full-b" "$SELF_TMP/slice-a" "$SELF_TMP/slice-b"
+"$SELF_TMP/yggdrasil" shake --no-shake "$SELF_TMP/yggdrasil.shen" "$SELF_TMP/full-a" --host "$SELF_HOST" >/dev/null
+"$SELF_TMP/yggdrasil" shake --no-shake "$SELF_TMP/yggdrasil.shen" "$SELF_TMP/full-b" --host "$SELF_HOST" >/dev/null
+"$SELF_TMP/yggdrasil" shake "$SELF_TMP/yggdrasil.shen" "$SELF_TMP/slice-a" --host "$SELF_HOST" >/dev/null
+"$SELF_TMP/yggdrasil" shake "$SELF_TMP/yggdrasil.shen" "$SELF_TMP/slice-b" --host "$SELF_HOST" >/dev/null
+
+cmp "$SELF_TMP/full-a/kernel.kl" "$SELF_TMP/full-b/kernel.kl"
+cmp "$SELF_TMP/full-a/yggdrasil.kl" "$SELF_TMP/full-b/yggdrasil.kl"
+cmp "$SELF_TMP/slice-a/kernel.kl" "$SELF_TMP/slice-b/kernel.kl"
+cmp "$SELF_TMP/slice-a/yggdrasil.kl" "$SELF_TMP/slice-b/yggdrasil.kl"
+cmp "$SELF_TMP/slice-a/yggdrasil.manifest" "$SELF_TMP/slice-b/yggdrasil.manifest"
+
+grep -q '^shaken=false$' "$SELF_TMP/full-a/yggdrasil.manifest.txt"
+! grep -q '^shaken=false$' "$SELF_TMP/slice-a/yggdrasil.manifest.txt"
+grep -q '^user=yggdrasil.kl$' "$SELF_TMP/slice-a/yggdrasil.manifest.txt"
+
+# Run the emitted full and sliced artifacts in an independent Shen-Go
+# stage-2 VM. The working directory is intentional because the artifact's
+# initialization validates the pinned KLambda/43.7 tree.
+YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/full-a" full
+YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/slice-a" slice
+
+case "${1:---check}" in
+  --write) cp "$SELF_TMP/slice-a/yggdrasil.kl" "$SELF_ROOT/generated/yggdrasil.kl" ;;
+  --check) cmp "$SELF_ROOT/generated/yggdrasil.kl" "$SELF_TMP/slice-a/yggdrasil.kl" ;;
+  *) exit 2 ;;
+esac
+"$SELF_TMP/yggdrasil" shake "$SELF_ROOT/tests/fib.shen" "$SELF_TMP/builtin" --host builtin
+for file in kernel.kl fib.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+  test -s "$SELF_TMP/slice-a/downstream/$file"
+  cmp "$SELF_TMP/full-a/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
+  cmp "$SELF_TMP/builtin/$file" "$SELF_TMP/slice-a/downstream/$file"
+done
+full_bytes=$(wc -c < "$SELF_TMP/full-a/yggdrasil.kl" | tr -d ' ')
+slice_bytes=$(wc -c < "$SELF_TMP/slice-a/yggdrasil.kl" | tr -d ' ')
+echo "self-host: PASS host=$SELF_HOST full_user_kl=$full_bytes slice_user_kl=$slice_bytes"
