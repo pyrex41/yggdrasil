@@ -36,7 +36,7 @@ func TestCheckTypedOK(t *testing.T) {
 	if _, err := shake("tests/typed-ok.shen", plain, host, "sub", true); err != nil {
 		t.Fatalf("plain shake: %v", err)
 	}
-	if _, err := shake("tests/typed-ok.shen", gated, host, "sub", true); err != nil {
+	if _, err := shake("tests/typed-ok.shen", gated, host, "sub", true, shakeOpts{checked: []string{strings.Join(host, " "), ver}}); err != nil {
 		t.Fatalf("gated-path shake: %v", err)
 	}
 	for _, name := range []string{"kernel.kl", "typed-ok.kl"} {
@@ -53,9 +53,15 @@ func TestCheckTypedOK(t *testing.T) {
 		}
 	}
 
-	// Manifest recording: appended lines land next to needs-eval.
-	if err := appendTypecheckManifest(gated, host, ver); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"yggdrasil.manifest", "yggdrasil.manifest.txt"} {
+		b, err := os.ReadFile(filepath.Join(plain, name))
+		if err != nil || strings.Contains(string(b), "typechecked") {
+			t.Fatalf("unexpected check record %s: %v", name, err)
+		}
+	}
+	sexp, err := os.ReadFile(filepath.Join(gated, "yggdrasil.manifest"))
+	if err != nil || !strings.Contains(string(sexp), `("typechecked" true)`) {
+		t.Fatalf("missing check record: %v", err)
 	}
 	m, err := os.ReadFile(filepath.Join(gated, "yggdrasil.manifest.txt"))
 	if err != nil {

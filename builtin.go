@@ -18,7 +18,7 @@ var shakerImage []byte
 type request struct {
 	Action, Program, Destination string
 	Full, Prune                  bool
-	Reads                        []string
+	Reads, Checked               []string
 }
 
 func (r request) invoke(root string, host []string, style string) (string, error) {
@@ -71,7 +71,11 @@ func (r request) expression() (string, error) {
 	for i, x := range r.Reads {
 		reads[i] = "(intern " + literal(x) + ")"
 	}
-	return fmt.Sprintf("(yggdrasil.dispatch [%s [%s] %s %t %t [%s]])", r.Action, literal(r.Program), dest, r.Full, r.Prune, strings.Join(reads, " ")), nil
+	extra := ""
+	if len(r.Checked) == 2 {
+		extra = " " + literal(r.Checked[0]) + " " + literal(r.Checked[1])
+	}
+	return fmt.Sprintf("(yggdrasil.dispatch [%s [%s] %s %t %t [%s]%s])", r.Action, literal(r.Program), dest, r.Full, r.Prune, strings.Join(reads, " "), extra), nil
 }
 
 func worker(raw string) (err error) {
@@ -132,6 +136,9 @@ func worker(raw string) (err error) {
 		return kl.False
 	}
 	args := []kl.Obj{kl.MakeSymbol(r.Action), kl.Cons(kl.MakeString(r.Program), kl.Nil), dest, boolean(r.Full), boolean(r.Prune), reads}
+	for _, v := range r.Checked {
+		args = append(args, kl.MakeString(v))
+	}
 	row := kl.Nil
 	for i := len(args) - 1; i >= 0; i-- {
 		row = kl.Cons(args[i], row)

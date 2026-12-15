@@ -8,9 +8,11 @@ boots the embedded kernel, loads the checked-in compiled application, and
 calls `yggdrasil.dispatch` with typed request data. Each worker gets a new
 VM. External hosts still support eval and positional drivers.
 
+Shen writes typecheck evidence directly into both manifest formats when the separate check worker succeeds. Plain shakes omit these fields.
+
 Shen owns shake, full shake, facts, check, why and trace dispatch. The Go
 boundary still handles flags, request encoding, filesystem access, process
-launch, embedding and caching, parsing result sentinels, manifest augmentation
+launch, embedding and caching, parsing result sentinels
 and exit codes. Moving the remaining policy into Shen and eliminating
 duplicate result parsing are open work. A standalone release still includes
 the Shen/Go runtime. No external Shen executable is required.

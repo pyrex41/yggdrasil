@@ -254,6 +254,7 @@ func defaultHost() []string {
 
 // shakeOpts is everything the command line can say about WHICH shake to run.
 type shakeOpts struct {
+	checked   []string
 	full      bool     // --no-shake: emit the full program, not the slice
 	pruneInit bool     // --prune-init: stage-4 dead-initialisation pruning
 	portReads []string // --port-reads: globals a downstream runtime reads natively
@@ -339,7 +340,7 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	out, runErr := (request{"shake", prog, outdir, o.full, o.pruneInit, o.portReads}).invoke(root, host, evalStyle)
+	out, runErr := (request{"shake", prog, outdir, o.full, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
 	if runErr != nil && out == "" {
 		return "", runErr
 	}
@@ -467,38 +468,6 @@ func parseCheckOK(out string) (version string, ok bool) {
 		return version, true
 	}
 	return "", false
-}
-
-// appendTypecheckManifest records a passing check in both manifest files.
-// Appended from Go rather than threaded into write-manifest because the
-// shake host cannot know the check happened (separate process); builders
-// must ignore keys they do not recognise, so appending is contract-safe.
-// The recorded kernel version is the CHECK host's, which may differ from
-// the vendored slice's kernel-version= line — recording both is honest.
-func appendTypecheckManifest(outdir string, host []string, kernelVer string) error {
-	if host == nil {
-		host = defaultHost()
-	}
-	hostStr := strings.Join(host, " ")
-	if kernelVer == "" {
-		kernelVer = "?"
-	}
-	txt := fmt.Sprintf("typechecked=true\ntypecheck-host=%s\ntypecheck-kernel=%s\n", hostStr, kernelVer)
-	if err := appendFile(filepath.Join(outdir, "yggdrasil.manifest.txt"), txt); err != nil {
-		return err
-	}
-	sexp := fmt.Sprintf("(\"typechecked\" true)\n(\"typecheck-host\" %q)\n(\"typecheck-kernel\" %q)\n", hostStr, kernelVer)
-	return appendFile(filepath.Join(outdir, "yggdrasil.manifest"), sexp)
-}
-
-func appendFile(path, s string) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.WriteString(s)
-	return err
 }
 
 // runAt runs argv at cwd, returning combined output.
@@ -643,14 +612,17 @@ func cmdShake(rest []string) int {
 	}
 	prog, outdir := fs.Arg(0), fs.Arg(1)
 	host := cliHost(*hostFlag)
-	var checkedKernel string
+
 	if *typecheck {
 		ver, err := check(prog, host, *evalStyle)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 			return 1
 		}
-		checkedKernel = ver
+		if ver == "" {
+			ver = "?"
+		}
+		opts.checked = []string{strings.Join(host, " "), ver}
 	}
 
 	out, err := shakeMode(prog, outdir, host, *evalStyle, false, opts)
@@ -661,12 +633,6 @@ func cmdShake(rest []string) int {
 	if err := requireKernel(out, *kernel); err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 		return 1
-	}
-	if *typecheck {
-		if err := appendTypecheckManifest(out, host, checkedKernel); err != nil {
-			fmt.Fprintln(os.Stderr, "yggdrasil: recording typecheck in manifest:", err)
-			return 1
-		}
 	}
 	fmt.Println("shaken ->", out)
 	entries, _ := os.ReadDir(out)
@@ -816,7 +782,7 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	out, err := (request{"facts", prog, outdir, false, o.pruneInit, o.portReads}).invoke(root, host, evalStyle)
+	out, err := (request{"facts", prog, outdir, false, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
 	if err != nil && out == "" {
 		return "", err
 	}
