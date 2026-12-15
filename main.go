@@ -441,7 +441,9 @@ func runCheck(prog string, host []string, evalStyle string) (out, ver string, ok
 		return "", "", false, fmt.Errorf("materialising shaker: %w", err)
 	}
 	out, err = (request{Action: "check", Program: prog}).invoke(root, host, evalStyle)
-	if err != nil && out == "" {
+	// Preserve the existing missing-launcher diagnostic from check.
+	var launch *os.PathError
+	if err != nil && out == "" && !errors.As(err, &launch) && !errors.Is(err, exec.ErrNotFound) {
 		return "", "", false, err
 	}
 	ver, ok = parseCheckOK(out)
