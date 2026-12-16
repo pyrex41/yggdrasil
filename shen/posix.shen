@@ -7,7 +7,27 @@
   -> (ygg.launch (tl (value *argv*))))
 
 (define ygg.launch
-  [Self Caller Work | Args] -> (ygg.start Args (ygg.run-in Self Caller Work)))
+  [Self Caller Work | Args] -> (ygg.start Args (ygg.run-in Self Caller Work)
+    (ygg.default-host Caller (append (fs.getenv "YGGDRASIL_HOST") (fs.getenv "BIFROST_SHEN_JIT")))))
+
+(define ygg.default-host
+  _ [] -> "builtin"
+  _ ["builtin" | _] -> "builtin"
+  Caller [Host | Hosts] ->
+    (let Command (ygg.host-args Caller Host)
+         (if (and (not (= [] Command)) (= (:result.ok true) (fs.exists? (hd Command))))
+             Host (ygg.default-host Caller Hosts))))
+
+(define ygg.host-args
+  Caller Host ->
+    (let Path (ygg.absolute Caller Host)
+         (if (and (not (= Host "")) (= (:result.ok true) (fs.exists? Path))) [Path]
+             (ygg.launch-args Caller (ygg.tokens Host "" [] (ygg.spaces))))))
+
+(define ygg.launch-args
+  _ [] -> []
+  Caller [Bin | Prefix] ->
+    [(if (element? "/" (explode Bin)) (ygg.absolute Caller Bin) Bin) | Prefix])
 
 (define ygg.records
   "" Line Acc -> (ygg.record Line Acc)
@@ -48,7 +68,7 @@
     where (not (= (value *ygg-host*) "builtin"))
   Self Caller Work Checked Request ->
     (let Proof (if Checked
-                 (ygg.confirm (process.run Self [Self Caller Work "check" (hd (hd (tl Request)))]
+                 (ygg.confirm (process.run Self [Self Caller Work "check" "--host" "builtin" (hd (hd (tl Request)))]
                    (buffer.new 0) [[timeout 120000] [stdout-limit 1048576] [stderr-limit 1048576]]))
                  [])
          Ready (ygg.output-dir Caller Request)
@@ -71,8 +91,7 @@
 (define ygg.invoke
   Host Work Caller [Mode [File] Dest Full Prune Reads] Proof ->
     (let Target (ygg.target Caller Mode Dest)
-         HostArgs (if (= (:result.ok true) (fs.exists? Host)) [Host]
-                      (ygg.tokens Host "" [] (ygg.spaces)))
+         HostArgs (ygg.host-args Caller Host)
          Valid (if (= [] HostArgs) (simple-error "empty host command") true)
          Bin (hd HostArgs)
          Prefix (tl HostArgs)
@@ -80,7 +99,7 @@
                | (append Proof (map (fn str) Reads))]
          Expr (hd (ygg.expression Args))
          (process.run Bin (append Prefix (ygg.host-call (value *ygg-eval-style*) Work Expr))
-           (buffer.new 0) [[cwd Work] [timeout 120000] [stdout-limit 4194304] [stderr-limit 1048576]])))
+           (buffer.new 0) [[cwd Work] [timeout 295000] [stdout-limit 4194304] [stderr-limit 1048576]])))
 
 (define ygg.artifact
   _ (:result.ok Info) -> done where (and (= file (fs.kind Info)) (> (fs.size Info) 0))

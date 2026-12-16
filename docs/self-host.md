@@ -105,7 +105,12 @@ process. It needs no installed Shen or Go at runtime. The launcher enters
 the installation directory to resolve the upstream process and filesystem
 adapters. A libc chdir call restores the caller's working directory before
 dispatch, preserving relative loads and file effects. The built-in host
-here is the saved Shen/JIT image. Pass `--host /absolute/path/to/shen-jit` or the equivalent Scheme
+here is the saved Shen/JIT image. The POSIX profile uses an explicit
+`--host` first, then an existing launcher named by YGGDRASIL_HOST or
+BIFROST_SHEN_JIT, then the built-in worker. Use `--host builtin` to
+force an offline run. The Go CLI also searches sibling trees and PATH.
+An external invocation has a 295-second deadline inside the 300-second
+Bifrost parity check. Pass `--host /absolute/path/to/shen-jit` or the equivalent Scheme
 launcher to run the bundled source on an external host. A private working
 directory holds links to that source and its kernel and any generated
 cache. Both launchers use the same Shen expression encoder for the eval

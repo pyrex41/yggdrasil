@@ -81,7 +81,7 @@ test ! -e crashed/kernel.kl
 if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   app="$work/relocated app/yggdrasil"
   "$app" shake typed-ok.shen 'nested/checked output' --kernel=43.7 --typecheck --host builtin
-  "$app" shake typed-ok.shen nested/plain
+  YGGDRASIL_HOST=builtin "$app" shake typed-ok.shen nested/plain
   for f in kernel.kl typed-ok.kl; do
     test -s "nested/plain/$f"
     cmp "nested/plain/$f" "nested/checked output/$f"
@@ -107,7 +107,11 @@ exec "$@"
 HOST
   chmod +x host-prefix
   prefix=$(printf '%s\tfixed,argument  %s' "$work/host-prefix" "$YGGDRASIL_HOST")
-  "$app" shake fib.shen nested/prefix --host "$prefix"
+  YGGDRASIL_HOST="$prefix" "$app" shake fib.shen nested/prefix
+  YGGDRASIL_HOST=./fake-host "$app" shake fib.shen nested/forced --host builtin
+  cmp nested/forced/kernel.kl slice/kernel.kl
+  if YGGDRASIL_HOST=./fake-host "$app" shake fib.shen nested/fromenv >fromenv 2>&1; then exit 1; fi
+  grep 'external host failed' fromenv
   cmp nested/prefix/kernel.kl slice/kernel.kl
   "$app" shake fib.shen nested/positional --eval-style=positional --host "$YGGDRASIL_HOST script"
   cmp nested/positional/kernel.kl slice/kernel.kl
@@ -133,7 +137,7 @@ HOST
 (pr "  yggdrasil-check: OK files=1 inferences=42 version=43.7c#10;" (stoutput))
 SHEN
   for bad in typed-bad duplicate; do
-    if "$app" shake --typecheck "$bad.shen" "nested/$bad" >"$bad.log" 2>&1; then exit 1; fi
+    if YGGDRASIL_HOST=builtin "$app" shake --typecheck "$bad.shen" "nested/$bad" >"$bad.log" 2>&1; then exit 1; fi
     grep 'typecheck failed' "$bad.log"
     test ! -e "nested/$bad"
   done

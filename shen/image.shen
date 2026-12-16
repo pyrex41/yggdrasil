@@ -5,7 +5,7 @@
 (set *ygg-image-graph* (build-call-graph (value *ygg-image-code*)))
 
 (define ygg.image-main
-  -> (ygg.start (tl (value *argv*)) (fn ygg.bare)))
+  -> (ygg.start (tl (value *argv*)) (fn ygg.bare) "builtin"))
 
 (define ygg.bare
   true _ -> (simple-error "--typecheck requires the process-enabled image")
@@ -13,9 +13,9 @@
                         (simple-error "external hosts require the process-enabled image")))
 
 (define ygg.start
-  Args Run -> (do (set *ygg-run* Run)
+  Args Run Default -> (do (set *ygg-run* Run)
          (set *ygg-checked* false)
-         (set *ygg-host* "builtin")
+         (set *ygg-host* Default)
          (set *ygg-eval-style* "sub")
          (ygg.mapc (/. Row (put (hd Row) defp true)) (value *ygg-image-graph*))
          (ygg.image-run (ygg.cli-plan Args))))
