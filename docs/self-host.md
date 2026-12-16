@@ -9,8 +9,9 @@ Run it with the pinned Shen/JIT 0.16 and shen-compose 0.4.0. Use
 `COMPOSE` to select an absolute composer path when needed. The
 `--bootstrap` mode generates the catalog and both KLambda modules
 from source without a previous executable or Go. The initial image
-uses the composed frozen-kernel layer. It shakes the launcher and
-the application twice in fresh directories and checks every output
+stacks the in-memory compiler and frozen-kernel layers. It shakes the
+launcher, original application and memory-only application twice in
+fresh directories and checks every output
 before copying the generated inputs. The full verification also needs Go.
 
 ```sh
@@ -170,3 +171,21 @@ the relations listed by ygg.fact-relations, even when a relation has no
 rows. A failed host leaves the previous output in place. After validation
 the launchers replace files individually. An interruption while publishing
 can leave a partial update. Use a new directory for each qualification run.
+
+
+## Checking compilation without intermediate files
+
+The embedded worker ships the memory-only export. The saved JIT build
+also freezes the graph. scripts/self-host.sh independently executes both
+the original and memory-only self-exports with accelerated overrides
+disabled, then compares downstream programs, kernels and manifests.
+scripts/verify-image.sh checks that a multi-file program and a rejected
+initialization leave pre-existing sibling files untouched. It also checks
+the special fail definition from the pinned kernel writer.
+
+The initial macOS arm64 comparison used the original saved image at
+6f1fe59 as the reference. Across the 28 test inputs and the application,
+both images rejected init-order-bad and agreed on every kernel and both
+manifests for successful builds. Bifrost compared the 30 user modules
+with lexical binding normalization. This comparison covers the tested
+inputs only. External ports still load the unmodified application.

@@ -14,8 +14,39 @@ if [ "${VERIFY_POSIX:-0}" = 1 ]; then
 fi
 go build -trimpath -o "$work/reference" .
 cp yggdrasil.shen tests/fib.shen tests/typed-ok.shen tests/typed-bad.shen "$work/"
+cp tests/init-order-bad.shen tests/tla-election.shen "$work/"
+mkdir "$work/lib"
+cp tests/lib/tla.shen tests/lib/election.shen "$work/lib/"
 cd "$work"
 unset YGGDRASIL_KEEP_TMP
+# Protect user-owned sibling files during successful and rejected exports.
+printf '(defun fail () ignored)\n' >special.shen
+printf 'keep this file\n' >sentinel
+for file in special init-order-bad tla-election lib/tla lib/election; do
+  cp sentinel "$file.kl"
+done
+for cli in ygg reference; do
+  for mode in full slice; do
+    set --
+    if [ "$mode" = full ]; then set -- --no-shake; fi
+    out="$cli-$mode-memory"
+    mkdir "$out"
+    "./$cli" shake tla-election.shen "$out" --host builtin "$@"
+    for f in tla election tla-election; do test -s "$out/$f.kl"; done
+    for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+      cmp "ygg-$mode-memory/$f" "$out/$f"
+    done
+  done
+  mkdir "$cli-special" "$cli-rejected"
+  "./$cli" shake special.shen "$cli-special" --host builtin
+  grep -Fx '(defun fail () shen.fail!)' "$cli-special/special.kl"
+  if "./$cli" shake init-order-bad.shen "$cli-rejected" --host builtin >reject.log 2>&1; then exit 1; fi
+  grep 'FAIL init-order' reject.log
+  test ! -e "$cli-rejected/kernel.kl"
+  for file in special init-order-bad tla-election lib/tla lib/election; do
+    cmp sentinel "$file.kl"
+  done
+done
 ./ygg kernels >catalog
 ./reference kernels >reference-catalog
 test -s catalog

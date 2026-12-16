@@ -38,14 +38,24 @@ cp "$SELF_ROOT/versions.json" "$SELF_ROOT/shen/catalog.shen" "$SELF_TMP/"
 cp "$SELF_ROOT/yggdrasil.shen" "$SELF_ROOT/shen/cli.shen" "$SELF_TMP/"
 YGGDRASIL_HOST="$SELF_HOST" YGGDRASIL_CATALOG="$SELF_TMP/kernels.txt" \
   "$SELF_ROOT/scripts/build-image.sh" "$SELF_TMP/seed"
-for part in cli yggdrasil; do
+# The embedded VM has its own kernel and graph. Apply only the compiler
+# layer here and keep the original source for independent self-export.
+mkdir "$SELF_TMP/memory"
+(cd "$SELF_ROOT" && "${COMPOSE:-shen-compose}" --config compose/memory.shen --output "$SELF_TMP/memory")
+for part in cli yggdrasil memory-engine; do
+  input="$part.shen"
+  if [ "$part" = memory-engine ]; then input=memory/yggdrasil.shen; fi
   for pass in first repeat; do
     mkdir "$SELF_TMP/$part-seed-$pass"
-    (cd "$SELF_TMP" && ./seed shake "$part.shen" "$part-seed-$pass" >/dev/null)
+    (cd "$SELF_TMP" && ./seed shake "$input" "$part-seed-$pass" >/dev/null)
   done
   diff -ru "$SELF_TMP/$part-seed-first" "$SELF_TMP/$part-seed-repeat"
-  test -s "$SELF_TMP/$part-seed-first/$part.kl"
-  cp "$SELF_TMP/$part-seed-first/$part.kl" "$SELF_TMP/$part.kl"
+  if [ "$part" = memory-engine ]; then
+    test -s "$SELF_TMP/$part-seed-first/yggdrasil.kl"
+    cp "$SELF_TMP/$part-seed-first/yggdrasil.kl" "$SELF_TMP/yggdrasil.kl"
+  elif [ "$part" = cli ]; then
+    cp "$SELF_TMP/$part-seed-first/cli.kl" "$SELF_TMP/cli.kl"
+  fi
 done
 case "${1:---check}" in
   --write|--bootstrap)
@@ -108,11 +118,13 @@ for name in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
   cmp "$SELF_TMP/slice-a/$name" "$SELF_TMP/yggdrasil-seed-first/$name"
 done
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/yggdrasil-seed-first" seed
+YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/memory-engine-seed-first" seed
 "$SELF_TMP/yggdrasil" shake "$SELF_ROOT/tests/fib.shen" "$SELF_TMP/builtin" --host builtin
 for file in kernel.kl fib.kl yggdrasil.manifest yggdrasil.manifest.txt; do
   test -s "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/full-a/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/yggdrasil-seed-first/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
+  cmp "$SELF_TMP/memory-engine-seed-first/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/builtin/$file" "$SELF_TMP/slice-a/downstream/$file"
 done
 full_bytes=$(wc -c < "$SELF_TMP/full-a/yggdrasil.kl" | tr -d ' ')
