@@ -1,13 +1,14 @@
 name: Windows Shen image
 on:
-  pull_request:
+  push:
+    branches: [shen-arm29]
   workflow_dispatch:
   workflow_call:
 permissions:
   contents: read
 jobs:
   package:
-    runs-on: windows-2022
+    runs-on: windows-11-arm
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -23,12 +24,28 @@ jobs:
             curl -fsSL --retry 2 --max-time 90 "https://github.com/tizoc/$1/releases/download/v$2/$file" -o "$tools/$file"
             (cd "$tools" && echo "$3  $file" | sha256sum -c - && python -m zipfile -e "$file" .)
           }
-          fetch shen-jit "$(field jit_version)" "$(field jit_windows_x86_64_sha256)"
           fetch shen-compose "$(field version)" "$(field windows_x86_64_sha256)"
-          jit="$tools/shen-jit-$(field jit_version)-windows-x86_64/shen-jit.exe"
+          source="$tools/source"
+          mkdir "$source"
+          v=$(field jit_version)
+          curl -fsSL --retry 2 --max-time 120 "https://github.com/tizoc/shen-jit/releases/download/v$v/shen-jit-$v.tar.gz" -o "$tools/source.tar.gz"
+          echo "$(field jit_source_sha256)  $tools/source.tar.gz" | sha256sum -c -
+          tar -xzf "$tools/source.tar.gz" --strip-components=1 -C "$source"
+          compiler=llvm-mingw-20261215-ucrt-aarch64
+          curl -fsSL --retry 2 --max-time 180 "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$compiler.zip" -o "$tools/cc.zip"
+          (cd "$tools";echo "229e7ee3a76c1a8a1814691508bbd1671976262f7b63b9c260aeac3bad047bc6  cc.zip" | sha256sum -c -;python -m zipfile -e cc.zip .)
+          export PATH="$tools/$compiler/bin:$PATH:/c/msys64/usr/bin"
+          export CC=aarch64-w64-mingw32-clang
+          "$CC" -dumpmachine | grep aarch64
+          command -v make || ls "$tools/$compiler/bin/"*make*
+          (cd "$source"
+           make -j2 release LDLIBS="-static -lm -lpthread -Wl,--stack,8388608,--no-insert-timestamp"
+           cp build/shen-jit.exe .
+           cp LICENSE LICENSE.txt
+           for lib in sljit xxhash;do cp "vendor/$lib/LICENSE" "LICENSE-$lib.txt";done
+           ./shen-jit.exe --version)
+          jit="$source/shen-jit.exe"
           export COMPOSE="$tools/shen-compose-$(field version)-windows-x86_64/shen-compose.exe"
-          export CC=gcc
-          gcc -dumpmachine | grep x86_64-w64-mingw32
           for run in first repeat; do
             YGGDRASIL_HOST="$jit" sh scripts/build-image.sh --posix "$tools/$run" --single
             for adapter in fs process; do
@@ -42,7 +59,12 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
           root = Path('first')
-          with ZipFile('release/yggdrasil-shen-windows-x86_64.zip', 'w') as archive:
+          for path in [*root.glob('*.exe'),*root.glob('*.dll'),Path('source/shen-jit.exe')]:
+              data=path.read_bytes()
+              offset=int.from_bytes(data[60:64],'little')
+              print(path, data[offset:offset+6].hex())
+              assert data[offset:offset+6]==bytes.fromhex('5045000064aa')
+          with ZipFile('release/yggdrasil-shen-windows-arm64.zip', 'w') as archive:
               for path in sorted(root.rglob('*')):
                   if path.is_file():
                       entry = ZipInfo(path.relative_to(root).as_posix())
@@ -51,7 +73,7 @@ jobs:
           (cd release && sha256sum *.zip >windows-checksums.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: yggdrasil-shen-windows-x86_64
+          name: yggdrasil-shen-windows-arm64
           path: ${{ runner.temp }}/windows-tools/release/
           if-no-files-found: error
 
@@ -60,21 +82,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-2022, windows-11-arm]
+        runner: [windows-11-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: yggdrasil-shen-windows-x86_64
+          name: yggdrasil-shen-windows-arm64
           path: ${{ runner.temp }}/release
       - name: Verify the package and independent test host
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Set-Location "$env:RUNNER_TEMP/release"
-          $zip = 'yggdrasil-shen-windows-x86_64.zip'
+          $zip = 'yggdrasil-shen-windows-arm64.zip'
           if ((Get-FileHash $zip).Hash -ne (Get-Content windows-checksums.txt).Split(' ')[0]) { throw 'archive checksum' }
           Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/application with spaces"
           $lock = Get-Content "$env:GITHUB_WORKSPACE/compose/tool.lock"
