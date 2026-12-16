@@ -33,7 +33,13 @@ shen-compose --config compose/image.shen --list
 shen-compose --config compose/memory.shen --review-against .
 ```
 
-The plain yggdrasil.shen source remains the external-host reference.
-Its kernel bootstrap can overwrite sibling .kl files. Choose --host builtin
-when those files must be preserved. Keep the export directory separate
-from the source directory.
+Both distributions also supply the memory profile to external hosts.
+The Go build embeds generated/yggdrasil.shen for offline installs, and the
+POSIX build composes that file in its staging directory. Keep the requested
+output directory separate from the sources.
+
+The original yggdrasil.shen remains a test reference. Its disk bootstrap
+can overwrite sibling .kl files. scripts/build-reference.sh uses a Go build
+overlay to select this implementation in a separate executable. Run it
+only on disposable source copies. scripts/verify-image.sh checks that the
+two builds really do behave differently on an existing sibling .kl file.

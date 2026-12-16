@@ -16,6 +16,12 @@ explicitly. Automatic selection keeps external host precedence and falls
 back to the worker when none is installed. See [self-hosting](docs/self-host.md)
 and [kernel reproduction](docs/kernel-rebuild.md).
 
+Both the built-in worker and external launchers use the
+[in-memory compiler layer](compose/README.md). Keep the export directory
+separate from the source directory. The original top-level yggdrasil.shen
+is a reference implementation that writes intermediate .kl files beside
+the input when loaded directly.
+
 ## Stage-1 Shen Hosts
 
 Yggdrasil (`yggdrasil.shen`) runs on any of the three supported stage-1 Shen

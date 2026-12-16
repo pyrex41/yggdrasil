@@ -188,4 +188,7 @@ The initial macOS arm64 comparison used the original saved image at
 both images rejected init-order-bad and agreed on every kernel and both
 manifests for successful builds. Bifrost compared the 30 user modules
 with lexical binding normalization. This comparison covers the tested
-inputs only. External ports still load the unmodified application.
+inputs only. The normal external launchers load the memory profile. For independent
+comparisons scripts/build-reference.sh selects the original external
+source with a build overlay. Its internal worker still uses the composed
+KLambda, so pass an explicit external host for reference runs.

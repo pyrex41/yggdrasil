@@ -40,7 +40,7 @@ import (
 // to land there, so it rode into the binary, into embeddedHash() (which names
 // the extracted root), and into every root.
 //
-//go:embed yggdrasil.shen versions.json
+//go:embed generated/yggdrasil.shen versions.json
 //go:embed KLambda/*/*.kl KLambda/*/LICENSE KLambda/PROVENANCE.md
 //go:embed Primitives
 var embedded embed.FS
@@ -191,6 +191,9 @@ func yggRoot() (string, error) {
 			return nil
 		}
 		dst := filepath.Join(root, p)
+		if p == "generated/yggdrasil.shen" {
+			dst = filepath.Join(root, "yggdrasil.shen")
+		}
 		if d.IsDir() {
 			return os.MkdirAll(dst, 0o755)
 		}

@@ -12,7 +12,8 @@ if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   cmp "$work/first/ygg-image" "$work/next/ygg-image"
   mv "$work/first" "$work/relocated app"
 fi
-go build -trimpath -o "$work/reference" .
+scripts/build-reference.sh "$work/reference"
+go build -trimpath -o "$work/release" .
 cp yggdrasil.shen tests/fib.shen tests/typed-ok.shen tests/typed-bad.shen "$work/"
 cp tests/init-order-bad.shen tests/tla-election.shen "$work/"
 mkdir "$work/lib"
@@ -25,7 +26,7 @@ printf 'keep this file\n' >sentinel
 for file in special init-order-bad tla-election lib/tla lib/election; do
   cp sentinel "$file.kl"
 done
-for cli in ygg reference; do
+for cli in ygg release; do
   for mode in full slice; do
     set --
     if [ "$mode" = full ]; then set -- --no-shake; fi
@@ -46,6 +47,15 @@ for cli in ygg reference; do
   for file in special init-order-bad tla-election lib/tla lib/election; do
     cmp sentinel "$file.kl"
   done
+done
+# Assert the reference used the original disk writer, even on a warm cache.
+cp sentinel fib.kl
+./release shake fib.shen external-memory --host "$YGGDRASIL_HOST"
+cmp sentinel fib.kl
+./reference shake fib.shen external-original --host "$YGGDRASIL_HOST"
+grep 'defun fib' fib.kl
+for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+  cmp "external-memory/$f" "external-original/$f"
 done
 ./ygg kernels >catalog
 ./reference kernels >reference-catalog
@@ -125,7 +135,9 @@ if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   cmp stripped nested/plain/yggdrasil.manifest.txt
   mkdir 'quote " c#34;'
   cp fib.shen 'quote " c#34;/fib.shen'
+  cp sentinel 'quote " c#34;/fib.kl'
   "$app" shake 'quote " c#34;/fib.shen' nested/external --host "$YGGDRASIL_HOST"
+  cmp sentinel 'quote " c#34;/fib.kl'
   for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
     cmp "nested/external/$f" "slice/$f"
   done

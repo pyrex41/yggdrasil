@@ -60,18 +60,20 @@ done
 case "${1:---check}" in
   --write|--bootstrap)
     mkdir -p "$SELF_ROOT/generated"
+    cp "$SELF_TMP/memory/yggdrasil.shen" "$SELF_ROOT/generated/yggdrasil.shen"
     for file in kernels.txt cli.kl yggdrasil.kl; do
       cp "$SELF_TMP/$file" "$SELF_ROOT/generated/$file"
     done
     if [ "$1" = --bootstrap ]; then exit 0; fi ;;
   --check)
+    cmp "$SELF_TMP/memory/yggdrasil.shen" "$SELF_ROOT/generated/yggdrasil.shen"
     for file in kernels.txt cli.kl yggdrasil.kl; do
       cmp "$SELF_TMP/$file" "$SELF_ROOT/generated/$file"
     done ;;
   *) exit 2 ;;
 esac
 
-(cd "$SELF_ROOT" && go build -o "$SELF_TMP/yggdrasil" .)
+"$SELF_ROOT/scripts/build-reference.sh" "$SELF_TMP/yggdrasil"
 (cd "$SELF_ROOT/scripts/self-artifact-run" && go build -o "$SELF_TMP/self-artifact-run" .)
 
 mkdir -p "$SELF_TMP/full-a" "$SELF_TMP/full-b" "$SELF_TMP/slice-a" "$SELF_TMP/slice-b"

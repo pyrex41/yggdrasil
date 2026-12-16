@@ -6,3 +6,4 @@ generated/*.kl -text whitespace=-blank-at-eof
 KLambda/*/*.kl -text linguist-generated=true whitespace=-blank-at-eof,-blank-at-eol
 KLambda/*/LICENSE -text
 generated/kernels.txt -text
+generated/yggdrasil.shen -text linguist-generated=true

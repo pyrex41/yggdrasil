@@ -23,7 +23,8 @@ if [ "$profile" = posix ]; then
   cp shen/posix.shenmod "$work/image.shenmod"
   mkdir -p "$out/KLambda/43.7"
   cp KLambda/43.7/*.kl KLambda/43.7/LICENSE "$out/KLambda/43.7/"
-  cp yggdrasil.shen shen/yggdrasil LICENSE "$jitdir"/LICENSE*.txt "$out/"
+  "${COMPOSE:-shen-compose}" --config compose/memory.shen --output "$out"
+  cp shen/yggdrasil LICENSE "$jitdir"/LICENSE*.txt "$out/"
   out="$out/ygg-image"
 fi
 (cd "$work" && "$YGGDRASIL_HOST" build image.shenmod --open -o yggdrasil)
