@@ -76,3 +76,38 @@
 
 (define ygg.check-version
   S -> (let V (ygg.suffix " version=" S) (if (= V "") [] [V])))
+
+\\ Assemble external driver expressions using data literals. Protect the
+\\ reader's c#N; character syntax as well as embedded double quotes.
+(define ygg.cat
+  [] -> ""
+  [S | Ss] -> (cn S (ygg.cat Ss)))
+
+(define ygg.literal
+  S -> (cn (n->string 34) (ygg.characters S "")))
+
+(define ygg.characters
+  "" Acc -> (cn Acc (n->string 34))
+  S Acc -> (ygg.characters (tlstr S) (cn Acc (cn "c" "#34;"))) where (= 34 (string->n S))
+  S Acc -> (ygg.characters (tlstr S) (cn Acc (cn "c" "#99;")))
+    where (and (= "c" (pos S 0)) (and (if (= "" (tlstr S)) false true) (= "#" (pos S 1))))
+  S Acc -> (ygg.characters (tlstr S) (cn Acc (pos S 0))))
+
+(define ygg.intern-form
+  X -> (ygg.cat ["(intern " (ygg.literal X) ")"]))
+
+(define ygg.read-forms
+  [] -> ""
+  [X] -> (ygg.intern-form X)
+  [X | Xs] -> (ygg.cat [(ygg.intern-form X) " " (ygg.read-forms Xs)]))
+
+(define ygg.proof-forms
+  _ "" -> ""
+  Host Kernel -> (ygg.cat [" " (ygg.literal Host) " " (ygg.literal Kernel)]))
+
+(define ygg.expression
+  [Mode File Dest Full Prune Host Kernel | Reads] ->
+    (let Target (if (= Mode "why-trace") (ygg.intern-form Dest) (ygg.literal Dest))
+         [(ygg.cat ["(yggdrasil.dispatch [" Mode " [" (ygg.literal File) "] " Target
+                    " " Full " " Prune " [" (ygg.read-forms Reads) "]"
+                    (ygg.proof-forms Host Kernel) "])"])]))

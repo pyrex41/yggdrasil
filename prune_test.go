@@ -115,3 +115,14 @@ func TestPruneInitIsSubset(t *testing.T) {
 		t.Errorf("expected fewer init sets after pruning: before=%d after=%d", len(before), len(after))
 	}
 }
+
+func TestDriverLiteral(t *testing.T) {
+	expr, err := (request{Action: "why-trace", Program: `c#34;"file.shen`, Destination: "c"}).expression()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `(yggdrasil.dispatch [why-trace ["c#99;#34;c#34;file.shen"] (intern "c") false false []])`
+	if expr != want {
+		t.Fatalf("got %q, want %q", expr, want)
+	}
+}

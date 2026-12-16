@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"strings"
+	"strconv"
 	"sync"
 
 	"github.com/pyrex41/shen-go/kl"
@@ -53,31 +53,17 @@ func (r request) invoke(root string, host []string, style string) (string, error
 	return runAt(wrapExecutable(argv), root)
 }
 
-// Shen strings use literal backslashes. Encode embedded quotes as character
-// values, never as Go escapes that the Shen reader could interpret as code.
-func literal(s string) string {
-	parts := strings.Split(s, "\"")
-	x := "\"" + parts[len(parts)-1] + "\""
-	for i := len(parts) - 2; i >= 0; i-- {
-		x = `(cn "` + parts[i] + `" (cn (n->string 34) ` + x + "))"
-	}
-	return x
-}
-
 func (r request) expression() (string, error) {
-	dest := literal(r.Destination)
-	if r.Action == "why-trace" {
-		dest = "(intern " + dest + ")"
-	}
-	reads := make([]string, len(r.Reads))
-	for i, x := range r.Reads {
-		reads[i] = "(intern " + literal(x) + ")"
-	}
-	extra := ""
+	host, version := "", ""
 	if len(r.Checked) == 2 {
-		extra = " " + literal(r.Checked[0]) + " " + literal(r.Checked[1])
+		host, version = r.Checked[0], r.Checked[1]
 	}
-	return fmt.Sprintf("(yggdrasil.dispatch [%s [%s] %s %t %t [%s]%s])", r.Action, literal(r.Program), dest, r.Full, r.Prune, strings.Join(reads, " "), extra), nil
+	args := []string{r.Action, r.Program, r.Destination, strconv.FormatBool(r.Full), strconv.FormatBool(r.Prune), host, version}
+	forms := launcherCall("ygg.expression", append(args, r.Reads...))
+	if len(forms) != 1 {
+		return "", fmt.Errorf("invalid Shen driver for %s", r.Action)
+	}
+	return forms[0], nil
 }
 
 func worker(raw string) (err error) {
