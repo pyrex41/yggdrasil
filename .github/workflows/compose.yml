@@ -2,9 +2,9 @@ name: Shen composition
 
 on:
   push:
-    paths: ["*.go", "go.mod", "shen/**", "generated/**", "scripts/self-*/**", "scripts/self-host.sh", "compose/**", "yggdrasil.shen", ".github/workflows/compose.yml"]
+    paths: ["*.go", "go.mod", "shen/**", "generated/**", "scripts/self-*/**", "scripts/self-host.sh", "scripts/*-image.sh", "compose/**", "yggdrasil.shen", ".github/workflows/compose.yml"]
   pull_request:
-    paths: ["*.go", "go.mod", "shen/**", "generated/**", "scripts/self-*/**", "scripts/self-host.sh", "compose/**", "yggdrasil.shen", ".github/workflows/compose.yml"]
+    paths: ["*.go", "go.mod", "shen/**", "generated/**", "scripts/self-*/**", "scripts/self-host.sh", "scripts/*-image.sh", "compose/**", "yggdrasil.shen", ".github/workflows/compose.yml"]
 
 jobs:
   verify:
@@ -50,3 +50,5 @@ jobs:
           shen-jit eval -l compose/generated/yggdrasil.shen -e '(do (ygg.bootstrap-files ["tests/fib.shen"]) (value *ygg-bootstrap-trace*))' > trace.txt
           grep -Fx 1 trace.txt
           YGGDRASIL_HOST=$(command -v shen-jit) sh scripts/self-host.sh
+      - name: Rebuild and execute the Go-free Shen/JIT image
+        run: YGGDRASIL_HOST=$(command -v shen-jit) sh scripts/verify-image.sh

@@ -1,0 +1,53 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+sh scripts/build-image.sh "$work/ygg"
+sh scripts/build-image.sh "$work/repeat"
+cmp "$work/ygg" "$work/repeat"
+go build -trimpath -o "$work/reference" .
+cp yggdrasil.shen tests/fib.shen tests/typed-ok.shen tests/typed-bad.shen "$work/"
+cd "$work"
+unset YGGDRASIL_KEEP_TMP
+# No kernel, caches, runtime, or application checkout in the image directory.
+for mode in slice full prune; do
+  set --
+  case "$mode" in
+    full) set -- --no-shake ;;
+    prune) set -- --prune-init ;;
+  esac
+  mkdir "$mode"
+  ./ygg shake fib.shen "$mode" "$@"
+  ./reference shake fib.shen "ref-$mode" "$@" --host "$YGGDRASIL_HOST"
+  for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+    test -s "$mode/$f"
+    cmp "$mode/$f" "ref-$mode/$f"
+  done
+  for dir in "$mode" "ref-$mode"; do
+    "$YGGDRASIL_HOST" eval -e "(map (fn eval-kl) (read-file \"$dir/fib.kl\"))" > "$dir.log"
+    grep -Fx 'fib 20 = 6765' "$dir.log"
+  done
+  cmp "$mode.log" "ref-$mode.log"
+done
+./ygg why fib.shen --trace + >why
+./reference why fib.shen --trace + --host "$YGGDRASIL_HOST" >ref-why
+grep -q '^trace +' why
+cmp why ref-why
+mkdir facts
+./ygg facts fib.shen facts
+./reference facts fib.shen ref-facts --host "$YGGDRASIL_HOST"
+test -s facts/kernel.facts
+diff -ru facts ref-facts
+./ygg check typed-ok.shen >ok
+grep 'yggdrasil-check: OK' ok
+if ./ygg check typed-bad.shen >bad 2>&1; then exit 1; fi
+grep 'yggdrasil-check: FAIL' bad
+test ! -e callgraph-cache-43.7.shen
+wc -c ygg
+mkdir self
+./ygg shake yggdrasil.shen self
+./reference shake yggdrasil.shen ref-self --host "$YGGDRASIL_HOST"
+test -s self/yggdrasil.kl
+cmp self/kernel.kl ref-self/kernel.kl
+cmp self/yggdrasil.manifest.txt ref-self/yggdrasil.manifest.txt
