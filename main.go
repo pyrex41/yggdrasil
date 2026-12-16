@@ -276,24 +276,10 @@ func parsePortReads(raw string) ([]string, error) {
 		return nil, fmt.Errorf("invalid --port-reads symbol list")
 	}
 	parts := strings.Fields(strings.ReplaceAll(raw, ",", " "))
-	for _, part := range parts {
-		if !validShenSymbol(part) {
-			return nil, fmt.Errorf("invalid --port-reads symbol %q", part)
-		}
+	if invalid := launcherCall("ygg.invalid-global", parts); len(invalid) != 0 {
+		return nil, fmt.Errorf("invalid --port-reads symbol %q", invalid[0])
 	}
 	return parts, nil
-}
-
-func validShenSymbol(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, r := range s {
-		if r > 127 || strings.ContainsRune("()[]{}\"'\\;`,", r) || r == '\n' || r == '\r' || r == '\t' || r == ' ' {
-			return false
-		}
-	}
-	return true
 }
 
 // only collapses a variadic shakeOpts to the single value it is allowed to

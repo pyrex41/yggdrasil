@@ -112,3 +112,14 @@ func TestLauncherParity(t *testing.T) {
 		}
 	}
 }
+
+func TestGlobalValidationParity(t *testing.T) {
+	for i := 0; i < 256; i++ {
+		name := "a" + string(rune(i)) + "b"
+		invalid := launcherCall("ygg.invalid-global", []string{"good", name, "other"})
+		want := i > 127 || strings.ContainsRune("()[]{}\"'\\;`,\n\r\t ", rune(i))
+		if (len(invalid) != 0) != want {
+			t.Fatalf("global %q invalid=%v, want %v", name, invalid, want)
+		}
+	}
+}

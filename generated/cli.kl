@@ -1,10 +1,16 @@
-(defun ygg.cli-plan (V14) (cond ((= () V14) (cons "usage" ())) ((and (cons? V14) (= "kernels" (hd V14))) (cons "kernels" ())) ((and (cons? V14) (= "shake" (hd V14))) (cons "shake" (ygg.options (tl V14) (cons "kernel" (cons "port-reads" ())) ()))) ((and (cons? V14) (= "check" (hd V14))) (cons "check" (ygg.options (tl V14) () ()))) ((and (cons? V14) (= "why" (hd V14))) (cons "why" (ygg.options (tl V14) (cons "trace" ()) ()))) ((and (cons? V14) (= "facts" (hd V14))) (cons "facts" (ygg.options (tl V14) (cons "port-reads" ()) ()))) ((cons? V14) (cons "unknown" (cons (hd V14) ()))) (true (simple-error "partial function ygg.cli-plan"))))
+(defun ygg.cli-plan (V18) (cond ((= () V18) (cons "usage" ())) ((and (cons? V18) (= "kernels" (hd V18))) (cons "kernels" ())) ((and (cons? V18) (= "shake" (hd V18))) (cons "shake" (ygg.options (tl V18) (cons "kernel" (cons "port-reads" ())) ()))) ((and (cons? V18) (= "check" (hd V18))) (cons "check" (ygg.options (tl V18) () ()))) ((and (cons? V18) (= "why" (hd V18))) (cons "why" (ygg.options (tl V18) (cons "trace" ()) ()))) ((and (cons? V18) (= "facts" (hd V18))) (cons "facts" (ygg.options (tl V18) (cons "port-reads" ()) ()))) ((cons? V18) (cons "unknown" (cons (hd V18) ()))) (true (simple-error "partial function ygg.cli-plan"))))
 
-(defun ygg.restore (V15 V16) (cond ((= () V15) V16) ((cons? V15) (ygg.restore (tl V15) (cons (hd V15) V16))) (true (simple-error "partial function ygg.restore"))))
+(defun ygg.restore (V19 V20) (cond ((= () V19) V20) ((cons? V19) (ygg.restore (tl V19) (cons (hd V19) V20))) (true (simple-error "partial function ygg.restore"))))
 
-(defun ygg.option-name (V17) (cond ((= "" V17) "") ((= "-" (pos V17 0)) (ygg.option-name (tlstr V17))) (true V17)))
+(defun ygg.option-name (V21) (cond ((= "" V21) "") ((= "-" (pos V21 0)) (ygg.option-name (tlstr V21))) (true V21)))
 
-(defun ygg.value-option (V29 V30) (cond ((= "host" V29) true) ((= "eval-style" V29) true) ((= () V30) false) ((and (cons? V30) (= V29 (hd V30))) true) ((cons? V30) (ygg.value-option V29 (tl V30))) (true (simple-error "partial function ygg.value-option"))))
+(defun ygg.value-option (V33 V34) (cond ((= "host" V33) true) ((= "eval-style" V33) true) ((= () V34) false) ((and (cons? V34) (= V33 (hd V34))) true) ((cons? V34) (ygg.value-option V33 (tl V34))) (true (simple-error "partial function ygg.value-option"))))
 
-(defun ygg.options (V35 V36 V37) (cond ((= () V35) (ygg.restore V37 ())) ((and (cons? V35) (= "--" (hd V35))) (ygg.restore V37 (tl V35))) ((and (cons? V35) (or (= (hd V35) "") (or (= (hd V35) "-") (if (= "-" (pos (hd V35) 0)) false true)))) (ygg.options (tl V35) V36 (cons (hd V35) V37))) ((and (cons? V35) (and (cons? (tl V35)) (ygg.value-option (ygg.option-name (hd V35)) V36))) (cons (hd V35) (cons (hd (tl V35)) (ygg.options (tl (tl V35)) V36 V37)))) ((cons? V35) (cons (hd V35) (ygg.options (tl V35) V36 V37))) (true (simple-error "partial function ygg.options"))))
+(defun ygg.options (V39 V40 V41) (cond ((= () V39) (ygg.restore V41 ())) ((and (cons? V39) (= "--" (hd V39))) (ygg.restore V41 (tl V39))) ((and (cons? V39) (or (= (hd V39) "") (or (= (hd V39) "-") (if (= "-" (pos (hd V39) 0)) false true)))) (ygg.options (tl V39) V40 (cons (hd V39) V41))) ((and (cons? V39) (and (cons? (tl V39)) (ygg.value-option (ygg.option-name (hd V39)) V40))) (cons (hd V39) (cons (hd (tl V39)) (ygg.options (tl (tl V39)) V40 V41)))) ((cons? V39) (cons (hd V39) (ygg.options (tl V39) V40 V41))) (true (simple-error "partial function ygg.options"))))
+
+(defun ygg.forbidden (V49 V50) (cond ((= () V50) false) ((and (cons? V50) (= V49 (hd V50))) true) ((cons? V50) (ygg.forbidden V49 (tl V50))) (true (simple-error "partial function ygg.forbidden"))))
+
+(defun ygg.symbol-tail (V51) (cond ((= "" V51) true) ((> (string->n V51) 127) false) ((ygg.forbidden (string->n V51) (cons 9 (cons 10 (cons 13 (cons 32 (cons 34 (cons 39 (cons 40 (cons 41 (cons 44 (cons 59 (cons 91 (cons 92 (cons 93 (cons 96 (cons 123 (cons 125 ()))))))))))))))))) false) (true (ygg.symbol-tail (tlstr V51)))))
+
+(defun ygg.invalid-global (V56) (cond ((= () V56) ()) ((and (cons? V56) (= "" (hd V56))) (cons "" ())) ((and (cons? V56) (ygg.symbol-tail (hd V56))) (ygg.invalid-global (tl V56))) ((cons? V56) (cons (hd V56) ())) (true (simple-error "partial function ygg.invalid-global"))))
 

@@ -82,7 +82,8 @@ of every emitted kernel.
 
 This is an alternate build. It requires existing output directories,
 leaves compiler side files by the input, and exposes the Shen diagnostics.
-It accepts shake with either --no-shake or --prune-init, facts, check and
-why with an optional --trace. Other options and commands fail explicitly.
+Shake accepts --kernel, --prune-init, --no-shake and --port-reads.
+Facts accepts --port-reads. Check and why (including --trace) are supported.
+Pass option values as separate arguments. Other options and commands fail explicitly.
 External host selection, the full CLI contract, and cross-platform image
 delivery remain with the default distribution.

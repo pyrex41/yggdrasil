@@ -11,11 +11,12 @@ cp yggdrasil.shen tests/fib.shen tests/typed-ok.shen tests/typed-bad.shen "$work
 cd "$work"
 unset YGGDRASIL_KEEP_TMP
 # No kernel, caches, runtime, or application checkout in the image directory.
-for mode in slice full prune; do
+for mode in slice full prune reads; do
   set --
   case "$mode" in
     full) set -- --no-shake ;;
     prune) set -- --prune-init ;;
+    reads) set -- --kernel 43.7 --port-reads '*stoutput*, native.global' --prune-init ;;
   esac
   mkdir "$mode"
   ./ygg shake fib.shen "$mode" "$@"
@@ -45,6 +46,10 @@ if ./ygg check typed-bad.shen >bad 2>&1; then exit 1; fi
 grep 'yggdrasil-check: FAIL' bad
 test ! -e callgraph-cache-43.7.shen
 wc -c ygg
+mkdir refused
+if ./ygg shake fib.shen refused --kernel 43.4; then exit 1; fi
+if ./ygg shake fib.shen refused --port-reads 'foo) (bad'; then exit 1; fi
+test ! -e refused/kernel.kl
 mkdir self
 ./ygg shake yggdrasil.shen self
 ./reference shake yggdrasil.shen ref-self --host "$YGGDRASIL_HOST"

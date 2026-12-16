@@ -164,13 +164,15 @@ var launcher = sync.OnceValue(func() *kl.ControlFlow {
 	return vm
 })
 
-func cliPlan(argv []string) []string {
+func cliPlan(argv []string) []string { return launcherCall("ygg.cli-plan", argv) }
+
+func launcherCall(name string, argv []string) []string {
 	vm := launcher()
 	args := kl.Nil
 	for i := len(argv) - 1; i >= 0; i-- {
 		args = kl.Cons(kl.MakeString(argv[i]), args)
 	}
-	result := kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("ygg.cli-plan")), args)
+	result := kl.Call(vm, kl.PrimFunc(kl.MakeSymbol(name)), args)
 	checked(result)
 	var plan []string
 	for _, item := range kl.ListToSlice(result) {
