@@ -17,11 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 05aafea12b04deed5b79dc4c77e6a289e3cb007f
+          ref: 079ecb0bf0145d9f1de6e2b45500cc05b63413c4
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 49799498701
+          run-id: 49814267747
           name: yggdrasil-shen-windows-arm64
           path: ${{ runner.temp }}/release
       - uses: actions/download-artifact@v4
@@ -37,7 +37,7 @@ jobs:
           Set-Location "$env:RUNNER_TEMP/release"
           $zip = 'yggdrasil-shen-windows-${{ matrix.arch }}.zip'
           if ((Get-FileHash $zip).Hash -ne (Get-Content windows-checksums.txt).Split(' ')[0]) { throw 'archive checksum' }
-          if ((Get-FileHash $zip).Hash -ne 'e6c24b3f7dff9dc5479b8f47a3cf1efa5125ecf6caa86ac7798e5c66486ba3c6') { throw 'candidate digest' }
+          if ((Get-FileHash $zip).Hash -ne '70d1fbad3a8db1f6e1f99ad6dd722176d6528d9e3c35fe138a40ed9af7c1d44f') { throw 'candidate digest' }
           Copy-Item "$env:RUNNER_TEMP/host/native-test-host.exe" .
           if ((Get-FileHash ./native-test-host.exe).Hash -ne 'c713c563874ba85551bb54606d3dab4f69427417f9cb950322923d9617d87563') { throw 'host digest' }
           Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/application with spaces"
