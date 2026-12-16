@@ -39,8 +39,10 @@ else
   for lib in fs process; do ln -s "$app/shen-$lib.so" "shen-$lib.so"; done
   ln -s "$app" app
 fi
+tr -d '\r' <"$module" >module.lf
+tr -d '\r' <"$layer/files" >files.lf
 sed -e 's/(main [^)]*)/(main pack.main)/' \
-    -e 's/"))$/" "snapshot.shen" "pack.shen" "self.shen"))/' "$module" >pack.shenmod
+    -e 's/"))$/" "snapshot.shen" "pack.shen" "self.shen"))/' module.lf >pack.shenmod
 test "$(grep -Fc '(main ' pack.shenmod)" = 1
 grep -Fq '(main pack.main)' pack.shenmod
 grep -Fq '"snapshot.shen" "pack.shen" "self.shen"))' pack.shenmod
@@ -50,7 +52,7 @@ grep -Fq '"snapshot.shen" "pack.shen" "self.shen"))' pack.shenmod
     case "$file" in ""|*/*|-*) exit 2 ;; esac
     cp "$file" inputs/
     set -- "$@" --file "$file"
-  done <"$layer/files"
+  done <files.lf
   set -- "$@" --layer "$layer"
   if "$windows"; then set -- "$@" --layer "$root/pack/windows/layer"; fi
   "${COMPOSE:-shen-compose}" "$@" --output .
