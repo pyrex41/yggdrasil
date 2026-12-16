@@ -11,7 +11,7 @@ VM. External hosts still support eval and positional drivers.
 Shen writes typecheck evidence directly into both manifest formats when the separate check worker succeeds. Plain shakes omit these fields.
 
 Shen owns shake, full shake, facts, check, why and trace dispatch. The Go
-boundary still handles flags, request encoding, filesystem access, process
+boundary still handles request encoding, filesystem access, process
 launch, embedding and caching, parsing result sentinels
 and exit codes. Moving the remaining policy into Shen and eliminating
 duplicate result parsing are open work. A standalone release still includes
@@ -59,12 +59,15 @@ requires a fresh output directory.
 ### Launcher schema and rollback qualification
 
 The command schema in `shen/cli.shen` supplies option types, defaults,
-help, minimum argument counts and command sequencing. Both images and the
-Go launcher use the schema for argument ordering. Go keeps its flag parser
-for existing aliases, boolean spellings and help formatting. The separate
-worker for typechecking still exits before a shake starts. A local trial
-against 7ac1086 matched exit status, stdout and stderr for 44 invocations
-covering all four commands, missing arguments, bad options and help.
+help, minimum argument counts and command sequencing. The embedded launcher
+and both Shen/JIT images use `ygg.command-plan` to order and decode argv.
+The schema is listed in help order. The decoder accepts single or double
+dashes, inline values and the legacy boolean spellings. The last occurrence
+of an option wins. The Go host prints prepared diagnostics and supplies
+its native string quoting for a rejected value. Only the test oracle uses
+the Go flag parser. `TestShenDecode` compares values and diagnostics against
+that parser for every flag. The separate worker for typechecking still
+exits before a shake starts.
 
 The test-only layer in `compose/rollback.shen` interrupts publication
 after one replacement. The POSIX qualification script compares the entire

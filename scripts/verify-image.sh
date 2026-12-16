@@ -91,6 +91,18 @@ for mode in slice full prune reads; do
   done
   cmp "$mode.log" "ref-$mode.log"
 done
+# The bare and embedded launchers must agree on aliases and repeated flags.
+for cli in ygg release; do
+  mkdir "alias-$cli"
+  "./$cli" shake fib.shen "alias-$cli" -host=builtin -kernel=43.7 \
+      -no-shake=T --no-shake=0 -typecheck=FALSE
+  for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+    cmp "alias-$cli/$f" "slice/$f"
+  done
+  if "./$cli" shake fib.shen "invalid-$cli" --no-shake=maybe >diagnostic 2>&1; then exit 1; fi
+  grep -F 'invalid boolean value "maybe" for -no-shake: parse error' diagnostic
+  test ! -e "invalid-$cli"
+done
 ./ygg why fib.shen --trace + >why
 ./reference why fib.shen --trace + --host "$YGGDRASIL_HOST" >ref-why
 grep -q '^trace +' why

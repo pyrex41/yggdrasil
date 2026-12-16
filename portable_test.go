@@ -119,8 +119,16 @@ func TestLauncherParity(t *testing.T) {
 		if len(spec) < 10 || (len(spec)-2)%4 != 0 || !strings.HasPrefix(spec[0], "usage: yggdrasil "+cmd+" ") {
 			t.Fatalf("invalid %s command specification %q", cmd, spec)
 		}
-		if (cmd == "check" || cmd == "why") && !strings.Contains(spec[5], `"node /p/shen.js"`) {
-			t.Fatalf("host help lost quotes: %q", spec[5])
+		if cmd == "check" || cmd == "why" {
+			var hostHelp string
+			for row := spec[2:]; len(row) > 0; row = row[4:] {
+				if row[0] == "host" {
+					hostHelp = row[3]
+				}
+			}
+			if !strings.Contains(hostHelp, `"node /p/shen.js"`) {
+				t.Fatalf("host help lost quotes: %q", hostHelp)
+			}
 		}
 		for _, arg := range []string{"--host", "--host=x", "---host", "-eval-style", "--kernel", "--port-reads", "--trace", "--", "-", "", "α", "--bad"} {
 			for _, tail := range [][]string{nil, {"--host", "X"}, {"-y", "--", "--x"}, {"x", "--trace", "a b"}} {

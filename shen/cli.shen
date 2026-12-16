@@ -12,23 +12,23 @@
 \\ Usage, minimum arity, then (name, kind, default, help) for each flag.
 (define ygg.cli-spec
   ["shake"] -> ["usage: yggdrasil shake PROG OUTDIR" "2"
-    "host" "string" "" "stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected"
     "eval-style" "string" "sub" "how the host evaluates the shake expr (sub | positional)"
+    "host" "string" "" "stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected"
     "kernel" "string" "" "require the slice to be on this kernel (see yggdrasil kernels); the stage-1 host decides it"
-    "typecheck" "bool" "false" "typecheck PROG under (tc +) on the host before shaking; failure aborts with no artifacts, success is recorded as typechecked= in the manifest"
-    "prune-init" "bool" "false" "stage 4: drop toplevel (set V Lit) forms whose global nothing reads; recorded as pruned-init= in the manifest"
+    "no-shake" "bool" "false" "emit the FULL program (every kernel defun, the eval-capable initialiser, no trimming) instead of the shaken slice; the manifest records shaken=false"
     "port-reads" "string" "" "space- or comma-separated list of globals read natively by the downstream runtime (for --prune-init)"
-    "no-shake" "bool" "false" "emit the FULL program (every kernel defun, the eval-capable initialiser, no trimming) instead of the shaken slice; the manifest records shaken=false"]
+    "prune-init" "bool" "false" "stage 4: drop toplevel (set V Lit) forms whose global nothing reads; recorded as pruned-init= in the manifest"
+    "typecheck" "bool" "false" "typecheck PROG under (tc +) on the host before shaking; failure aborts with no artifacts, success is recorded as typechecked= in the manifest"]
   ["check"] -> ["usage: yggdrasil check PROG [--host ...] [--eval-style ...]" "1"
-    "host" "string" "" (ygg.cat ["stage-1 host launcher (e.g. " (n->string 34) "node /p/shen.js" (n->string 34) "); default: shen-jit"])
-    "eval-style" "string" "sub" "how the host evaluates the check expr (sub | positional)"]
+    "eval-style" "string" "sub" "how the host evaluates the check expr (sub | positional)"
+    "host" "string" "" (ygg.cat ["stage-1 host launcher (e.g. " (n->string 34) "node /p/shen.js" (n->string 34) "); default: shen-jit"])]
   ["why"] -> ["usage: yggdrasil why PROG [--trace FN] [--host ...] [--eval-style ...]" "1"
-    "host" "string" "" (ygg.cat ["stage-1 host launcher (e.g. " (n->string 34) "node /p/shen.js" (n->string 34) "); default: shen-jit"])
     "eval-style" "string" "sub" "how the host evaluates the why expr (sub | positional)"
+    "host" "string" "" (ygg.cat ["stage-1 host launcher (e.g. " (n->string 34) "node /p/shen.js" (n->string 34) "); default: shen-jit"])
     "trace" "string" "" "also print the shortest call chain from the program to this kernel function"]
   ["facts"] -> ["usage: yggdrasil facts PROG OUTDIR [--host ...] [--eval-style ...] [--port-reads ...]" "2"
-    "host" "string" "" "stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected"
     "eval-style" "string" "sub" "how the host evaluates the facts expr (sub | positional)"
+    "host" "string" "" "stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected"
     "port-reads" "string" "" "space- or comma-separated list of globals read natively by the downstream runtime"]
   _ -> [])
 
@@ -59,16 +59,151 @@
     where (ygg.value-option (ygg.option-name X) Names)
   [X | Xs] Names Pos -> [X | (ygg.options Xs Names Pos)])
 
-\\ Validate each global name as data before it can reach intern or a driver.
-(define ygg.forbidden
+\\ Primitive-only membership for option values and global-name validation.
+(define ygg.member
   _ [] -> false
   C [C | _] -> true
-  C [_ | Cs] -> (ygg.forbidden C Cs))
+  C [_ | Cs] -> (ygg.member C Cs))
+
+\\ Both launchers consume this flat list. Decode only argv data before
+\\ choosing a kernel. Preserve the remaining positionals after the fields.
+(define ygg.command-plan
+  Args -> (ygg.command-line (ygg.cli-plan Args)))
+
+(define ygg.command-line
+  ["usage"] -> ["error" (cn "usage: yggdrasil <shake|check|why|facts|kernels> ..." (n->string 10))]
+  ["unknown" Name] -> ["quote" "yggdrasil: unknown subcommand " Name (n->string 10)]
+  ["kernels"] -> ["kernels"]
+  [Mode | Args] -> (ygg.command-values Mode (ygg.cli-spec [Mode]) (ygg.decode [Mode | Args])))
+
+(define ygg.command-values
+  Mode [Usage Min | _] ["ok" Host Style Kernel Trace Check Prune Full Reads | Files] ->
+    ["ok" Mode (ygg.missing Min Files Usage) Host Style Kernel Trace Check Prune Full Reads | Files]
+  _ _ Diagnostic -> Diagnostic)
+
+(define ygg.missing
+  "1" [_ | _] _ -> ""
+  "2" [_ _ | _] _ -> ""
+  _ _ Usage -> Usage)
+
+(define ygg.decode
+  [Mode | Args] -> (ygg.decode-spec Mode (ygg.cli-spec [Mode]) Args))
+
+(define ygg.decode-spec
+  Mode [_ _ | Spec] Args -> (ygg.decoded Mode Spec (ygg.flags Args Spec []))
+  _ [] _ -> ["error" "unsupported image arguments"])
+
+\\ Keep the schema in help order. The only interpolation delegated to
+\\ the host is quoting a rejected boolean in its diagnostic convention.
+(define ygg.decoded
+  _ _ [ok | Values] -> ["ok" | Values]
+  Mode Spec [bad Message] ->
+    ["error" (ygg.cat [Message (ygg.help Mode Spec)])]
+  Mode Spec [invalid Name Value] ->
+    ["quote" "invalid boolean value " Value
+      (ygg.cat [" for -" Name ": parse error" (n->string 10) (ygg.help Mode Spec)])])
+
+(define ygg.help
+  Mode Spec ->
+    (ygg.cat ["Usage of yggdrasil " Mode ":" (n->string 10) (ygg.help-flags Spec)]))
+
+(define ygg.help-flags
+  [] -> ""
+  [Name Kind Default Help | Tail] ->
+    (ygg.cat ["  -" Name (if (= Kind "string") " string" "")
+              (n->string 10) "    " (n->string 9) Help
+              (if (or (= Kind "bool") (= Default "")) ""
+                  (ygg.cat [" (default " (n->string 34) Default (n->string 34) ")"]))
+              (n->string 10) (ygg.help-flags Tail)]))
+
+(define ygg.bad
+  Reason Name -> [bad (ygg.cat [Reason Name (n->string 10)])])
+
+(define ygg.unknown-flag
+  "h" -> [bad ""]
+  "help" -> [bad ""]
+  Name -> (ygg.bad "flag provided but not defined: -" Name))
+
+(define ygg.before-equals
+  "" -> ""
+  S -> "" where (= (pos S 0) "=")
+  S -> (cn (pos S 0) (ygg.before-equals (tlstr S))))
+
+(define ygg.flags
+  [] Spec Values -> (ygg.fields Spec Values [])
+  ["--" | Tail] Spec Values -> (ygg.fields Spec Values Tail)
+  [X | Xs] Spec Values -> (ygg.fields Spec Values [X | Xs])
+    where (or (= X "") (or (= X "-") (if (= "-" (pos X 0)) false true)))
+  [X | Xs] Spec Values ->
+    (let Body (tlstr X)
+         Key (if (= "-" (pos Body 0)) (tlstr Body) Body)
+         (if (or (= (pos Key 0) "-") (= (pos Key 0) "="))
+             (ygg.bad "bad flag syntax: " X)
+             (ygg.find-flag Key Xs Spec Values Spec))))
+
+\\ Match the bounded schema names without copying a long option value.
+(define ygg.find-flag
+  K _ _ _ [] -> (ygg.unknown-flag (ygg.before-equals K))
+  K Xs Spec Vs [K Kind _ _ | _] -> (ygg.take-flag Kind K [] Xs Spec Vs)
+  K Xs Spec Vs [Name Kind _ _ | Tail] ->
+    (let S (ygg.suffix Name K)
+         (if (if (= S "") false (= (pos S 0) "="))
+             (ygg.take-flag Kind Name [(tlstr S)] Xs Spec Vs)
+             (ygg.find-flag K Xs Spec Vs Tail))))
+
+(define ygg.take-flag
+  "string" K [] [V | Rest] Spec Vs -> (ygg.flags Rest Spec [K V | Vs])
+  "string" K [V] Rest Spec Vs -> (ygg.flags Rest Spec [K V | Vs])
+  "bool" K [] Rest Spec Vs -> (ygg.flags Rest Spec [K "true" | Vs])
+  "bool" K [V] Rest Spec Vs -> (ygg.flags Rest Spec [K "true" | Vs])
+    where (ygg.member V ["1" "t" "T" "true" "True" "TRUE"])
+  "bool" K [V] Rest Spec Vs -> (ygg.flags Rest Spec [K "false" | Vs])
+    where (ygg.member V ["0" "f" "F" "false" "False" "FALSE"])
+  "bool" K [V] _ _ _ -> [invalid K V]
+  _ K _ _ _ _ -> (ygg.bad "flag needs an argument: -" K))
+
+(define ygg.field
+  Key [Key V | _] _ -> V
+  Key [_ _ | Tail] Spec -> (ygg.field Key Tail Spec)
+  Key [] [Key _ Default _ | _] -> Default
+  Key [] [_ _ _ _ | Tail] -> (ygg.field Key [] Tail)
+  _ [] [] -> "")
+
+(define ygg.fields
+  Spec Vs Args ->
+    [ok (ygg.field "host" Vs Spec) (ygg.field "eval-style" Vs Spec)
+     (ygg.field "kernel" Vs Spec) (ygg.field "trace" Vs Spec)
+     (ygg.field "typecheck" Vs Spec) (ygg.field "prune-init" Vs Spec)
+     (ygg.field "no-shake" Vs Spec) (ygg.field "port-reads" Vs Spec) | Args])
+
+\\ Parse --port-reads before any symbol can reach intern or source generation.
+\\ Tabs and line endings are errors even where ordinary whitespace separates names.
+(define ygg.port-reads
+  [Raw] -> (ygg.read-parts Raw "" []))
+
+(define ygg.read-parts
+  "" S Acc -> (ygg.read-result (ygg.restore (ygg.add-token S Acc) []))
+  X S Acc -> (let N (string->n X)
+                  (cond ((ygg.member N [9 10 13]) ["invalid"])
+                        ((ygg.read-space N) (ygg.read-parts (tlstr X) "" (ygg.add-token S Acc)))
+                        (true (ygg.read-parts (tlstr X) (cn S (pos X 0)) Acc)))))
+
+(define ygg.read-space
+  N -> (or (and (>= N 8192) (<= N 8202))
+           (ygg.member N [11 12 32 44 133 160 5760 8232 8233 8239 8287 12288])))
+
+(define ygg.read-result
+  Names -> (let Bad (ygg.invalid-global Names)
+                (if (= Bad []) ["ok" | Names] ["bad" | Bad])))
+
+(define ygg.add-token
+  "" Acc -> Acc
+  S Acc -> [S | Acc])
 
 (define ygg.symbol-tail
   "" -> true
   S -> false where (> (string->n S) 127)
-  S -> false where (ygg.forbidden (string->n S)
+  S -> false where (ygg.member (string->n S)
                     [9 10 13 32 34 39 40 41 44 59 91 92 93 96 123 125])
   S -> (ygg.symbol-tail (tlstr S)))
 
@@ -156,15 +291,15 @@
 
 (define ygg.unique-artifacts
   [] -> true
-  [Name | Rest] -> (if (ygg.forbidden Name Rest) false (ygg.unique-artifacts Rest)))
+  [Name | Rest] -> (if (ygg.member Name Rest) false (ygg.unique-artifacts Rest)))
 
 (define ygg.export-users
   Lines -> (let Names (ygg.export-values "user=" Lines)
-                (if (or (ygg.forbidden "" Names) (= false (ygg.unique-artifacts Names))) [] Names)))
+                (if (or (ygg.member "" Names) (= false (ygg.unique-artifacts Names))) [] Names)))
 
 (define ygg.export-version
   Lines -> (let Vs (ygg.export-values "kernel-version=" Lines)
-                (if (ygg.forbidden "" Vs) [] Vs)))
+                (if (ygg.member "" Vs) [] Vs)))
 
 (define ygg.shake-files
   Users -> ["kernel.kl" "yggdrasil.manifest" "yggdrasil.manifest.txt" | Users])
@@ -180,7 +315,7 @@
 
 (define ygg.absent
   [] _ -> []
-  [X | Xs] Ys -> (ygg.absent Xs Ys) where (ygg.forbidden X Ys)
+  [X | Xs] Ys -> (ygg.absent Xs Ys) where (ygg.member X Ys)
   [X | Xs] Ys -> [X | (ygg.absent Xs Ys)])
 
 \\ Directory entries are distinct. Check every literal name, even on

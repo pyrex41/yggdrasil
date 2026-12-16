@@ -21,14 +21,12 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
-	"flag"
 	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 )
 
@@ -297,17 +295,18 @@ type shakeOpts struct {
 // parsePortReads accepts only Shen symbol names before they enter the Shen
 // dispatcher request. This keeps command-line data out of source syntax.
 func parsePortReads(raw string) ([]string, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	if strings.ContainsAny(raw, "\n\r\t") {
+	result := launcherCall("ygg.port-reads", []string{raw})
+	switch result[0] {
+	case "ok":
+		if len(result) == 1 {
+			return nil, nil
+		}
+		return result[1:], nil
+	case "bad":
+		return nil, fmt.Errorf("invalid --port-reads symbol %q", result[1])
+	default:
 		return nil, fmt.Errorf("invalid --port-reads symbol list")
 	}
-	parts := strings.Fields(strings.ReplaceAll(raw, ",", " "))
-	if invalid := launcherCall("ygg.invalid-global", parts); len(invalid) != 0 {
-		return nil, fmt.Errorf("invalid --port-reads symbol %q", invalid[0])
-	}
-	return parts, nil
 }
 
 // only collapses a variadic shakeOpts to the single value it is allowed to
@@ -580,56 +579,41 @@ func main() {
 }
 
 func run(args []string) int {
-	args = cliPlan(args)
-	if args[0] == "usage" {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil <shake|check|why|facts|kernels> ...")
-		return 2
-	}
-	cmd, rest := args[0], args[1:]
-	switch cmd {
+	plan := launcherCall("ygg.command-plan", args)
+	switch plan[0] {
 	case "kernels":
 		return cmdKernels()
-	case "unknown":
-		fmt.Fprintf(os.Stderr, "yggdrasil: unknown subcommand %q\n", rest[0])
+	case "error":
+		fmt.Fprint(os.Stderr, plan[1])
 		return 2
-	}
-	// Shen owns the schema. Keep flag's platform-independent help, bool
-	// spellings, single-dash aliases and diagnostics for existing callers.
-	spec := launcherCall("ygg.cli-spec", []string{cmd})
-	flags := flag.NewFlagSet("yggdrasil "+cmd, flag.ContinueOnError)
-	for row := spec[2:]; len(row) > 0; row = row[4:] {
-		if row[1] == "bool" {
-			flags.Bool(row[0], row[2] == "true", row[3])
-		} else {
-			flags.String(row[0], row[2], row[3])
-		}
-	}
-	if flags.Parse(rest) != nil {
+	case "quote":
+		fmt.Fprintf(os.Stderr, "%s%q%s", plan[1], plan[2], plan[3])
 		return 2
+	case "ok":
+	default:
+		panic("invalid Shen command plan")
 	}
-	get := func(key string) string {
-		if f := flags.Lookup(key); f != nil {
-			return f.Value.String()
-		}
-		return ""
-	}
-	reads, err := parsePortReads(get("port-reads"))
+	cmd, usage := plan[1], plan[2]
+	plan = plan[3:]
+	hostName, style, kernel, trace := plan[0], plan[1], plan[2], plan[3]
+	checked, prune, full, globals := plan[4], plan[5], plan[6], plan[7]
+	files := plan[8:]
+	reads, err := parsePortReads(globals)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 		return 2
 	}
-	minimum, err := strconv.Atoi(spec[1])
-	if err != nil {
-		panic(err)
-	}
-	if flags.NArg() < minimum {
-		fmt.Fprintln(os.Stderr, spec[0])
+	if usage != "" {
+		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	prog, dest := flags.Arg(0), flags.Arg(1)
-	host, style := cliHost(get("host")), get("eval-style")
-	opts := shakeOpts{kernel: get("kernel"), full: get("no-shake") == "true", pruneInit: get("prune-init") == "true", portReads: reads}
-	for _, step := range launcherCall("ygg.command-steps", []string{cmd, get("typecheck")}) {
+	prog, dest := files[0], ""
+	if len(files) > 1 {
+		dest = files[1]
+	}
+	host := cliHost(hostName)
+	opts := shakeOpts{kernel: kernel, full: full == "true", pruneInit: prune == "true", portReads: reads}
+	for _, step := range launcherCall("ygg.command-steps", []string{cmd, checked}) {
 		var out string
 		switch step {
 		case "check":
@@ -644,7 +628,7 @@ func run(args []string) int {
 				}
 			}
 		case "why":
-			out, err = runWhy(prog, get("trace"), host, style)
+			out, err = runWhy(prog, trace, host, style)
 			if err == nil {
 				os.Stdout.WriteString(out)
 			}
