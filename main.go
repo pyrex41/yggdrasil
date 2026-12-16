@@ -27,6 +27,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -772,7 +773,7 @@ func publishExport(stage, dest string, expected []string, move func(string, stri
 	if problem := launcherLists("ygg.check-inventory", expected, names); len(problem) > 0 {
 		return errors.New(problem[0])
 	}
-	existing := map[string]bool{}
+	var existing []string
 	for _, e := range entries {
 		if !e.Type().IsRegular() {
 			return fmt.Errorf("unexpected export entry %s", e.Name())
@@ -787,10 +788,10 @@ func publishExport(stage, dest string, expected []string, move func(string, stri
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("unsafe export destination %s", e.Name())
 		}
-		existing[e.Name()] = true
+		existing = append(existing, e.Name())
 	}
 	// A previous report is user-controlled. Never use it to delete files.
-	if existing["yggdrasil.manifest.txt"] {
+	if slices.Contains(existing, "yggdrasil.manifest.txt") {
 		report, err := os.ReadFile(filepath.Join(dest, "yggdrasil.manifest.txt"))
 		if err != nil {
 			return err
@@ -813,30 +814,23 @@ func publishExport(stage, dest string, expected []string, move func(string, stri
 	if err != nil {
 		return err
 	}
-	var saved, placed []string
-	rollback := func(cause error) error {
-		failures := []error{cause}
-		for _, name := range placed {
-			failures = append(failures, os.Remove(filepath.Join(dest, name)))
+	return replaceExport(existing, names, func(op, name string) error {
+		target, saved := filepath.Join(dest, name), filepath.Join(backup, name)
+		switch op {
+		case "save":
+			return os.Rename(target, saved)
+		case "place":
+			return move(filepath.Join(stage, name), target)
+		case "remove":
+			return os.Remove(target)
+		case "restore":
+			return os.Rename(saved, target)
+		case "discard":
+			return os.Remove(saved)
+		case "close":
+			return os.Remove(backup) // Never recursively delete unrecovered originals.
+		default:
+			panic("unknown export operation")
 		}
-		for _, name := range saved {
-			failures = append(failures, os.Rename(filepath.Join(backup, name), filepath.Join(dest, name)))
-		}
-		return errors.Join(append(failures, os.Remove(backup))...)
-	}
-	for _, e := range entries {
-		name := e.Name()
-		target := filepath.Join(dest, name)
-		if existing[name] {
-			if err := os.Rename(target, filepath.Join(backup, name)); err != nil {
-				return rollback(err)
-			}
-			saved = append(saved, name)
-		}
-		if err := move(filepath.Join(stage, name), target); err != nil {
-			return rollback(err)
-		}
-		placed = append(placed, name)
-	}
-	return os.RemoveAll(backup)
+	})
 }

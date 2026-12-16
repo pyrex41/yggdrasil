@@ -209,11 +209,21 @@
          Checked (if (element? "yggdrasil.manifest.txt" Old)
                      (ygg.previous Out Names Existing) done)
          Backup (ygg.unwrap (fs.temp-directory Out ".ygg-backup-"))
-         Moved (trap-error
-                 (do (ygg.move-files Old Out Backup) (ygg.move-files Names Stage Out))
-                 (/. E (do (ygg.restore-export Stage Out Names Backup) (simple-error (error-to-string E)))))
-         Clean (ygg.clean-export Backup)
-         (ygg.prepare (fs.remove-directory Stage))))
+         Result (ygg.save-export Old Names [] (/. Op (ygg.file-step Stage Out Backup Op)))
+         (if (= Result "") (ygg.prepare (fs.remove-directory Stage)) (simple-error Result))))
+
+(define ygg.file-step
+  Stage Out Backup Op ->
+    (trap-error (do (ygg.prepare (ygg.file-move Stage Out Backup Op)) "")
+                (/. Error (error-to-string Error))))
+
+(define ygg.file-move
+  _ Out Backup ["save" N] -> (fs.replace (fs.join Out N) (fs.join Backup N))
+  Stage Out _ ["place" N] -> (fs.replace (fs.join Stage N) (fs.join Out N))
+  _ Out _ ["remove" N] -> (fs.remove-file (fs.join Out N))
+  _ Out Backup ["restore" N] -> (fs.replace (fs.join Backup N) (fs.join Out N))
+  _ _ Backup ["discard" N] -> (fs.remove-file (fs.join Backup N))
+  _ _ Backup ["close" ""] -> (fs.remove-directory Backup))
 
 (define ygg.previous
   Out Names Existing ->
@@ -224,16 +234,6 @@
          (ygg.mapc (/. N (if (element? N Existing)
                              (error "previous export contains ~A, use a fresh directory" N) done))
                    (tl Plan))))
-
-(define ygg.move-files
-  Names From To -> (ygg.mapc (/. N (ygg.prepare (fs.replace (fs.join From N) (fs.join To N)))) Names))
-
-(define ygg.restore-export
-  Stage Out Names Backup ->
-    (let Left (ygg.unwrap (fs.list Stage []))
-         Removed (ygg.move-files (ygg.filter (/. N (not (element? N Left))) Names) Out Stage)
-         Restored (ygg.move-files (ygg.unwrap (fs.list Backup [])) Backup Out)
-         (ygg.prepare (fs.remove-directory Backup))))
 
 (define ygg.clean-export
   Stage -> (do (ygg.mapc (/. Name (fs.remove-file (fs.join Stage Name))) (ygg.unwrap (fs.list Stage [])))

@@ -98,6 +98,7 @@ func TestLauncherParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		launcherImage = data
+		t.Run("export recovery", TestPublishRecoverySteps)
 	}
 
 	for _, tc := range []struct {

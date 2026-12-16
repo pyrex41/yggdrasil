@@ -329,3 +329,40 @@
   Lines New -> (let Old (ygg.export-users Lines)
                     (if (= Old []) ["invalid previous export inventory, use a fresh directory"]
                         ["ok" | (ygg.absent Old New)])))
+
+\\ Filesystem callbacks accept [operation name] and return "" or a diagnostic.
+\\ Record completed moves only. Recovery must continue after any failed undo.
+(define ygg.merge-errors
+  "" Message -> Message
+  Message "" -> Message
+  A B -> (cn A (cn (n->string 10) B)))
+
+(define ygg.export-each
+  _ [] _ -> ""
+  Op [Name | Rest] IO ->
+    (let Result (IO [Op Name])
+         (ygg.merge-errors Result (ygg.export-each Op Rest IO))))
+
+(define ygg.undo-export
+  Cause Placed Saved IO ->
+    (let Removed (ygg.export-each "remove" Placed IO)
+         Restored (ygg.export-each "restore" Saved IO)
+         Closed (IO ["close" ""])
+         (ygg.merge-errors Cause
+           (ygg.merge-errors Removed (ygg.merge-errors Restored Closed)))))
+
+(define ygg.place-export
+  [] _ Saved IO ->
+    (let Clean (ygg.export-each "discard" Saved IO)
+         (ygg.merge-errors Clean (IO ["close" ""])))
+  [Name | Rest] Placed Saved IO ->
+    (let Result (IO ["place" Name])
+         (if (= Result "") (ygg.place-export Rest [Name | Placed] Saved IO)
+             (ygg.undo-export Result Placed Saved IO))))
+
+(define ygg.save-export
+  [] Names Saved IO -> (ygg.place-export Names [] Saved IO)
+  [Name | Rest] Names Saved IO ->
+    (let Result (IO ["save" Name])
+         (if (= Result "") (ygg.save-export Rest Names [Name | Saved] IO)
+             (ygg.undo-export Result [] Saved IO))))

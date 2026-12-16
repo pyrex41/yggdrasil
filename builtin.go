@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -162,13 +163,42 @@ func launcherCall(name string, argv []string) []string {
 	return launcherLists(name, argv)
 }
 
+func launcherStrings(values []string) kl.Obj {
+	xs := kl.Nil
+	for i := len(values) - 1; i >= 0; i-- {
+		xs = kl.Cons(kl.MakeString(values[i]), xs)
+	}
+	return xs
+}
+
+// Keep original OS errors for callers using errors.Is. Only the operation
+// result crosses into the primitive Shen launcher.
+func replaceExport(existing, names []string, step func(string, string) error) error {
+	var failures []error
+	io := kl.MakeNative(func(c *kl.ControlFlow) {
+		args := kl.ListToSlice(c.Get(1))
+		msg := ""
+		if err := step(kl.GetString(args[0]), kl.GetString(args[1])); err != nil {
+			failures = append(failures, err)
+			msg = err.Error()
+			if msg == "" {
+				msg = "export operation failed"
+			}
+		}
+		c.Return(kl.MakeString(msg))
+	}, 1)
+	result := kl.Call(launcher(), kl.PrimFunc(kl.MakeSymbol("ygg.save-export")), launcherStrings(existing), launcherStrings(names), kl.Nil, io)
+	checked(result)
+	if (kl.GetString(result) == "") != (len(failures) == 0) {
+		panic("inconsistent export result")
+	}
+	return errors.Join(failures...)
+}
+
 func launcherLists(name string, lists ...[]string) []string {
 	args := make([]kl.Obj, len(lists))
-	for n, argv := range lists {
-		args[n] = kl.Nil
-		for i := len(argv) - 1; i >= 0; i-- {
-			args[n] = kl.Cons(kl.MakeString(argv[i]), args[n])
-		}
+	for i, values := range lists {
+		args[i] = launcherStrings(values)
 	}
 	result := kl.Call(launcher(), kl.PrimFunc(kl.MakeSymbol(name)), args...)
 	checked(result)

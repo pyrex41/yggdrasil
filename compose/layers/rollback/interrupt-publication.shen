@@ -1,5 +1,6 @@
 (target "posix.shen")
 (replace-expressions ygg.publish
-  (match (ygg.move-files Names Stage Out))
-  (with (do (ygg.move-files [(hd Names)] Stage Out)
-            (simple-error "injected failure after first replacement"))))
+  (match (ygg.file-step Stage Out Backup Op))
+  (with (if (= Op ["place" (hd (tl Names))])
+            "injected failure after first replacement"
+            (ygg.file-step Stage Out Backup Op))))
