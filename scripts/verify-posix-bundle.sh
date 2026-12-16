@@ -14,4 +14,9 @@ echo '(define double X -> (+ X X))' >double.shen
 "$bundle/yggdrasil" shake double.shen out --host builtin
 test -s out/kernel.kl
 grep -F 'defun double' out/double.kl
+test -s "$bundle/tests/fib.shen"
+"$bundle/yggdrasil" shake "$bundle/tests/fib.shen" fib --host builtin
+test -s fib/kernel.kl
+grep -F 'defun fib' fib/fib.kl
+test ! -e "$bundle/tests/fib.kl"
 printf 'verified %s\n' "$archive"

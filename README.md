@@ -22,6 +22,12 @@ separate from the source directory. The original top-level yggdrasil.shen
 is a reference implementation that writes intermediate .kl files beside
 the input when loaded directly.
 
+The POSIX bundle includes the Fibonacci qualification source. Set
+`BIFROST_YGGDRASIL_DIR` to its extracted directory to run Bifrost's
+heavy parity comparison without a Yggdrasil checkout. Supply the two
+external Shen launchers being compared. The bundled compiler leaves the
+source directory unchanged.
+
 ## Stage-1 Shen Hosts
 
 Yggdrasil (`yggdrasil.shen`) runs on any of the three supported stage-1 Shen

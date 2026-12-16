@@ -21,7 +21,8 @@ if [ "$profile" = posix ]; then
   done
   cp shen/posix.shen "$work/"
   cp shen/posix.shenmod "$work/image.shenmod"
-  mkdir -p "$out/KLambda/43.7"
+  mkdir -p "$out/KLambda/43.7" "$out/tests"
+  cp tests/fib.shen "$out/tests/"
   cp KLambda/43.7/*.kl KLambda/43.7/LICENSE "$out/KLambda/43.7/"
   "${COMPOSE:-shen-compose}" --config compose/memory.shen --output "$out"
   cp shen/yggdrasil LICENSE "$jitdir"/LICENSE*.txt "$out/"
