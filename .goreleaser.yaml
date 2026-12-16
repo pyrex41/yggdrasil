@@ -37,4 +37,5 @@ release:
     - glob: .release-posix/yggdrasil-posix-*.tar.gz
     - glob: .release-posix/posix-checksums.txt
     - glob: .release-windows/yggdrasil-shen-windows-x86_64.zip
+    - glob: .release-windows/yggdrasil-shen-windows-arm64.zip
     - glob: .release-windows/windows-checksums.txt

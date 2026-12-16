@@ -47,13 +47,10 @@ jobs:
         run: sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"
       - uses: actions/download-artifact@v4
         with:
-          name: yggdrasil-shen-windows-x86_64
-          path: .release-windows
-      - name: Verify the tested Windows Shen package
-        working-directory: .release-windows
-        run: |
-          sha256sum yggdrasil-shen-windows-x86_64.zip | cmp - windows-checksums.txt
-          unzip -tq yggdrasil-shen-windows-x86_64.zip
+          pattern: yggdrasil-shen-windows-*
+          path: ${{ runner.temp }}/qualified
+      - name: Verify both tested Windows Shen packages
+        run: sh scripts/stage-windows.sh "$RUNNER_TEMP/qualified"
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"
