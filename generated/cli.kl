@@ -1,42 +1,42 @@
-(defun ygg.cli-plan (V35) (cond ((= () V35) (cons "usage" ())) ((and (cons? V35) (= "kernels" (hd V35))) (cons "kernels" ())) ((and (cons? V35) (= "shake" (hd V35))) (cons "shake" (ygg.options (tl V35) (cons "kernel" (cons "port-reads" ())) ()))) ((and (cons? V35) (= "check" (hd V35))) (cons "check" (ygg.options (tl V35) () ()))) ((and (cons? V35) (= "why" (hd V35))) (cons "why" (ygg.options (tl V35) (cons "trace" ()) ()))) ((and (cons? V35) (= "facts" (hd V35))) (cons "facts" (ygg.options (tl V35) (cons "port-reads" ()) ()))) ((cons? V35) (cons "unknown" (cons (hd V35) ()))) (true (simple-error "partial function ygg.cli-plan"))))
+(defun ygg.cli-plan (V4329) (cond ((= () V4329) (cons "usage" ())) ((and (cons? V4329) (= "kernels" (hd V4329))) (cons "kernels" ())) ((and (cons? V4329) (= "shake" (hd V4329))) (cons "shake" (ygg.options (tl V4329) (cons "kernel" (cons "port-reads" ())) ()))) ((and (cons? V4329) (= "check" (hd V4329))) (cons "check" (ygg.options (tl V4329) () ()))) ((and (cons? V4329) (= "why" (hd V4329))) (cons "why" (ygg.options (tl V4329) (cons "trace" ()) ()))) ((and (cons? V4329) (= "facts" (hd V4329))) (cons "facts" (ygg.options (tl V4329) (cons "port-reads" ()) ()))) ((cons? V4329) (cons "unknown" (cons (hd V4329) ()))) (true (simple-error "partial function ygg.cli-plan"))))
 
-(defun ygg.restore (V36 V37) (cond ((= () V36) V37) ((cons? V36) (ygg.restore (tl V36) (cons (hd V36) V37))) (true (simple-error "partial function ygg.restore"))))
+(defun ygg.restore (V4330 V4331) (cond ((= () V4330) V4331) ((cons? V4330) (ygg.restore (tl V4330) (cons (hd V4330) V4331))) (true (simple-error "partial function ygg.restore"))))
 
-(defun ygg.option-name (V38) (cond ((= "" V38) "") ((= "-" (pos V38 0)) (ygg.option-name (tlstr V38))) (true V38)))
+(defun ygg.option-name (V4332) (cond ((= "" V4332) "") ((= "-" (pos V4332 0)) (ygg.option-name (tlstr V4332))) (true V4332)))
 
-(defun ygg.value-option (V50 V51) (cond ((= "host" V50) true) ((= "eval-style" V50) true) ((= () V51) false) ((and (cons? V51) (= V50 (hd V51))) true) ((cons? V51) (ygg.value-option V50 (tl V51))) (true (simple-error "partial function ygg.value-option"))))
+(defun ygg.value-option (V4344 V4345) (cond ((= "host" V4344) true) ((= "eval-style" V4344) true) ((= () V4345) false) ((and (cons? V4345) (= V4344 (hd V4345))) true) ((cons? V4345) (ygg.value-option V4344 (tl V4345))) (true (simple-error "partial function ygg.value-option"))))
 
-(defun ygg.options (V56 V57 V58) (cond ((= () V56) (ygg.restore V58 ())) ((and (cons? V56) (= "--" (hd V56))) (ygg.restore V58 (tl V56))) ((and (cons? V56) (or (= (hd V56) "") (or (= (hd V56) "-") (if (= "-" (pos (hd V56) 0)) false true)))) (ygg.options (tl V56) V57 (cons (hd V56) V58))) ((and (cons? V56) (and (cons? (tl V56)) (ygg.value-option (ygg.option-name (hd V56)) V57))) (cons (hd V56) (cons (hd (tl V56)) (ygg.options (tl (tl V56)) V57 V58)))) ((cons? V56) (cons (hd V56) (ygg.options (tl V56) V57 V58))) (true (simple-error "partial function ygg.options"))))
+(defun ygg.options (V4350 V4351 V4352) (cond ((= () V4350) (ygg.restore V4352 ())) ((and (cons? V4350) (= "--" (hd V4350))) (ygg.restore V4352 (tl V4350))) ((and (cons? V4350) (or (= (hd V4350) "") (or (= (hd V4350) "-") (if (= "-" (pos (hd V4350) 0)) false true)))) (ygg.options (tl V4350) V4351 (cons (hd V4350) V4352))) ((and (cons? V4350) (and (cons? (tl V4350)) (ygg.value-option (ygg.option-name (hd V4350)) V4351))) (cons (hd V4350) (cons (hd (tl V4350)) (ygg.options (tl (tl V4350)) V4351 V4352)))) ((cons? V4350) (cons (hd V4350) (ygg.options (tl V4350) V4351 V4352))) (true (simple-error "partial function ygg.options"))))
 
-(defun ygg.forbidden (V66 V67) (cond ((= () V67) false) ((and (cons? V67) (= V66 (hd V67))) true) ((cons? V67) (ygg.forbidden V66 (tl V67))) (true (simple-error "partial function ygg.forbidden"))))
+(defun ygg.forbidden (V4360 V4361) (cond ((= () V4361) false) ((and (cons? V4361) (= V4360 (hd V4361))) true) ((cons? V4361) (ygg.forbidden V4360 (tl V4361))) (true (simple-error "partial function ygg.forbidden"))))
 
-(defun ygg.symbol-tail (V68) (cond ((= "" V68) true) ((> (string->n V68) 127) false) ((ygg.forbidden (string->n V68) (cons 9 (cons 10 (cons 13 (cons 32 (cons 34 (cons 39 (cons 40 (cons 41 (cons 44 (cons 59 (cons 91 (cons 92 (cons 93 (cons 96 (cons 123 (cons 125 ()))))))))))))))))) false) (true (ygg.symbol-tail (tlstr V68)))))
+(defun ygg.symbol-tail (V4362) (cond ((= "" V4362) true) ((> (string->n V4362) 127) false) ((ygg.forbidden (string->n V4362) (cons 9 (cons 10 (cons 13 (cons 32 (cons 34 (cons 39 (cons 40 (cons 41 (cons 44 (cons 59 (cons 91 (cons 92 (cons 93 (cons 96 (cons 123 (cons 125 ()))))))))))))))))) false) (true (ygg.symbol-tail (tlstr V4362)))))
 
-(defun ygg.invalid-global (V73) (cond ((= () V73) ()) ((and (cons? V73) (= "" (hd V73))) (cons "" ())) ((and (cons? V73) (ygg.symbol-tail (hd V73))) (ygg.invalid-global (tl V73))) ((cons? V73) (cons (hd V73) ())) (true (simple-error "partial function ygg.invalid-global"))))
+(defun ygg.invalid-global (V4367) (cond ((= () V4367) ()) ((and (cons? V4367) (= "" (hd V4367))) (cons "" ())) ((and (cons? V4367) (ygg.symbol-tail (hd V4367))) (ygg.invalid-global (tl V4367))) ((cons? V4367) (cons (hd V4367) ())) (true (simple-error "partial function ygg.invalid-global"))))
 
-(defun ygg.check-evidence (V76) (cond ((and (cons? V76) (= () (tl V76))) (ygg.inference-count (ygg.suffix "yggdrasil-check: OK files=1 inferences=" (hd V76)) false)) (true ())))
+(defun ygg.check-evidence (V4370) (cond ((and (cons? V4370) (= () (tl V4370))) (ygg.inference-count (ygg.suffix "yggdrasil-check: OK files=1 inferences=" (hd V4370)) false)) (true ())))
 
-(defun ygg.suffix (V83 V84) (cond ((= "" V83) V84) ((= "" V84) "") ((= (pos V83 0) (pos V84 0)) (ygg.suffix (tlstr V83) (tlstr V84))) (true "")))
+(defun ygg.suffix (V4377 V4378) (cond ((= "" V4377) V4378) ((= "" V4378) "") ((= (pos V4377 0) (pos V4378 0)) (ygg.suffix (tlstr V4377) (tlstr V4378))) (true "")))
 
-(defun ygg.inference-count (V91 V92) (cond ((= "" V91) ()) ((and (= false V92) (= "?" (pos V91 0))) (ygg.check-version (tlstr V91))) ((and (>= (string->n V91) 48) (<= (string->n V91) 57)) (ygg.inference-count (tlstr V91) true)) ((= true V92) (ygg.check-version V91)) (true ())))
+(defun ygg.inference-count (V4385 V4386) (cond ((= "" V4385) ()) ((and (= false V4386) (= "?" (pos V4385 0))) (ygg.check-version (tlstr V4385))) ((and (>= (string->n V4385) 48) (<= (string->n V4385) 57)) (ygg.inference-count (tlstr V4385) true)) ((= true V4386) (ygg.check-version V4385)) (true ())))
 
-(defun ygg.check-version (V93) (let W94 (ygg.suffix " version=" V93) (if (= W94 "") () (cons W94 ()))))
+(defun ygg.check-version (V4387) (let W4388 (ygg.suffix " version=" V4387) (if (= W4388 "") () (cons W4388 ()))))
 
-(defun ygg.cat (V95) (cond ((= () V95) "") ((cons? V95) (cn (hd V95) (ygg.cat (tl V95)))) (true (simple-error "partial function ygg.cat"))))
+(defun ygg.cat (V4389) (cond ((= () V4389) "") ((cons? V4389) (cn (hd V4389) (ygg.cat (tl V4389)))) (true (simple-error "partial function ygg.cat"))))
 
-(defun ygg.literal (V96) (cn (n->string 34) (ygg.characters V96 "")))
+(defun ygg.literal (V4390) (cn (n->string 34) (ygg.characters V4390 "")))
 
-(defun ygg.characters (V97 V98) (cond ((= "" V97) (cn V98 (n->string 34))) ((= 34 (string->n V97)) (ygg.characters (tlstr V97) (cn V98 (cn "c" "#34;")))) ((and (= "c" (pos V97 0)) (and (if (= "" (tlstr V97)) false true) (= "#" (pos V97 1)))) (ygg.characters (tlstr V97) (cn V98 (cn "c" "#99;")))) (true (ygg.characters (tlstr V97) (cn V98 (pos V97 0))))))
+(defun ygg.characters (V4391 V4392) (cond ((= "" V4391) (cn V4392 (n->string 34))) ((= 34 (string->n V4391)) (ygg.characters (tlstr V4391) (cn V4392 (cn "c" "#34;")))) ((and (= "c" (pos V4391 0)) (and (if (= "" (tlstr V4391)) false true) (= "#" (pos V4391 1)))) (ygg.characters (tlstr V4391) (cn V4392 (cn "c" "#99;")))) (true (ygg.characters (tlstr V4391) (cn V4392 (pos V4391 0))))))
 
-(defun ygg.intern-form (V99) (ygg.cat (cons "(intern " (cons (ygg.literal V99) (cons ")" ())))))
+(defun ygg.intern-form (V4393) (ygg.cat (cons "(intern " (cons (ygg.literal V4393) (cons ")" ())))))
 
-(defun ygg.read-forms (V100) (cond ((= () V100) "") ((and (cons? V100) (= () (tl V100))) (ygg.intern-form (hd V100))) ((cons? V100) (ygg.cat (cons (ygg.intern-form (hd V100)) (cons " " (cons (ygg.read-forms (tl V100)) ()))))) (true (simple-error "partial function ygg.read-forms"))))
+(defun ygg.read-forms (V4394) (cond ((= () V4394) "") ((and (cons? V4394) (= () (tl V4394))) (ygg.intern-form (hd V4394))) ((cons? V4394) (ygg.cat (cons (ygg.intern-form (hd V4394)) (cons " " (cons (ygg.read-forms (tl V4394)) ()))))) (true (simple-error "partial function ygg.read-forms"))))
 
-(defun ygg.proof-forms (V103 V104) (cond ((= "" V104) "") (true (ygg.cat (cons " " (cons (ygg.literal V103) (cons " " (cons (ygg.literal V104) ()))))))))
+(defun ygg.proof-forms (V4397 V4398) (cond ((= "" V4398) "") (true (ygg.cat (cons " " (cons (ygg.literal V4397) (cons " " (cons (ygg.literal V4398) ()))))))))
 
-(defun ygg.expression (V105) (cond ((and (cons? V105) (and (cons? (tl V105)) (and (cons? (tl (tl V105))) (and (cons? (tl (tl (tl V105)))) (and (cons? (tl (tl (tl (tl V105))))) (and (cons? (tl (tl (tl (tl (tl V105)))))) (cons? (tl (tl (tl (tl (tl (tl V105))))))))))))) (let W106 (if (= (hd V105) "why-trace") (ygg.intern-form (hd (tl (tl V105)))) (ygg.literal (hd (tl (tl V105))))) (cons (ygg.cat (cons "(yggdrasil.dispatch [" (cons (hd V105) (cons " [" (cons (ygg.literal (hd (tl V105))) (cons "] " (cons W106 (cons " " (cons (hd (tl (tl (tl V105)))) (cons " " (cons (hd (tl (tl (tl (tl V105))))) (cons " [" (cons (ygg.read-forms (tl (tl (tl (tl (tl (tl (tl V105)))))))) (cons "]" (cons (ygg.proof-forms (hd (tl (tl (tl (tl (tl V105)))))) (hd (tl (tl (tl (tl (tl (tl V105)))))))) (cons "])" ())))))))))))))))) ()))) (true (simple-error "partial function ygg.expression"))))
+(defun ygg.expression (V4399) (cond ((and (cons? V4399) (and (cons? (tl V4399)) (and (cons? (tl (tl V4399))) (and (cons? (tl (tl (tl V4399)))) (and (cons? (tl (tl (tl (tl V4399))))) (and (cons? (tl (tl (tl (tl (tl V4399)))))) (cons? (tl (tl (tl (tl (tl (tl V4399))))))))))))) (let W4400 (if (= (hd V4399) "why-trace") (ygg.intern-form (hd (tl (tl V4399)))) (ygg.literal (hd (tl (tl V4399))))) (cons (ygg.cat (cons "(yggdrasil.dispatch [" (cons (hd V4399) (cons " [" (cons (ygg.literal (hd (tl V4399))) (cons "] " (cons W4400 (cons " " (cons (hd (tl (tl (tl V4399)))) (cons " " (cons (hd (tl (tl (tl (tl V4399))))) (cons " [" (cons (ygg.read-forms (tl (tl (tl (tl (tl (tl (tl V4399)))))))) (cons "]" (cons (ygg.proof-forms (hd (tl (tl (tl (tl (tl V4399)))))) (hd (tl (tl (tl (tl (tl (tl V4399)))))))) (cons "])" ())))))))))))))))) ()))) (true (simple-error "partial function ygg.expression"))))
 
-(defun ygg.fact-relations (V109) (cons "kernel" (cons "callpos" (cons "argpos" (cons "datasym" (cons "mentionsprim" (cons "top" (cons "formmentions" (cons "formmentionsef" (cons "rawsym" (cons "usersym" (cons "entry" (cons "prim" (cons "cap" (cons "portGlobal" (cons "initprim" (cons "userintern" (cons "userglobal" (cons "readsIn" (cons "reads" (cons "writes" (cons "portReads" (cons "defwrite" (cons "fcall" (cons "formcalls" (cons "formwrite" (cons "succ" (cons "defunwrite" (cons "called" (cons "readglobal" (cons "readentry" (cons "datadecl" (cons "datacut" (cons "datacutprim" (cons "formmentionsrd" ())))))))))))))))))))))))))))))))))))
+(defun ygg.fact-relations (V4403) (cons "kernel" (cons "callpos" (cons "argpos" (cons "datasym" (cons "mentionsprim" (cons "top" (cons "formmentions" (cons "formmentionsef" (cons "rawsym" (cons "usersym" (cons "entry" (cons "prim" (cons "cap" (cons "portGlobal" (cons "initprim" (cons "userintern" (cons "userglobal" (cons "readsIn" (cons "reads" (cons "writes" (cons "portReads" (cons "defwrite" (cons "fcall" (cons "formcalls" (cons "formwrite" (cons "succ" (cons "defunwrite" (cons "called" (cons "readglobal" (cons "readentry" (cons "datadecl" (cons "datacut" (cons "datacutprim" (cons "formmentionsrd" ())))))))))))))))))))))))))))))))))))
 
-(defun ygg.export-users (V110) (cond ((= () V110) ()) ((cons? V110) (let W111 (ygg.suffix "user=" (hd V110)) (let W112 (ygg.export-users (tl V110)) (if (= "" W111) W112 (cons W111 W112))))) (true (simple-error "partial function ygg.export-users"))))
+(defun ygg.export-users (V4404) (cond ((= () V4404) ()) ((cons? V4404) (let W4405 (ygg.suffix "user=" (hd V4404)) (let W4406 (ygg.export-users (tl V4404)) (if (= "" W4405) W4406 (cons W4405 W4406))))) (true (simple-error "partial function ygg.export-users"))))
 

@@ -53,7 +53,9 @@ func main() {
 	}
 	vm := new(kl.ControlFlow)
 	load(vm, filepath.Join(dir, "kernel.kl"))
-	kl.InstallKernelFast()
+	if mode != "seed" {
+		kl.InstallKernelFast()
+	}
 	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("shen.initialise"))))
 	load(vm, filepath.Join(dir, "yggdrasil.kl"))
 	out := filepath.Join(dir, "downstream")

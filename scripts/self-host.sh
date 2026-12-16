@@ -33,13 +33,35 @@ trap cleanup_self EXIT INT TERM
 sh "$SELF_ROOT/scripts/sync-kernel.sh"
 cp "$SELF_ROOT/versions.json" "$SELF_ROOT/shen/catalog.shen" "$SELF_TMP/"
 (cd "$SELF_TMP" && "$SELF_HOST" eval -m json -l catalog.shen >/dev/null)
+# Use only source, the pinned kernel, shen-compose and Shen/JIT to create
+# the first application. No previous compiled controller is needed.
+cp "$SELF_ROOT/yggdrasil.shen" "$SELF_ROOT/shen/cli.shen" "$SELF_TMP/"
+YGGDRASIL_HOST="$SELF_HOST" YGGDRASIL_CATALOG="$SELF_TMP/kernels.txt" \
+  "$SELF_ROOT/scripts/build-image.sh" "$SELF_TMP/seed"
+for part in cli yggdrasil; do
+  for pass in first repeat; do
+    mkdir "$SELF_TMP/$part-seed-$pass"
+    (cd "$SELF_TMP" && ./seed shake "$part.shen" "$part-seed-$pass" >/dev/null)
+  done
+  diff -ru "$SELF_TMP/$part-seed-first" "$SELF_TMP/$part-seed-repeat"
+  test -s "$SELF_TMP/$part-seed-first/$part.kl"
+  cp "$SELF_TMP/$part-seed-first/$part.kl" "$SELF_TMP/$part.kl"
+done
 case "${1:---check}" in
-  --write) cp "$SELF_TMP/kernels.txt" "$SELF_ROOT/generated/kernels.txt" ;;
-  --check) cmp "$SELF_TMP/kernels.txt" "$SELF_ROOT/generated/kernels.txt" ;;
+  --write|--bootstrap)
+    mkdir -p "$SELF_ROOT/generated"
+    for file in kernels.txt cli.kl yggdrasil.kl; do
+      cp "$SELF_TMP/$file" "$SELF_ROOT/generated/$file"
+    done
+    if [ "$1" = --bootstrap ]; then exit 0; fi ;;
+  --check)
+    for file in kernels.txt cli.kl yggdrasil.kl; do
+      cmp "$SELF_TMP/$file" "$SELF_ROOT/generated/$file"
+    done ;;
   *) exit 2 ;;
 esac
+
 (cd "$SELF_ROOT" && go build -o "$SELF_TMP/yggdrasil" .)
-cp "$SELF_ROOT/yggdrasil.shen" "$SELF_TMP/"
 (cd "$SELF_ROOT/scripts/self-artifact-run" && go build -o "$SELF_TMP/self-artifact-run" .)
 
 mkdir -p "$SELF_TMP/full-a" "$SELF_TMP/full-b" "$SELF_TMP/slice-a" "$SELF_TMP/slice-b"
@@ -78,21 +100,19 @@ cmp "$SELF_TMP/cli-full/cli.kl" "$SELF_TMP/cli-slice/cli.kl"
 # in a fresh VM against the pre-migration parser instead of erasing names.
 "$SELF_TMP/yggdrasil" shake "$SELF_TMP/cli.shen" "$SELF_TMP/cli-repeat" --host builtin >/dev/null
 cmp "$SELF_TMP/cli-builtin/cli.kl" "$SELF_TMP/cli-repeat/cli.kl"
-for image in cli-slice cli-builtin; do
+for image in cli-slice cli-builtin cli-seed-first; do
   (cd "$SELF_ROOT" && YGGDRASIL_TEST_LAUNCHER="$SELF_TMP/$image/cli.kl" go test -count=1 -run '^TestLauncherParity$' .)
 done
 
-case "${1:---check}" in
-  --write) cp "$SELF_TMP/cli-builtin/cli.kl" "$SELF_ROOT/generated/cli.kl"
-           cp "$SELF_TMP/slice-a/yggdrasil.kl" "$SELF_ROOT/generated/yggdrasil.kl" ;;
-  --check) cmp "$SELF_ROOT/generated/cli.kl" "$SELF_TMP/cli-builtin/cli.kl"
-           cmp "$SELF_ROOT/generated/yggdrasil.kl" "$SELF_TMP/slice-a/yggdrasil.kl" ;;
-  *) exit 2 ;;
-esac
+for name in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+  cmp "$SELF_TMP/slice-a/$name" "$SELF_TMP/yggdrasil-seed-first/$name"
+done
+YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/yggdrasil-seed-first" seed
 "$SELF_TMP/yggdrasil" shake "$SELF_ROOT/tests/fib.shen" "$SELF_TMP/builtin" --host builtin
 for file in kernel.kl fib.kl yggdrasil.manifest yggdrasil.manifest.txt; do
   test -s "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/full-a/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
+  cmp "$SELF_TMP/yggdrasil-seed-first/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/builtin/$file" "$SELF_TMP/slice-a/downstream/$file"
 done
 full_bytes=$(wc -c < "$SELF_TMP/full-a/yggdrasil.kl" | tr -d ' ')

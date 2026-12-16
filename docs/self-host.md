@@ -5,7 +5,13 @@ wrapper can therefore use Yggdrasil itself to produce both the complete
 kernel artifact and the reachable artifact for its own source. The check is
 reproducible and does not use output left in the checkout.
 
-Run it with a Shen 43.7 stage-1 host:
+Run it with the pinned Shen/JIT 0.16 and shen-compose 0.4.0. Use
+`COMPOSE` to select an absolute composer path when needed. The
+`--bootstrap` mode generates the catalog and both KLambda modules
+from source without a previous executable or Go. The initial image
+uses the composed frozen-kernel layer. It shakes the launcher and
+the application twice in fresh directories and checks every output
+before copying the generated inputs. The full verification also needs Go.
 
 ```sh
 YGGDRASIL_HOST=/path/to/shen-jit scripts/self-host.sh
@@ -14,7 +20,9 @@ YGGDRASIL_HOST=/path/to/shen-jit scripts/self-host.sh
 The script performs the following checks.
 
 - Synchronizes the pinned 43.7 kernel and verifies its SHA-256 digest.
-- Builds a fresh Yggdrasil executable.
+- Builds a fresh saved image, uses it to generate the release inputs
+  and compares those to the checked-in files.
+- Builds a fresh Go executable for independent host comparisons.
 - Produces two full (`--no-shake`) and two reachable self-artifacts in fresh
   directories.
 - Requires repeated full outputs, repeated sliced outputs and the sliced
@@ -28,6 +36,9 @@ The script performs the following checks.
 - Checks the generated controller against the committed release image.
   Regenerate with Shen/JIT 0.16 and `scripts/self-host.sh --write`, then
   repeat without the option. Generated names depend on the bootstrap host.
+- Replays the self-export from the saved image in a fresh VM without
+  installing fast kernel overrides. Its downstream Fibonacci export must
+  match the external full, external sliced and built-in workers.
 
 The current eval-capable shaker retains the full kernel. Full and sliced
 artifacts exercise distinct emission paths but provide no size reduction.
