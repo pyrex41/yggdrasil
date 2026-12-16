@@ -1,0 +1,59 @@
+name: Windows Shen image
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native Windows application and upstream DLLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(cygpath -u "$RUNNER_TEMP")/windows-tools
+          mkdir "$tools"
+          field() { awk -F '"' -v key="$1" '$1 == key " = " { print $2 }' compose/tool.lock; }
+          fetch() {
+            local file="$1-$2-windows-x86_64.zip"
+            curl -fsSL --retry 2 --max-time 90 "https://github.com/tizoc/$1/releases/download/v$2/$file" -o "$tools/$file"
+            (cd "$tools" && echo "$3  $file" | sha256sum -c - && unzip -q "$file")
+          }
+          fetch shen-jit "$(field jit_version)" "$(field jit_windows_x86_64_sha256)"
+          fetch shen-compose "$(field version)" "$(field windows_x86_64_sha256)"
+          jit="$tools/shen-jit-$(field jit_version)-windows-x86_64/shen-jit.exe"
+          export COMPOSE="$tools/shen-compose-$(field version)-windows-x86_64/shen-compose.exe"
+          export CC=gcc
+          gcc -dumpmachine | grep x86_64-w64-mingw32
+          YGGDRASIL_HOST="$jit" sh scripts/build-image.sh --posix "$tools/bundle"
+          cd "$tools"
+          for adapter in fs process; do
+            mv "bundle/shen-$adapter.so" "bundle/shen-$adapter.dll"
+          done
+          echo "TEST_JIT=$(cygpath -w "$jit")" >>"$GITHUB_ENV"
+          echo "BUNDLE=$(cygpath -w "$tools/bundle")" >>"$GITHUB_ENV"
+      - name: Exercise the relocated image outside the checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'application with spaces'
+          Move-Item -LiteralPath $env:BUNDLE -Destination $root
+          $null = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/caller space"
+          Set-Location "$env:RUNNER_TEMP/caller space"
+          Copy-Item "$root/tests/fib.shen" 'my fib.shen'
+          & "$root/yggdrasil.ps1" shake 'my fib.shen' 'out dir' --host builtin
+          if ($LASTEXITCODE -ne 0) { throw 'shake failed' }
+          if (!(Select-String -Path 'out dir/my fib.kl' -Pattern 'defun fib')) { throw 'missing function' }
+          if (!(Test-Path 'out dir/kernel.kl') -or (Test-Path 'my fib.kl')) { throw 'invalid output' }
+          & "$root/yggdrasil.ps1" shake 'my fib.shen' 'external' --host $env:TEST_JIT
+          if ($LASTEXITCODE -ne 0) { throw 'external shake failed' }
+          if ((Get-FileHash 'out dir/kernel.kl').Hash -ne (Get-FileHash 'external/kernel.kl').Hash) { throw 'kernel differs' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yggdrasil-shen-windows-x86_64
+          path: ${{ runner.temp }}/application with spaces/
+          if-no-files-found: error

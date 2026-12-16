@@ -20,7 +20,9 @@ if [ "$profile" = posix ]; then
   for lib in fs process; do
     (cd "$out" && CFLAGS=-O2 sh "$jitdir/lib/build-$lib.sh" "shen-$lib.so")
   done
-  if [ "${2:-}" = --test-rollback ]; then
+  if [ "${OS:-}" = Windows_NT ]; then
+    "${COMPOSE:-shen-compose}" --config compose/windows.shen --output "$work"
+  elif [ "${2:-}" = --test-rollback ]; then
     "${COMPOSE:-shen-compose}" --config compose/rollback.shen --output "$work"
   else
     cp shen/posix.shen "$work/"
@@ -30,8 +32,19 @@ if [ "$profile" = posix ]; then
   cp tests/fib.shen "$out/tests/"
   cp KLambda/43.7/*.kl KLambda/43.7/LICENSE "$out/KLambda/43.7/"
   "${COMPOSE:-shen-compose}" --config compose/memory.shen --output "$out"
-  cp shen/yggdrasil LICENSE "$jitdir"/LICENSE*.txt "$out/"
-  out="$out/ygg-image"
+  cp LICENSE "$jitdir"/LICENSE*.txt "$out/"
+  if [ "${OS:-}" = Windows_NT ]; then
+    cp shen/yggdrasil.ps1 "$out/"
+    out="$out/ygg-image.exe"
+  else
+    cp shen/yggdrasil "$out/"
+    out="$out/ygg-image"
+  fi
+fi
+if [ "${OS:-}" = Windows_NT ]; then
+  (cd "$work" && "$YGGDRASIL_HOST" build image.shenmod --open -o yggdrasil.exe)
+  cp "$work/yggdrasil.exe" "$out"
+  exit 0
 fi
 # Shen/JIT records module search roots in the saved heap. Invoke it
 # through a stable relative name without changing the installed tree.
