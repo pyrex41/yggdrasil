@@ -69,9 +69,12 @@
          (if (= (hd Outcome) ok) (shen-jit.exit (hd (tl Outcome)))
              (simple-error (hd (tl Outcome))))))
 
+(define win.variable
+  Name -> (trap-error (win.read (/. B (win.env (win.wide Name) B 32768))) (/. E "")))
+
 (define win.main
   -> (win.run (win.read (/. B (win.temp 32768 B)))
               (win.read (/. B (win.current 32768 B)))
               (win.read (/. B (win.exe [] B 32768)))
-              (trap-error (win.read (/. B (win.env (win.wide "PATH") B 32768))) (/. E ""))
+              (map (fn win.variable) ["PATH" "APPDATA" "USERPROFILE"])
               (tl (value *argv*))))
