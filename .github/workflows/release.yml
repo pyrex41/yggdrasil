@@ -20,9 +20,13 @@ jobs:
     uses: ./.github/workflows/posix-bundles.yml
     permissions:
       contents: read
+  windows-image:
+    uses: ./.github/workflows/windows-image.yml
+    permissions:
+      contents: read
   goreleaser:
     if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
-    needs: [archives, posix]
+    needs: [archives, posix, windows-image]
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -41,6 +45,15 @@ jobs:
           path: ${{ runner.temp }}/qualified
       - name: Verify all four Shen bundles before publication
         run: sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"
+      - uses: actions/download-artifact@v4
+        with:
+          name: yggdrasil-shen-windows-x86_64
+          path: .release-windows
+      - name: Verify the tested Windows Shen package
+        working-directory: .release-windows
+        run: |
+          sha256sum yggdrasil-shen-windows-x86_64.zip | cmp - windows-checksums.txt
+          unzip -tq yggdrasil-shen-windows-x86_64.zip
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"

@@ -90,3 +90,17 @@ files and `posix-checksums.txt` to the same directory. Run
 `shasum -a 256 -c posix-checksums.txt`, extract the archive for your
 platform and keep the directory intact. Run `./yggdrasil` from that directory.
 The standard archives use the separate `checksums.txt` file.
+
+### Windows Shen package
+
+The optional `yggdrasil-shen-windows-x86_64.zip` contains a Shen/JIT
+executable, its filesystem and process DLLs, a PowerShell entry point
+and application resources. Verify the archive against `windows-checksums.txt`
+and extract the entire directory before use. From PowerShell run
+`.\yggdrasil.ps1 shake tests/fib.shen out --host builtin`. The package uses the x64 runtime. Windows 11 on Arm runs it
+under emulation. For native Windows arm64 or environments with restricted
+script execution, use the standard executable.
+
+The Windows qualification job compares two clean builds and tests the
+extracted ZIP from a separate Unicode working directory on both runners.
+Tagged releases require this job alongside the standard and POSIX checks.

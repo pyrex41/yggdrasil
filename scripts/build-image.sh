@@ -17,8 +17,10 @@ cp -R KLambda shen/cli.shen shen/image.shen shen/image.shenmod "$work"
 if [ "$profile" = posix ]; then
   mkdir "$out"
   jitdir=$(dirname "$YGGDRASIL_HOST")
+  flags=-O2
+  if [ "${OS:-}" = Windows_NT ]; then flags="$flags -Wl,--no-insert-timestamp"; fi
   for lib in fs process; do
-    (cd "$out" && CFLAGS=-O2 sh "$jitdir/lib/build-$lib.sh" "shen-$lib.so")
+    (cd "$out" && CFLAGS="$flags" sh "$jitdir/lib/build-$lib.sh" "shen-$lib.so")
   done
   if [ "${OS:-}" = Windows_NT ]; then
     "${COMPOSE:-shen-compose}" --config compose/windows.shen --output "$work"
