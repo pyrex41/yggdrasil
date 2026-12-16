@@ -1,9 +1,8 @@
 \\ Snapshot a trusted release tree in the builder. The operating system
-\\ still needs real paths for the child image and its shared libraries.
+\\ still needs real paths for runtime data and shared libraries.
 (shen-jit.library pack.libc [])
 (define-foreign pack.cwd pack.libc "getcwd" (bytes int64) --> string)
 (define-foreign pack.enter pack.libc "chdir" (string) --> int32)
-(define-foreign pack.mode pack.libc "chmod" (string int32) --> int32)
 
 (define pack.ok
   (:result.ok X) -> X
@@ -15,6 +14,7 @@
 (define pack.entry
   Dir (@p Name directory) ->
     (let Path (fs.join Dir Name) [[Path []] | (pack.collect Path)])
+  "." (@p Name file) -> [] where (pack.exclude Name)
   Dir (@p Name file) ->
     (let Path (fs.join Dir Name)
          [[Path (pack.ok (io.read-file (fs.join "app" Path) 33554432))]])
@@ -30,11 +30,7 @@
 
 (define pack.unpack
   Root [Path []] -> (pack.ok (fs.mkdir (fs.join Root Path)))
-  Root [Path Data] ->
-    (let Dest (fs.join Root Path)
-         Written (pack.ok (io.write-file Dest Data))
-         (if (and (pack.executable Path) (not (= (pack.mode Dest 448) 0)))
-             (error "cannot make ~A executable" Path) done)))
+  Root [Path Data] -> (pack.ok (io.write-file (fs.join Root Path) Data)))
 
 (define pack.undo
   Root [Path []] -> (fs.remove-directory (fs.join Root Path))
@@ -55,26 +51,29 @@
                   (pack.ok (fs.remove-directory Path)))
               (pack.ok (fs.remove-file Path))))
 
-(define pack.wait
-  Child [] -> (pack.wait Child (pack.ok (process.wait Child 1000)))
-  Child [(:process.exited Code)] -> (do (pack.ok (process.close Child)) Code)
-  Child [(:process.signalled Signal)] -> (do (pack.ok (process.close Child)) (+ 128 Signal)))
+(define pack.clean
+  Root -> (if (= 0 (pack.enter Root)) (pack.discard Root)
+              (simple-error "cannot return to private directory")))
 
-(define pack.run
-  [Bin | Args] -> (pack.wait (pack.ok (process.spawn Bin Args [])) []))
+\\ Keep the shell's spelling for a linked working directory only when
+\\ it names the directory we actually started in.
+(define pack.caller
+  Physical [(@s "/" Tail)] ->
+    (let Logical (cn "/" Tail)
+         (if (= (:result.ok Physical) (fs.real-path Logical)) Logical Physical))
+  Physical _ -> Physical)
 
 (define pack.launch
   Caller Args ->
     (let Root (pack.ok (fs.temp-directory (pack.temp (fs.getenv "TMPDIR")) "shen-app-"))
          Ready (pack.prepare Root)
-         Outcome (trap-error [ok (pack.run (pack.command Root Caller Args))]
+         Outcome (trap-error (do (pack.command Root (pack.caller Caller (fs.getenv "PWD")) Args) [ok])
                    (/. E [failed (error-to-string E)]))
-         Clean (pack.discard Root)
-         (if (= (hd Outcome) ok)
-             (shen-jit.exit (hd (tl Outcome)))
+         Clean (pack.clean Root)
+         (if (= (hd Outcome) ok) done
              (simple-error (hd (tl Outcome)))))
     where (string? Caller)
   _ _ -> (simple-error "cannot determine caller directory"))
 
 (define pack.main
-  -> (pack.launch (pack.cwd (shen-jit.bytes 8192) 8192) (tl (value *argv*))))
+  -> (do (set shen.*gensym* (value *pack-symbol-base*)) (pack.launch (pack.cwd (shen-jit.bytes 8192) 8192) (tl (value *argv*)))))

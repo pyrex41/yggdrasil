@@ -10,9 +10,7 @@ trap 'rm -rf "$stage"' EXIT HUP INT TERM
 arch=$(uname -m)
 case "$arch" in aarch64) arch=arm64 ;; esac
 name="yggdrasil-posix-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch"
-"$root/scripts/build-image.sh" --posix "$stage/$name"
-"$root/scripts/pack-image.sh" "$stage/$name" "$root/compose/layers/pack" "$stage/yggdrasil-single"
-mv "$stage/yggdrasil-single" "$stage/$name/"
+"$root/scripts/build-image.sh" --posix "$stage/$name" --single
 archive="$out/$name.tar.gz"
 # Canonical headers across BSD and GNU systems, including the gzip timestamp.
 python3 - "$stage" "$name" "$archive" <<'PYTHON'

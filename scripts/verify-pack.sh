@@ -1,5 +1,5 @@
 #!/bin/sh
-# Negative tests use the already-built release tree. Do not edit the input.
+# A malformed release tree must fail during the build, before shipping.
 set -eu
 app=${1:?POSIX Yggdrasil directory}
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
@@ -7,15 +7,26 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 cp -R "$app" "$tmp/fixture"
 cd "$tmp"
-rm -f fixture/yggdrasil-single fixture/ygg-image
+mv fixture/yggdrasil-single ./standalone
 ln -s LICENSE fixture/linked
-if "$root/scripts/pack-image.sh" fixture "$root/compose/layers/pack" failed >log 2>&1; then exit 1; fi
+mkdir work
+ln -s "$(dirname "$YGGDRASIL_HOST")" work/toolchain
+cp "$root/shen/posix.shen" work/
+cat >work/test.shenmod <<'MODULE'
+(shen.module
+  (version 1)
+  (name test)
+  (main ygg.posix-main)
+  (requires process/io fs)
+  (sources tc- "posix.shen"))
+MODULE
+if "$root/scripts/pack-image.sh" fixture "$root/compose/layers/pack" "$tmp/work" test.shenmod "$tmp/failed" --open >log 2>&1; then exit 1; fi
 test ! -e failed
 grep 'unexpected release file kind' log
-unlink fixture/linked
-# The launcher must surface a spawn failure and clean the private directory.
-"$root/scripts/pack-image.sh" fixture "$root/compose/layers/pack" broken
+# Exercise a missing external process through the real standalone entry.
 mkdir scratch
-if TMPDIR="$PWD/scratch" ./broken kernels >log 2>&1; then exit 1; fi
+rc=0
+TMPDIR="$PWD/scratch" ./standalone check fixture/tests/fib.shen --host "$PWD/missing" >log 2>&1 || rc=$?
+test "$rc" = 1
 test -z "$(ls -A scratch)"
-grep -Ei 'spawn|not found|no such file' log
+grep -F "operation: spawn" log | grep -F "missing"

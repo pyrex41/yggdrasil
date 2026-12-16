@@ -54,3 +54,6 @@ ln -s "$(dirname "$YGGDRASIL_HOST")" "$work/toolchain"
 (cd "$work" && ./toolchain/"$(basename "$YGGDRASIL_HOST")" build image.shenmod --open -o yggdrasil)
 cp "$work/yggdrasil" "$out"
 chmod +x "$out"
+if [ "$profile" = posix ] && [ "${2:-}" = --single ]; then
+  scripts/pack-image.sh "$(dirname "$out")" compose/layers/pack "$work" image.shenmod "$(dirname "$out")/yggdrasil-single" --open
+fi

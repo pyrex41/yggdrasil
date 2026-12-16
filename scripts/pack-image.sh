@@ -1,31 +1,41 @@
 #!/bin/sh
-# Pack a trusted, already built POSIX tree. Use its own upstream adapters
-# during the snapshot. The output must be new and outside that tree.
+# Final build step in a disposable source directory, after building the
+# ordinary image. Compile the same application with a new Shen entry point.
 set -eu
-unset SHEN_JIT_PATH SHEN_JIT_IMAGE
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-app=$(CDPATH= cd -- "${1:?application directory}" && pwd)
-layer=$(CDPATH= cd -- "${2:?composition layer}" && pwd)
-dest=${3:?new executable}
+app=$(CDPATH= cd -- "$1" && pwd)
+layer=$(CDPATH= cd -- "$2" && pwd)
+work=$3
+module=$4
+dest=$5
+shift 5
 test ! -e "$dest" && test ! -L "$dest" || exit 2
-jit=${YGGDRASIL_HOST:?absolute path to Shen/JIT 0.16}
-"$jit" --version | grep -F '43.7 (port ("native" "0.16")' >/dev/null
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-ln -s "$app" "$tmp/app"
-ln -s "$(dirname "$jit")" "$tmp/toolchain"
-for lib in fs process; do ln -s "$app/shen-$lib.so" "$tmp/shen-$lib.so"; done
-cp "$root/pack/pack.shenmod" "$tmp/"
-"${COMPOSE:-shen-compose}" --source "$root/pack" --file pack.shen --layer "$layer" --output "$tmp"
+cd "$work"
+mkdir inputs
+cp "$root/pack/pack.shen" inputs/
+cp "$root/pack/snapshot.shen" .
+case $(uname -s) in
+  Darwin) cp "$root/pack/darwin.shen" self.shen ;;
+  Linux) cp "$root/pack/linux.shen" self.shen ;;
+  *) exit 2 ;;
+esac
+for lib in fs process; do ln -s "$app/shen-$lib.so" "shen-$lib.so"; done
+ln -s "$app" app
+# Keep the existing module's dependencies, sources and order.
+sed -e 's/(main [^)]*)/(main pack.main)/' \
+    -e 's/"))$/" "snapshot.shen" "pack.shen" "self.shen"))/' "$module" >pack.shenmod
+test "$(grep -Fc '(main ' pack.shenmod)" = 1
+grep -Fq '(main pack.main)' pack.shenmod
+grep -Fq '"snapshot.shen" "pack.shen" "self.shen"))' pack.shenmod
 (
-  cd "$tmp"
-  set -- --closed
-  for source in fs process/process; do
-    names=$(awk '/^\(define-foreign(-procedure)? / {print $2}' "toolchain/lib/$source.shen")
-    test -n "$names"
-    for name in $names; do set -- "$@" --keep "${source%%/*}.$name"; done
-  done
-  ./toolchain/shen-jit build pack.shenmod "$@" -o packed
+  set -- --source inputs --file pack.shen
+  while IFS= read -r file; do
+    case "$file" in ""|*/*|-*) exit 2 ;; esac
+    cp "$file" inputs/
+    set -- "$@" --file "$file"
+  done <"$layer/files"
+  "${COMPOSE:-shen-compose}" "$@" --layer "$layer" --output .
 )
-cp "$tmp/packed" "$dest"
+./toolchain/shen-jit build pack.shenmod "$@" -o packed
+cp packed "$dest"
 chmod +x "$dest"

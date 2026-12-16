@@ -31,7 +31,7 @@ export TMPDIR="$tmp/private space"
   printf invalid >lib/shen-fs.so
   printf invalid >lib/shen-process.so
   cp ../double.shen .
-  PATH="" "$exe" shake double.shen out --host builtin
+  PWD="$tmp" PATH="" "$exe" shake double.shen out --host builtin
   diff -ru ../out out
   echo '(define twice {number --> number} X -> (+ X X))' >"typed file.shen"
   PATH="" "$exe" shake "typed file.shen" "checked out" --typecheck --host builtin
