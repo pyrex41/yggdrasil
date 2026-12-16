@@ -46,6 +46,9 @@ fi
 if [ "${OS:-}" = Windows_NT ]; then
   (cd "$work" && "$YGGDRASIL_HOST" build image.shenmod --open -o yggdrasil.exe)
   cp "$work/yggdrasil.exe" "$out"
+  if [ "$profile" = posix ] && [ "${2:-}" = --single ]; then
+    scripts/pack-image.sh "$(dirname "$out")" compose/layers/pack "$work" image.shenmod "$(dirname "$out")/yggdrasil-single.exe" --open
+  fi
   exit 0
 fi
 # Shen/JIT records module search roots in the saved heap. Invoke it
