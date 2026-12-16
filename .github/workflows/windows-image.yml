@@ -21,7 +21,7 @@ jobs:
           fetch() {
             local file="$1-$2-windows-x86_64.zip"
             curl -fsSL --retry 2 --max-time 90 "https://github.com/tizoc/$1/releases/download/v$2/$file" -o "$tools/$file"
-            (cd "$tools" && echo "$3  $file" | sha256sum -c - && unzip -q "$file")
+            (cd "$tools" && echo "$3  $file" | sha256sum -c - && python -m zipfile -e "$file" .)
           }
           fetch shen-jit "$(field jit_version)" "$(field jit_windows_x86_64_sha256)"
           fetch shen-compose "$(field version)" "$(field windows_x86_64_sha256)"
