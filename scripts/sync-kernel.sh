@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes KLambda/<version>/ for every kernel in versions.json from its
-# Shen-Language/shen-sources release, checked by SHA-256.  The kernel is not
-# vendored in git; go:embed needs these files before `go build` / `go test`.
+# Shen-Language/shen-sources release, checked by SHA-256. Use this to
+# regenerate the module snapshot after a pin change.
 # KLambda/PROVENANCE.md says what is fetched and why.
 #
 #   sh scripts/sync-kernel.sh                 download, verify, extract

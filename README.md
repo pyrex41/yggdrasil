@@ -56,12 +56,12 @@ See [the optional Maude example](examples/maude/README.md) to rewrite an exporte
 
 ## Development
 
-The ShenOSKernel 43.7 sources are pinned in `versions.json` (release tag and archive
-SHA-256), not vendored. `nix develop` and `nix build` fetch them by that hash; without
-Nix, run `scripts/sync-kernel.sh` before `go build` / `go test`. See
+The module includes the pinned ShenOSKernel 43.7 inputs and license.
+Run `go install .` with Go 1.27 from a source checkout. Once Go dependencies
+are cached, no additional downloads are needed. See
 [docs/versions.md](docs/versions.md).
 
 ```sh
-nix develop          # or: sh scripts/sync-kernel.sh
+nix develop          # optional
 go test ./...
 ```

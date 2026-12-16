@@ -12,21 +12,14 @@ Three things are versioned, and they move separately.
 `scripts/sync-kernel.sh` and `flake.nix` read it, and `versions_test.go` checks the
 kernel directories and host rows against it. `yggdrasil kernels` prints it.
 
-## The kernel is pinned, not vendored
+## Kernel snapshot
 
-Yggdrasil supports one kernel: ShenOSKernel **43.7**. Its `.kl` files are not in git.
-`versions.json` pins the release by tag, commit and archive SHA-256, and the binary
-embeds `KLambda/43.7/` at build time:
-
-```bash
-nix build                    # fetchurl by that SHA-256, unpacked into KLambda/ in preBuild
-nix develop                  # shellHook writes KLambda/43.7/ (a no-op once it is there)
-sh scripts/sync-kernel.sh    # without Nix: curl, verify the SHA-256, extract
-```
-
-`go build` and `go test` need `KLambda/43.7/` first; `go:embed` fails without it, so
-`go install github.com/pyrex41/yggdrasil@…` does not work. CI runs
-`scripts/sync-kernel.sh` after checkout.
+The Go module includes ShenOSKernel **43.7** KLambda and its license.
+With Go 1.27 and cached dependencies, `GOPROXY=off go install .` works
+offline. Earlier tags without the snapshot still require a source checkout
+and a kernel sync. To refresh after a pin change, run
+`sh scripts/sync-kernel.sh` and review the diff under `KLambda/`.
+The Nix package fetches and verifies the upstream archive independently.
 
 ## Choosing a host
 

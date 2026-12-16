@@ -6,6 +6,7 @@ on:
       - "scripts/kernel-rebuild.sh"
       - "scripts/sync-kernel.sh"
       - "versions.json"
+      - "KLambda/**"
       - "docs/kernel-rebuild.md"
       - ".github/workflows/kernel-rebuild.yml"
   pull_request:
@@ -13,6 +14,7 @@ on:
       - "scripts/kernel-rebuild.sh"
       - "scripts/sync-kernel.sh"
       - "versions.json"
+      - "KLambda/**"
       - "docs/kernel-rebuild.md"
       - ".github/workflows/kernel-rebuild.yml"
   workflow_dispatch:
@@ -45,6 +47,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/scheme.tgz" --strip-components=1 -C "$RUNNER_TEMP/scheme"
           export SHEN_HOST="$RUNNER_TEMP/scheme/bin/shen-scheme"
           sh scripts/sync-kernel.sh
+          git diff --exit-code -- KLambda/
           archive="$RUNNER_TEMP/ShenOSKernel-43.7.tar.gz"
           curl -fsSL --retry 3 -o "$archive" \
             https://github.com/Shen-Language/shen-sources/releases/download/shen-43.7/ShenOSKernel-43.7.tar.gz
