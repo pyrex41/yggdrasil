@@ -61,6 +61,13 @@
   _ why-trace Dest -> (str Dest)
   _ _ Dest -> Dest)
 
+(define ygg.host-call
+  "sub" _ Expr -> ["eval" "-q" "-l" "yggdrasil.shen" "-e" Expr]
+  "positional" Work Expr ->
+    (let Driver (fs.join Work "driver.shen")
+         Saved (write-to-file Driver (cn "(load c#34;yggdrasil.shenc#34;)c#10;" (cn Expr (n->string 10))))
+         [Driver]))
+
 (define ygg.invoke
   Host Work Caller [Mode [File] Dest Full Prune Reads] Proof ->
     (let Target (ygg.target Caller Mode Dest)
@@ -72,7 +79,7 @@
          Args [(str Mode) (ygg.absolute Caller File) Target (str Full) (str Prune)
                | (append Proof (map (fn str) Reads))]
          Expr (hd (ygg.expression Args))
-         (process.run Bin (append Prefix ["eval" "-q" "-l" "yggdrasil.shen" "-e" Expr])
+         (process.run Bin (append Prefix (ygg.host-call (value *ygg-eval-style*) Work Expr))
            (buffer.new 0) [[cwd Work] [timeout 120000] [stdout-limit 4194304] [stderr-limit 1048576]])))
 
 (define ygg.artifact

@@ -112,8 +112,10 @@ cache. Both launchers use the same Shen expression encoder for the eval
 protocol. Both accept fixed arguments, for example
 `--host "/usr/bin/env /opt/shen-jit"`. The POSIX image preserves an
 existing executable path containing spaces. Otherwise it splits on ASCII
-whitespace without interpreting shell syntax. The default CLI also
-supports positional drivers.
+whitespace without interpreting shell syntax. For hosts such as Shen/Lua, pass
+`--eval-style positional` with the launcher. The POSIX image writes a
+driver in its private working directory. It loads the bundled shaker
+and invokes the same encoded expression as the default subcommand mode.
 
 An attempted isolate check on Shen/JIT 0.16 with tests/typed-ok.shen
 failed with `shen.*source-form-handlers* has no value`. Isolates start

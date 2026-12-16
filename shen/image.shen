@@ -16,10 +16,17 @@
   Args Run -> (do (set *ygg-run* Run)
          (set *ygg-checked* false)
          (set *ygg-host* "builtin")
+         (set *ygg-eval-style* "sub")
          (ygg.mapc (/. Row (put (hd Row) defp true)) (value *ygg-image-graph*))
          (ygg.image-run (ygg.cli-plan Args))))
 
+(define ygg.style
+  Style -> (set *ygg-eval-style* Style) where (element? Style ["sub" "positional"])
+  Style -> (error "unsupported eval style ~A" Style))
+
 (define ygg.image-run
+  [Mode "--eval-style" Style | Args] -> (do (ygg.style Style) (ygg.image-run [Mode | Args]))
+  [Mode (@s "--eval-style=" Style) | Args] -> (ygg.image-run [Mode "--eval-style" Style | Args])
   [Mode "--host" Host | Args] -> (do (set *ygg-host* Host) (ygg.image-run [Mode | Args]))
   [Mode (@s "--host=" Host) | Args] -> (ygg.image-run [Mode "--host" Host | Args])
   ["why" (@s "--trace=" Target) F] -> (ygg.image-run ["why" "--trace" Target F])
@@ -53,6 +60,10 @@
   Request -> (let Run (value *ygg-run*) (Run (value *ygg-checked*) Request)))
 
 (define ygg.image-options
+  Mode ["--eval-style" Style | Xs] F P R ->
+    (do (ygg.style Style) (ygg.image-options Mode Xs F P R))
+  Mode [(@s "--eval-style=" Style) | Xs] F P R ->
+    (do (ygg.style Style) (ygg.image-options Mode Xs F P R))
   Mode ["--host" Host | Xs] F P R -> (do (set *ygg-host* Host) (ygg.image-options Mode Xs F P R))
   Mode [(@s "--host=" Host) | Xs] F P R -> (ygg.image-options Mode ["--host" Host | Xs] F P R)
   shake [(@s "--kernel=" K) | Xs] F P R -> (ygg.image-options shake ["--kernel" K | Xs] F P R)

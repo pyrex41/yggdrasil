@@ -109,6 +109,12 @@ HOST
   prefix=$(printf '%s\tfixed,argument  %s' "$work/host-prefix" "$YGGDRASIL_HOST")
   "$app" shake fib.shen nested/prefix --host "$prefix"
   cmp nested/prefix/kernel.kl slice/kernel.kl
+  "$app" shake fib.shen nested/positional --eval-style=positional --host "$YGGDRASIL_HOST script"
+  cmp nested/positional/kernel.kl slice/kernel.kl
+  cmp nested/positional/yggdrasil.manifest slice/yggdrasil.manifest
+  test ! -e nested/positional/driver.shen
+  if "$app" shake fib.shen nested/badstyle --eval-style invalid >badstyle 2>&1; then exit 1; fi
+  grep 'unsupported eval style' badstyle
   "$app" shake --typecheck typed-ok.shen nested/external-checked --host="$YGGDRASIL_HOST"
   grep -Fx "typecheck-host=$YGGDRASIL_HOST" nested/external-checked/yggdrasil.manifest.txt
   cmp nested/external-checked/kernel.kl nested/plain/kernel.kl
