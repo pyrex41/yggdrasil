@@ -89,6 +89,7 @@
          [Driver]))
 
 (define ygg.host-limit
+  ["self"] -> 1790000
   ["1"] -> 590000
   _ -> 295000)
 

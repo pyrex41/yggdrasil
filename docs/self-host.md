@@ -124,14 +124,17 @@ force an offline run. The Go CLI also searches sibling trees and PATH.
 An external invocation has a 295-second deadline inside the 300-second
 Bifrost parity check. YGGDRASIL_LONG_HOST=1 permits 590 seconds.
 The Bifrost POSIX image selects this for Julia with a 600-second outer
-deadline. Pass `--host /absolute/path/to/shen-jit` or the equivalent Scheme
+deadline. For the much larger task of exporting Yggdrasil itself on Julia,
+YGGDRASIL_LONG_HOST=self allows 1,790 seconds. The first attempt on macOS
+arm64 reached the previous 590-second limit. Pass `--host /absolute/path/to/shen-jit` or the equivalent Scheme
 launcher to run the bundled source on an external host. A private working
 directory holds links to that source and its kernel and any generated
 cache. Both launchers use the same Shen expression encoder for the eval
 protocol. Both accept fixed arguments, for example
-`--host "/usr/bin/env /opt/shen-jit"`. The POSIX image preserves an
-existing executable path containing spaces. Otherwise it splits on ASCII
-whitespace without interpreting shell syntax. For hosts such as Shen/Lua, pass
+`--host "/usr/bin/env /opt/shen-jit"`. Both launchers preserve a complete executable path containing spaces
+and resolve explicit relative paths before changing working directory.
+Otherwise the POSIX image splits on ASCII whitespace and the Go launcher
+uses strings.Fields. Neither interprets shell syntax. For hosts such as Shen/Lua, pass
 `--eval-style positional` with the launcher. The POSIX image writes a
 driver in its private working directory. It loads the bundled shaker
 and invokes the same encoded expression as the default subcommand mode.

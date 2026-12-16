@@ -141,6 +141,13 @@ if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
     cmp "nested/external/$f" "slice/$f"
   done
+  ln -s "$YGGDRASIL_HOST" 'jit with spaces'
+  for cli in ./release "$app"; do
+    "$cli" why fib.shen --trace + --host "./jit with spaces" >spaced-why
+    grep -q '^trace +' spaced-why
+    YGGDRASIL_HOST="$work/jit with spaces" "$cli" shake fib.shen nested/spaced
+    cmp slice/kernel.kl nested/spaced/kernel.kl
+  done
   cat >host-prefix <<'HOST'
 #!/bin/sh
 set -eu

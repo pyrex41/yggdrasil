@@ -123,3 +123,29 @@ func TestGlobalValidationParity(t *testing.T) {
 		}
 	}
 }
+
+func TestHostCommand(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"host", "host with spaces"} {
+		if err := os.WriteFile(name, []byte("fixture"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("YGGDRASIL_HOST", "   ")
+	t.Setenv("BIFROST_SHEN_JIT", filepath.Join(cwd, "host with spaces"))
+	for input, want := range map[string][]string{
+		"":                      {filepath.Join(cwd, "host with spaces")},
+		"./host with spaces":    {filepath.Join(cwd, "host with spaces")},
+		"./host fixed argument": {filepath.Join(cwd, "host"), "fixed", "argument"},
+		"builtin":               {"builtin"},
+	} {
+		if got := cliHost(input); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %q want %q", input, got, want)
+		}
+	}
+}

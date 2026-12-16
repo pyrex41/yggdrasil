@@ -216,6 +216,32 @@ func yggRoot() (string, error) {
 
 // ---- host (stage 1) ----
 
+// Resolve paths before the child moves to the materialized kernel root.
+// A complete file name wins over whitespace-separated fixed arguments.
+func hostCommand(raw string) ([]string, bool) {
+	if raw == "builtin" {
+		return []string{raw}, true
+	}
+	parts := strings.Fields(raw)
+	if len(parts) == 0 {
+		return nil, false
+	}
+	if hit := findExecutablePath(raw); hit != "" {
+		parts = []string{hit}
+	}
+	if hit := findExecutablePath(parts[0]); hit != "" {
+		if filepath.Base(hit) == hit {
+			parts[0] = hit
+			return parts, true
+		}
+		if abs, err := filepath.Abs(hit); err == nil {
+			parts[0] = abs
+			return parts, true
+		}
+	}
+	return parts, false
+}
+
 // defaultHost resolves the stage-1 host launcher argv, or nil. Preference:
 // $YGGDRASIL_HOST / $BIFROST_SHEN_JIT, then sibling checkouts of the three
 // supported stage-1 hosts (shen-jit, shen-wasm, shen-scheme). The host's kernel
@@ -223,11 +249,8 @@ func yggRoot() (string, error) {
 // (versions.json lists them).
 func defaultHost() []string {
 	for _, env := range []string{"YGGDRASIL_HOST", "BIFROST_SHEN_JIT"} {
-		if v := os.Getenv(env); v != "" {
-			parts := strings.Fields(v)
-			if hit := findExecutablePath(parts[0]); hit != "" {
-				return append([]string{hit}, parts[1:]...)
-			}
+		if parts, ok := hostCommand(os.Getenv(env)); ok {
+			return parts
 		}
 	}
 	cwd, _ := os.Getwd()
@@ -588,18 +611,11 @@ func run(args []string) int {
 }
 
 func cliHost(option string) []string {
-	if parts := strings.Fields(option); len(parts) > 0 {
-		if parts[0] != "builtin" {
-			if hit := findExecutablePath(parts[0]); hit != "" {
-				parts[0] = hit
-			}
-		}
+	if parts, _ := hostCommand(option); len(parts) > 0 {
 		return parts
 	}
-	if os.Getenv("YGGDRASIL_HOST") != "builtin" {
-		if found := defaultHost(); found != nil {
-			return found
-		}
+	if found := defaultHost(); found != nil {
+		return found
 	}
 	return []string{"builtin"}
 }
