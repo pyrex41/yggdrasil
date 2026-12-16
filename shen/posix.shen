@@ -73,7 +73,7 @@
                  [])
          Ready (ygg.output-dir Caller Request)
          (if (= 0 (ygg.chdir Caller))
-             (yggdrasil.dispatch (append Request Proof))
+             (ygg.export-request "builtin" Work Caller Request Proof)
              (error "cannot enter ~A" Caller))))
 
 (define ygg.target
@@ -116,17 +116,24 @@
 
 (define ygg.users-present
   Dir -> (let Report (read-file-as-string (fs.join Dir "yggdrasil.manifest.txt"))
-              Names (ygg.export-users (ygg.tokens Report "" [] [(n->string 10) (n->string 13)]))
+              Lines (ygg.tokens Report "" [] [(n->string 10) (n->string 13)])
+              Version (if (= [(value *kernel-version*)] (ygg.export-version Lines))
+                          true (simple-error "wrong or ambiguous kernel version"))
+              Names (ygg.export-users Lines)
               Files (ygg.unwrap (fs.list Dir []))
-              (if (= Names []) (simple-error "shake manifest has no user entries")
+              Valid (if (= Names []) (simple-error "shake manifest has no user entries") true)
+              (if (not (= (length Files) (+ 3 (length Names)))) (simple-error "unexpected user artifact inventory")
                   (ygg.mapc (/. N (if (and (element? N Files) (and (not (= N "kernel.kl")) (= ".kl" (fs.extension N))))
                                       done (error "invalid or missing user artifact ~A" N))) Names))))
 
 (define ygg.verify-output
   Caller [facts _ Dir | _] ->
-    (ygg.mapc (/. Rel (let Path (fs.join (ygg.absolute Caller Dir) (cn Rel ".facts"))
+    (let Files (ygg.unwrap (fs.list (ygg.absolute Caller Dir) []))
+         Valid (if (= (length Files) (length (ygg.fact-relations []))) true
+                   (simple-error "unexpected facts inventory"))
+         (ygg.mapc (/. Rel (let Path (fs.join (ygg.absolute Caller Dir) (cn Rel ".facts"))
                             (ygg.regular Path (fs.lstat Path))))
-              (ygg.fact-relations []))
+              (ygg.fact-relations [])))
   Caller [shake _ Dir | _] ->
     (do (ygg.mapc (/. Name (let Path (fs.join (ygg.absolute Caller Dir) Name)
                            (ygg.artifact Path (fs.lstat Path))))
@@ -175,12 +182,15 @@
   Host Work Caller [Mode Files Dest | Rest] Proof ->
     (let Out (ygg.absolute Caller Dest)
          Stage (ygg.unwrap (fs.temp-directory Out ".ygg-export-"))
+         Display (set *ygg-report-dir* Out)
          Request [Mode Files Stage | Rest]
          (trap-error
-           (do (ygg.external-result Caller Request Out (ygg.invoke Host Work Caller Request Proof))
+           (do (if (= Host "builtin") (do (yggdrasil.dispatch (append Request Proof)) (ygg.verify-output Caller Request))
+                   (ygg.external-result Caller Request Out (ygg.invoke Host Work Caller Request Proof)))
                (ygg.publish Stage Out))
            (/. E (do (ygg.clean-export Stage) (simple-error (error-to-string E))))))
     where (element? Mode [shake facts])
+  "builtin" _ _ Request Proof -> (yggdrasil.dispatch (append Request Proof))
   Host Work Caller Request Proof ->
     (ygg.external-result Caller Request "" (ygg.invoke Host Work Caller Request Proof)))
 
@@ -189,8 +199,35 @@
     (let Names (ygg.unwrap (fs.list Stage []))
          Verified (ygg.mapc (/. Name (let Path (fs.join Stage Name)
                                           (ygg.regular Path (fs.lstat Path)))) Names)
-         Moved (ygg.mapc (/. Name (ygg.prepare (fs.replace (fs.join Stage Name) (fs.join Out Name)))) Names)
+         Existing (ygg.unwrap (fs.list Out []))
+         Old (ygg.filter (/. N (element? N Existing)) Names)
+         Safe (ygg.mapc (/. N (let Path (fs.join Out N) (ygg.regular Path (fs.lstat Path)))) Old)
+         Checked (if (element? "yggdrasil.manifest.txt" Old)
+                     (ygg.previous Out Names Existing) done)
+         Backup (ygg.unwrap (fs.temp-directory Out ".ygg-backup-"))
+         Moved (trap-error
+                 (do (ygg.move-files Old Out Backup) (ygg.move-files Names Stage Out))
+                 (/. E (do (ygg.restore-export Stage Out Names Backup) (simple-error (error-to-string E)))))
+         Clean (ygg.clean-export Backup)
          (ygg.prepare (fs.remove-directory Stage))))
+
+(define ygg.previous
+  Out Names Existing ->
+    (let Report (read-file-as-string (fs.join Out "yggdrasil.manifest.txt"))
+         Lines (ygg.tokens Report "" [] [(n->string 10) (n->string 13)])
+         (ygg.mapc (/. N (if (and (element? N Existing) (not (element? N Names)))
+                             (error "previous export contains ~A, use a fresh directory" N) done))
+                   (ygg.export-users Lines))))
+
+(define ygg.move-files
+  Names From To -> (ygg.mapc (/. N (ygg.prepare (fs.replace (fs.join From N) (fs.join To N)))) Names))
+
+(define ygg.restore-export
+  Stage Out Names Backup ->
+    (let Left (ygg.unwrap (fs.list Stage []))
+         Removed (ygg.move-files (ygg.filter (/. N (not (element? N Left))) Names) Out Stage)
+         Restored (ygg.move-files (ygg.unwrap (fs.list Backup [])) Backup Out)
+         (ygg.prepare (fs.remove-directory Backup))))
 
 (define ygg.clean-export
   Stage -> (do (ygg.mapc (/. Name (fs.remove-file (fs.join Stage Name))) (ygg.unwrap (fs.list Stage [])))

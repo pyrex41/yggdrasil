@@ -123,8 +123,19 @@
         "datadecl" "datacut" "datacutprim" "formmentionsrd"])
 
 \\ Empty modules are valid for a file containing only resolved loads.
+(define ygg.export-values
+  _ [] -> []
+  Prefix [Line | Rest] -> (let Value (ygg.suffix Prefix Line)
+                              More (ygg.export-values Prefix Rest)
+                              (if (= "" Value) More [Value | More])))
+
+(define ygg.unique-artifacts
+  [] -> true
+  [Name | Rest] -> (if (ygg.forbidden Name Rest) false (ygg.unique-artifacts Rest)))
+
 (define ygg.export-users
-  [] -> []
-  [Line | Rest] -> (let Name (ygg.suffix "user=" Line)
-                        More (ygg.export-users Rest)
-                        (if (= "" Name) More [Name | More])))
+  Lines -> (let Names (ygg.export-values "user=" Lines)
+                (if (ygg.unique-artifacts Names) Names [])))
+
+(define ygg.export-version
+  Lines -> (ygg.export-values "kernel-version=" Lines))

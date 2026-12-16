@@ -8,3 +8,10 @@
 (replace-expressions build-call-graph
   (match (save-call-graph Graph))
   (with saved))
+(replace-expressions yggdrasil.facts
+  (match (make-string "yggdrasil-facts: mode=~A dir=~A kernel=~A~%"
+                      (ygg.mode-name Strip) Dir (ygg.len Graph)))
+  (with (make-string "yggdrasil-facts: mode=~A dir=~A kernel=~A~%"
+                     (ygg.mode-name Strip)
+                     (trap-error (value *ygg-report-dir*) (/. E Dir))
+                     (ygg.len Graph))))

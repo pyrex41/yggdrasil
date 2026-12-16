@@ -286,6 +286,7 @@ func defaultHost() []string {
 
 // shakeOpts is everything the command line can say about WHICH shake to run.
 type shakeOpts struct {
+	kernel    string
 	checked   []string
 	full      bool     // --no-shake: emit the full program, not the slice
 	pruneInit bool     // --prune-init: stage-4 dead-initialisation pruning
@@ -383,7 +384,13 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 	if err != nil {
 		return "", err
 	}
-	users := launcherCall("ygg.export-users", strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' }))
+	lines := strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' })
+	if versions := launcherCall("ygg.export-version", lines); len(versions) != 1 {
+		return "", errors.New("shake manifest requires one kernel version")
+	} else if o.kernel != "" && versions[0] != o.kernel {
+		return "", fmt.Errorf("--kernel %s: the stage-1 host runs a different kernel; set $YGGDRASIL_HOST or --host to a host on %s", o.kernel, o.kernel)
+	}
+	users := launcherCall("ygg.export-users", lines)
 	if len(users) == 0 {
 		return "", errors.New("shake manifest has no user entries")
 	}
@@ -398,7 +405,7 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 	if !quiet {
 		os.Stderr.WriteString(out)
 	}
-	if err := publishExport(stage, outdir); err != nil {
+	if err := publishExport(stage, outdir, 3+len(users), os.Rename); err != nil {
 		return "", err
 	}
 	return outdir, nil
@@ -537,42 +544,6 @@ func shakeExitCode(err error) int {
 	return 1
 }
 
-// manifestUserFiles reads the user= lines of the txt manifest, in order.
-func manifestUserFiles(outdir string) ([]string, error) {
-	b, err := os.ReadFile(filepath.Join(outdir, "yggdrasil.manifest.txt"))
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, line := range strings.Split(string(b), "\n") {
-		if v, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), "user="); ok && v != "" {
-			out = append(out, v)
-		}
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("no user= line in %s/yggdrasil.manifest.txt", outdir)
-	}
-	return out, nil
-}
-
-// manifestPairs reads the shake manifest as a set of "key=value" lines.  Only
-// membership is needed (does the manifest say needs-eval=true?), and repeated
-// keys like fn= are common, so a set of whole lines is the honest shape --
-// a map[key]value would silently drop all but the last fn=.
-func manifestPairs(outdir string) map[string]bool {
-	b, err := os.ReadFile(filepath.Join(outdir, "yggdrasil.manifest.txt"))
-	if err != nil {
-		return nil // no manifest: callers treat this as "cannot tell"
-	}
-	pairs := map[string]bool{}
-	for _, ln := range strings.Split(string(b), "\n") {
-		if ln = strings.TrimSpace(ln); ln != "" {
-			pairs[ln] = true
-		}
-	}
-	return pairs
-}
-
 // ---- CLI ----
 
 func main() {
@@ -639,6 +610,7 @@ func cmdShake(rest []string) int {
 		return 2
 	}
 	opts := shakeOpts{
+		kernel:    *kernel,
 		full:      *noShake,
 		pruneInit: *pruneFlag,
 		portReads: portReads,
@@ -666,10 +638,6 @@ func cmdShake(rest []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 		return shakeExitCode(err)
-	}
-	if err := requireKernel(out, *kernel); err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
 	}
 	fmt.Println("shaken ->", out)
 	entries, _ := os.ReadDir(out)
@@ -838,7 +806,8 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	// Every relation analysis.dl declares .input for must exist, even when
 	// empty: Souffle errors on a missing fact file, and a silently absent
 	// relation would quietly shrink reach.
-	for _, rel := range launcherCall("ygg.fact-relations", nil) {
+	relations := launcherCall("ygg.fact-relations", nil)
+	for _, rel := range relations {
 		if fi, err := os.Lstat(filepath.Join(stage, rel+".facts")); err != nil || !fi.Mode().IsRegular() {
 			os.Stderr.WriteString(out)
 			return "", fmt.Errorf("facts dump is missing %s.facts", rel)
@@ -847,7 +816,7 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	if !quiet {
 		os.Stderr.WriteString(out)
 	}
-	if err := publishExport(stage, outdir); err != nil {
+	if err := publishExport(stage, outdir, len(relations), os.Rename); err != nil {
 		return "", err
 	}
 	return outdir, nil
@@ -855,22 +824,76 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 
 // Publish only files created by this request. Leave an existing output
 // intact on a failed host invocation, including when it exits zero.
-func publishExport(stage, dest string) error {
+func publishExport(stage, dest string, expected int, move func(string, string) error) error {
 	entries, err := os.ReadDir(stage)
 	if err != nil {
 		return err
 	}
+	if len(entries) != expected {
+		return errors.New("unexpected export inventory")
+	}
+	existing := map[string]bool{}
 	for _, e := range entries {
 		if !e.Type().IsRegular() {
 			return fmt.Errorf("unexpected export entry %s", e.Name())
 		}
-	}
-	for _, e := range entries {
-		if err := os.Rename(filepath.Join(stage, e.Name()), filepath.Join(dest, e.Name())); err != nil {
+		info, err := os.Lstat(filepath.Join(dest, e.Name()))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
 			return err
 		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("unsafe export destination %s", e.Name())
+		}
+		existing[e.Name()] = true
 	}
-	return nil
+	// A previous report is user-controlled. Never use it to delete files.
+	if existing["yggdrasil.manifest.txt"] {
+		report, err := os.ReadFile(filepath.Join(dest, "yggdrasil.manifest.txt"))
+		if err != nil {
+			return err
+		}
+		lines := strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' })
+		for _, old := range launcherCall("ygg.export-users", lines) {
+			if !existing[old] && filepath.IsLocal(old) && filepath.Base(old) == old {
+				if _, err := os.Lstat(filepath.Join(dest, old)); !errors.Is(err, os.ErrNotExist) {
+					return fmt.Errorf("previous export contains %q, use a fresh directory", old)
+				}
+			}
+		}
+	}
+	backup, err := os.MkdirTemp(dest, ".ygg-backup-")
+	if err != nil {
+		return err
+	}
+	var saved, placed []string
+	rollback := func(cause error) error {
+		failures := []error{cause}
+		for _, name := range placed {
+			failures = append(failures, os.Remove(filepath.Join(dest, name)))
+		}
+		for _, name := range saved {
+			failures = append(failures, os.Rename(filepath.Join(backup, name), filepath.Join(dest, name)))
+		}
+		return errors.Join(append(failures, os.Remove(backup))...)
+	}
+	for _, e := range entries {
+		name := e.Name()
+		target := filepath.Join(dest, name)
+		if existing[name] {
+			if err := os.Rename(target, filepath.Join(backup, name)); err != nil {
+				return rollback(err)
+			}
+			saved = append(saved, name)
+		}
+		if err := move(filepath.Join(stage, name), target); err != nil {
+			return rollback(err)
+		}
+		placed = append(placed, name)
+	}
+	return os.RemoveAll(backup)
 }
 
 func cmdFacts(rest []string) int {

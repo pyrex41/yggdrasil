@@ -35,3 +35,23 @@ For the pinned Wasm host the launcher uses the checkout's local tsx CLI
 with Node and a 4 MB stack. A PATH installation of tsx is the fallback.
 Plain Node cannot load this host's TypeScript module graph. Rebuild the
 port using npm ci --legacy-peer-deps followed by npm run bootstrap:shen.
+
+## Reusing an output directory
+
+The Go release and process-enabled POSIX launcher stage both built-in
+and external exports. They verify the report, requested kernel, declared
+user files and exact staged inventory before replacing destination files.
+Facts use the fixed relation list. An existing directory or symlink at an
+artifact path stops publication. Unrelated files remain untouched.
+
+Reuse a directory for successive versions of the same program. If a user
+file declared by the prior report still exists and would become stale,
+the command refuses the update. Use a fresh directory for that new file
+set. An old manifest alone cannot authorize deleting a file.
+
+Both launchers save overwritten files locally and attempt rollback on
+rename failures. The batch is not atomic for concurrent readers or a power
+loss. Use a single writer and wait for a successful exit before consuming
+artifacts. Check any remaining .ygg-backup- directories after an interrupted
+update. The bare bootstrap image lacks the filesystem adapter and still
+requires a fresh output directory.

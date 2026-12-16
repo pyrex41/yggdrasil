@@ -57,6 +57,14 @@ grep 'defun fib' fib.kl
 for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
   cmp "external-memory/$f" "external-original/$f"
 done
+mkdir existing
+for file in kernel.kl fib.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+  cp sentinel "existing/$file"
+done
+for cli in ./release ./ygg; do
+  if "$cli" shake fib.shen existing --host builtin --kernel 43.4 >wrong 2>&1; then exit 1; fi
+  for f in existing/*; do cmp sentinel "$f"; done
+done
 ./ygg kernels >catalog
 ./reference kernels >reference-catalog
 test -s catalog
@@ -180,8 +188,41 @@ HOST
   "$app" facts fib.shen nested/facts >fact-report
   grep -F "dir=$PWD/nested/facts kernel=" fact-report
   diff -ru nested/facts ref-facts
+  "$app" facts fib.shen nested/local-facts --host builtin >local-report
+  grep -F "dir=$PWD/nested/local-facts kernel=" local-report
+  diff -ru nested/local-facts ref-facts
   # A successful child that wrote nothing must not inherit old evidence.
   export EXISTING="$PWD/nested/external"
+  cp -R nested/external before-rejection
+  cat >tamper <<'HOST'
+#!/bin/sh
+set -eu
+for dir in "$EXISTING"/.ygg-export-*; do
+  for f in kernel.kl fib.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+    cp "$EXISTING/$f" "$dir/"
+  done
+  case "$CHANGE" in
+    duplicate) echo user=fib.kl >>"$dir/yggdrasil.manifest.txt" ;;
+    ambiguous) echo kernel-version=43.4 >>"$dir/yggdrasil.manifest.txt" ;;
+    extra) touch "$dir/extra.kl" ;;
+  esac
+done
+HOST
+  chmod +x tamper
+  for cli in "$app" ./release; do
+    for CHANGE in duplicate ambiguous extra; do
+      if CHANGE=$CHANGE "$cli" shake fib.shen nested/external --host "$work/tamper" >tampered 2>&1; then exit 1; fi
+      diff -ru nested/external before-rejection
+    done
+    mkdir -p conflict/yggdrasil.manifest.txt
+    cp sentinel conflict/fib.kl
+    if "$cli" shake fib.shen conflict --host builtin >conflicted 2>&1; then exit 1; fi
+    cmp sentinel conflict/fib.kl
+    test ! -e conflict/kernel.kl
+    if "$cli" shake typed-ok.shen nested/external --host builtin >previous 2>&1; then exit 1; fi
+    grep 'previous export' previous
+    diff -ru nested/external before-rejection
+  done
   cat >partial <<'HOST'
 #!/bin/sh
 set -eu
