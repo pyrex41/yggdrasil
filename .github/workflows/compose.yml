@@ -21,7 +21,7 @@ jobs:
           field() { awk -F '"' -v key="$1" '$1 == key " = " { print $2 }' compose/tool.lock; }
           fetch() {
             local name="$1" version="$2" pin="$3"
-            local file="$name-$version-linux-x86_64-static"
+            local file="$name-$version-linux-x86_64${4--static}"
             curl -fsSL --max-time 90 --retry 2 "https://github.com/tizoc/$name/releases/download/v$version/$file.tar.gz" -o "$RUNNER_TEMP/$file.tar.gz"
             echo "$pin  $RUNNER_TEMP/$file.tar.gz" | sha256sum -c -
             tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$file.tar.gz"
@@ -29,6 +29,8 @@ jobs:
           }
           fetch shen-compose "$(field version)" "$(field linux_x86_64_static_sha256)"
           fetch shen-jit "$(field jit_version)" "$(field jit_linux_x86_64_static_sha256)"
+          fetch shen-jit "$(field jit_version)" "$(field jit_linux_x86_64_sha256)" ""
+          echo "DYNAMIC_JIT=$RUNNER_TEMP/shen-jit-$(field jit_version)-linux-x86_64/shen-jit" >> "$GITHUB_ENV"
       - name: Verify composition and upstream drift report
         run: |
           set -eu
@@ -51,4 +53,6 @@ jobs:
           grep -Fx 1 trace.txt
           YGGDRASIL_HOST=$(command -v shen-jit) sh scripts/self-host.sh
       - name: Rebuild and execute the Go-free Shen/JIT image
-        run: YGGDRASIL_HOST=$(command -v shen-jit) sh scripts/verify-image.sh
+        run: |
+          YGGDRASIL_HOST=$(command -v shen-jit) sh scripts/verify-image.sh
+          VERIFY_POSIX=1 YGGDRASIL_HOST="$DYNAMIC_JIT" sh scripts/verify-image.sh

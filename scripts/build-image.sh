@@ -1,6 +1,8 @@
 #!/bin/sh
 # Build with only shen-compose, Shen/JIT and the release kernel snapshot.
 set -eu
+profile=bare
+if [ "${1:-}" = --posix ]; then profile=posix; shift; fi
 out=${1:?output executable path}
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 cd "$(dirname "$0")/.."
@@ -10,6 +12,17 @@ trap 'rm -rf "$work"' EXIT
 "$YGGDRASIL_HOST" --version | grep -F '43.7 (port ("native" "0.16")' >/dev/null
 "${COMPOSE:-shen-compose}" --config compose/image.shen --output "$work"
 cp -R generated/kernels.txt KLambda shen/cli.shen shen/image.shen shen/image.shenmod "$work"
+if [ "$profile" = posix ]; then
+  mkdir "$out"
+  jitdir=$(dirname "$YGGDRASIL_HOST")
+  for lib in fs process; do
+    CFLAGS=-O2 sh "$jitdir/lib/build-$lib.sh" "$out/shen-$lib.so"
+  done
+  cp shen/posix.shen "$work/"
+  cp shen/posix.shenmod "$work/image.shenmod"
+  cp shen/yggdrasil LICENSE "$jitdir"/LICENSE*.txt "$out/"
+  out="$out/ygg-image"
+fi
 (cd "$work" && "$YGGDRASIL_HOST" build image.shenmod --open -o yggdrasil)
 cp "$work/yggdrasil" "$out"
 chmod +x "$out"

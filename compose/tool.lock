@@ -5,3 +5,4 @@ linux_x86_64_static_sha256 = "6ddfd5da8b1f85eb0be7afea961d8cd45c3eef349fc5bd942a
 macos_arm64_sha256 = "93e6fa216d170ecf7b93f2bd5bb18beda985afc3562f31d5dd081e164dc322d4"
 jit_version = "0.16"
 jit_linux_x86_64_static_sha256 = "d83db7cb2e1acbba68a4ce508cb11aa4a2f435c20ca7db5f1233526652461097"
+jit_linux_x86_64_sha256 = "717d68d5c9142c07ca2c42e30c3a8c1b1022472f188bf381264c5703a3a43619"

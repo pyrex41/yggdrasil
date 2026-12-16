@@ -5,16 +5,28 @@
 (set *ygg-image-graph* (build-call-graph (value *ygg-image-code*)))
 
 (define ygg.image-main
-  -> (do (ygg.mapc (/. Row (put (hd Row) defp true)) (value *ygg-image-graph*))
-         (ygg.image-run (ygg.cli-plan (tl (value *argv*))))))
+  -> (ygg.start (tl (value *argv*)) (fn ygg.bare)))
+
+(define ygg.bare
+  true _ -> (simple-error "--typecheck requires the process-enabled image")
+  false Request -> (yggdrasil.dispatch Request))
+
+(define ygg.start
+  Args Run -> (do (set *ygg-run* Run)
+         (set *ygg-checked* false)
+         (ygg.mapc (/. Row (put (hd Row) defp true)) (value *ygg-image-graph*))
+         (ygg.image-run (ygg.cli-plan Args))))
 
 (define ygg.image-run
+  [Mode "--host" "builtin" | Args] -> (ygg.image-run [Mode | Args])
+  [Mode "--host=builtin" | Args] -> (ygg.image-run [Mode | Args])
+  ["why" (@s "--trace=" Target) F] -> (ygg.image-run ["why" "--trace" Target F])
   ["kernels"] -> (pr (value *ygg-image-kernels*) (stoutput))
   ["shake" | Args] -> (ygg.image-options shake Args false false [])
   ["facts" | Args] -> (ygg.image-options facts Args false false [])
-  ["why" F] -> (yggdrasil.dispatch [why [F] "" false false []])
-  ["why" "--trace" Target F] -> (yggdrasil.dispatch [why-trace [F] (intern Target) false false []])
-  ["check" F] -> (if (= done (yggdrasil.dispatch [check [F] "" false false []]))
+  ["why" F] -> (ygg.execute [why [F] "" false false []])
+  ["why" "--trace" Target F] -> (ygg.execute [why-trace [F] (intern Target) false false []])
+  ["check" F] -> (if (= done (ygg.execute [check [F] "" false false []]))
                      done (simple-error "typecheck failed"))
   _ -> (simple-error "unsupported image arguments"))
 
@@ -32,7 +44,16 @@
   Names -> (map (fn intern) Names) where (= [] (ygg.invalid-global Names))
   _ -> (simple-error "invalid --port-reads symbol"))
 
+(define ygg.execute
+  Request -> (let Run (value *ygg-run*) (Run (value *ygg-checked*) Request)))
+
 (define ygg.image-options
+  Mode ["--host" "builtin" | Xs] F P R -> (ygg.image-options Mode Xs F P R)
+  Mode ["--host=builtin" | Xs] F P R -> (ygg.image-options Mode Xs F P R)
+  shake [(@s "--kernel=" K) | Xs] F P R -> (ygg.image-options shake ["--kernel" K | Xs] F P R)
+  Mode [(@s "--port-reads=" S) | Xs] F P R -> (ygg.image-options Mode ["--port-reads" S | Xs] F P R)
+  shake ["--typecheck" | Xs] F P R ->
+     (do (set *ygg-checked* true) (ygg.image-options shake Xs F P R))
   shake ["--no-shake" | Xs] _ P R -> (ygg.image-options shake Xs true P R)
   shake ["--prune-init" | Xs] F _ R -> (ygg.image-options shake Xs F true R)
   shake ["--kernel" K | Xs] F P R ->
@@ -41,5 +62,5 @@
   Mode ["--port-reads" S | Xs] F P _ ->
      (ygg.image-options Mode Xs F P (ygg.image-reads (ygg.tokens S "" [])))
   _ [(@s "-" _) | _] _ _ _ -> (simple-error "unsupported image option")
-  Mode [File Dir] F P R -> (yggdrasil.dispatch [Mode [File] Dir F P R])
+  Mode [File Dir] F P R -> (ygg.execute [Mode [File] Dir F P R])
   _ _ _ _ _ -> (simple-error "expected input and output paths"))

@@ -1,0 +1,6 @@
+(shen.module
+  (version 1)
+  (name ygg)
+  (main ygg.posix-main)
+  (requires process/io fs)
+  (sources tc- "yggdrasil.shen" "cli.shen" "image.shen" "posix.shen"))

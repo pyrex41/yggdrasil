@@ -88,6 +88,41 @@ Pass option values as separate arguments. Other options and commands fail explic
 External host selection, the full CLI contract, and cross-platform image
 delivery remain with the default distribution.
 
+## Process-enabled POSIX image
+
+Use the dynamic Shen/JIT 0.16 distribution with its lib directory and a
+C compiler at build time. The output directory must be new. Run the
+launcher from a trusted installation and keep the directory together.
+
+```sh
+sh scripts/build-image.sh --posix ./app
+./app/yggdrasil shake tests/typed-ok.shen nested/out --typecheck
+VERIFY_POSIX=1 sh scripts/verify-image.sh
+```
+
+This profile adds recursive directory creation and a separate check
+process. It needs no installed Shen or Go at runtime. The launcher enters
+the installation directory to resolve the upstream process and filesystem
+adapters. A libc chdir call restores the caller's working directory before
+dispatch, preserving relative loads and file effects. The built-in host
+here is the saved Shen/JIT image. External host selection still requires
+the default CLI.
+
+An attempted isolate check on Shen/JIT 0.16 with tests/typed-ok.shen
+failed with `shen.*source-form-handlers* has no value`. Isolates start
+with unbound globals and only the builder can evaluate definitions.
+Instead, the process profile starts a fresh copy of the executable,
+limits checking to 120 seconds and 1 MiB per output stream, and requires
+successful exit and exactly one complete success record for the embedded
+kernel before creating the output directory. Typechecking executes user
+code. The child isolates language state, while filesystem effects persist.
+
+Verification relocates the bundle, compares independently rebuilt images,
+checks that the typed kernel and user code match an unchecked export,
+checks the extra manifest records, and rejects invalid input and duplicate
+success records before writing artifacts. Both profiles share the image
+layer, CLI planner and dispatcher.
+
 ## Kernel catalog
 
 Both executables print the same generated `kernels` report. The build

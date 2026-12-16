@@ -6,6 +6,12 @@ trap 'rm -rf "$work"' EXIT
 sh scripts/build-image.sh "$work/ygg"
 sh scripts/build-image.sh "$work/repeat"
 cmp "$work/ygg" "$work/repeat"
+if [ "${VERIFY_POSIX:-0}" = 1 ]; then
+  sh scripts/build-image.sh --posix "$work/first"
+  sh scripts/build-image.sh --posix "$work/next"
+  cmp "$work/first/ygg-image" "$work/next/ygg-image"
+  mv "$work/first" "$work/relocated app"
+fi
 go build -trimpath -o "$work/reference" .
 cp yggdrasil.shen tests/fib.shen tests/typed-ok.shen tests/typed-bad.shen "$work/"
 cd "$work"
@@ -71,3 +77,35 @@ chmod +x fake-host
 if ./reference shake typed-ok.shen crashed --host "$work/fake-host" --typecheck >crash.log 2>&1; then exit 1; fi
 grep 'typecheck failed' crash.log
 test ! -e crashed/kernel.kl
+
+if [ "${VERIFY_POSIX:-0}" = 1 ]; then
+  app="$work/relocated app/yggdrasil"
+  "$app" shake typed-ok.shen 'nested/checked output' --kernel=43.7 --typecheck --host builtin
+  "$app" shake typed-ok.shen nested/plain
+  for f in kernel.kl typed-ok.kl; do
+    test -s "nested/plain/$f"
+    cmp "nested/plain/$f" "nested/checked output/$f"
+  done
+  manifest='nested/checked output/yggdrasil.manifest.txt'
+  grep -Fx typechecked=true "$manifest"
+  grep -Fx typecheck-host=builtin "$manifest"
+  grep -Fx typecheck-kernel=43.7 "$manifest"
+  grep -v '^typecheck' "$manifest" >stripped
+  cmp stripped nested/plain/yggdrasil.manifest.txt
+  "$app" facts fib.shen nested/facts
+  diff -ru nested/facts ref-facts
+  "$app" why fib.shen --host=builtin --trace=+ >posix-why
+  cmp posix-why ref-why
+  "$app" shake fib.shen nested/reads --port-reads='*stoutput*, native.global' --prune-init
+  cmp reads/kernel.kl nested/reads/kernel.kl
+  cat >duplicate.shen <<'SHEN'
+(pr "  yggdrasil-check: OK files=1 inferences=42 version=43.7c#10;" (stoutput))
+SHEN
+  for bad in typed-bad duplicate; do
+    if "$app" shake --typecheck "$bad.shen" "nested/$bad" >"$bad.log" 2>&1; then exit 1; fi
+    grep 'typecheck failed' "$bad.log"
+    test ! -e "nested/$bad"
+  done
+  grep 'name=bad' typed-bad.log
+  test "$(grep -c 'yggdrasil-check: OK' duplicate.log)" = 2
+fi

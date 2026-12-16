@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+caller=$PWD
+CDPATH='' cd "$(dirname "$0")"
+exec ./ygg-image "$PWD/ygg-image" "$caller" "$@"
