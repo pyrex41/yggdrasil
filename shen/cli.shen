@@ -52,3 +52,27 @@
   ["" | _] -> [""]
   [X | Xs] -> (ygg.invalid-global Xs) where (ygg.symbol-tail X)
   [X | _] -> [X])
+
+\\ A check runs on one entry file. Only one complete success record may
+\\ authorize a shake. A second record (including a refusal) is ambiguous.
+(define ygg.check-evidence
+  [Line] -> (ygg.inference-count
+               (ygg.suffix "yggdrasil-check: OK files=1 inferences=" Line) false)
+  _ -> [])
+
+(define ygg.suffix
+  "" S -> S
+  _ "" -> ""
+  P S -> (ygg.suffix (tlstr P) (tlstr S)) where (= (pos P 0) (pos S 0))
+  _ _ -> "")
+
+(define ygg.inference-count
+  "" _ -> []
+  S false -> (ygg.check-version (tlstr S)) where (= "?" (pos S 0))
+  S Seen -> (ygg.inference-count (tlstr S) true)
+    where (and (>= (string->n S) 48) (<= (string->n S) 57))
+  S true -> (ygg.check-version S)
+  _ _ -> [])
+
+(define ygg.check-version
+  S -> (let V (ygg.suffix " version=" S) (if (= V "") [] [V])))

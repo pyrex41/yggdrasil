@@ -60,3 +60,14 @@ mkdir self
 test -s self/yggdrasil.kl
 cmp self/kernel.kl ref-self/kernel.kl
 cmp self/yggdrasil.manifest.txt ref-self/yggdrasil.manifest.txt
+
+# Valid-looking stdout from a crashing host must never certify a shake.
+cat >fake-host <<'HOST'
+#!/bin/sh
+echo 'yggdrasil-check: OK files=1 inferences=42 version=43.7'
+exit 1
+HOST
+chmod +x fake-host
+if ./reference shake typed-ok.shen crashed --host "$work/fake-host" --typecheck >crash.log 2>&1; then exit 1; fi
+grep 'typecheck failed' crash.log
+test ! -e crashed/kernel.kl

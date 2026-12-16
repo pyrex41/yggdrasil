@@ -111,3 +111,19 @@ func TestCheckUnsignedDefineFails(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckEvidence(t *testing.T) {
+	const ok = "yggdrasil-check: OK files=1 inferences=42 version=43.7"
+	const fail = "yggdrasil-check: FAIL file=prog.shen"
+	for _, bad := range []string{"", fail, ok + "\n" + fail, fail + "\n" + ok, ok + "\n" + ok, "yggdrasil-check: OKAY", strings.Replace(ok, "files=1", "files=0", 1), strings.Replace(ok, "42", "", 1), strings.TrimSuffix(ok, "43.7")} {
+		if v, pass := parseCheckOK(bad); pass || v != "" {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	for _, v := range []string{"43.7", "Shen 41.2", "?"} {
+		input := "progress\r\n" + strings.TrimSuffix(ok, "43.7") + v + "\r\ndone"
+		if got, pass := parseCheckOK(input); !pass || got != v {
+			t.Errorf("lost version %q in %q", v, input)
+		}
+	}
+}

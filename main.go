@@ -383,7 +383,7 @@ func shakeFailHint(sentinel string) string {
 // check runs the build-time typecheck gate: a separate host process loads
 // yggdrasil.shen and evaluates (yggdrasil.check ["prog"]), which loads the
 // program's forms under (tc +) with per-form blame. Success is detected by
-// the sentinel line, never the exit code (same trust model as shake). The
+// a complete success record and a successful process exit. The
 // separate process is deliberate: the check evaluates the user program into
 // the host image, and sharing that image with a shake would let user macros
 // leak into bootstrap — two processes make "check passes ⇒ shake output
@@ -442,29 +442,27 @@ func runCheck(prog string, host []string, evalStyle string) (out, ver string, ok
 		return "", "", false, err
 	}
 	ver, ok = parseCheckOK(out)
+	if err != nil {
+		return out, "", false, nil
+	}
 	return out, ver, ok, nil
 }
 
-// parseCheckOK scans combined host output for the check sentinel and pulls
-// the kernel version out of it. ok is false when no OK sentinel is present
-// (a FAIL sentinel, a host crash, or garbage all land here).
-func parseCheckOK(out string) (version string, ok bool) {
-	for _, ln := range strings.Split(out, "\n") {
-		ln = strings.TrimSpace(ln)
-		if !strings.HasPrefix(ln, "yggdrasil-check: OK") {
-			continue
+func parseCheckOK(out string) (string, bool) {
+	var records []string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "yggdrasil-check:") {
+			records = append(records, line)
 		}
-		// version= is printed last and may contain spaces ("Shen 41.2"):
-		// take the remainder of the line, not a whitespace-split field.
-		if i := strings.Index(ln, "version="); i >= 0 {
-			version = strings.TrimSpace(ln[i+len("version="):])
-		}
-		return version, true
 	}
-	return "", false
+	version := launcherCall("ygg.check-evidence", records)
+	if len(version) != 1 {
+		return "", false
+	}
+	return version[0], true
 }
 
-// runAt runs argv at cwd, returning combined output.
 func runAt(argv []string, cwd string) (string, error) {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = cwd
@@ -670,7 +668,7 @@ func cmdCheck(rest []string) int {
 // runWhy drives the host through (yggdrasil.why ["prog"]) - or why-trace
 // when target is non-empty - and returns the report: host output from the
 // first sentinel line on. Like check it runs in its own host process, and
-// like check the sentinel, not the exit code, decides whether it worked.
+// requires both a report and a successful process exit.
 func runWhy(prog string, target string, host []string, evalStyle string) (string, error) {
 	if host == nil {
 		host = defaultHost()
@@ -692,7 +690,8 @@ func runWhy(prog string, target string, host []string, evalStyle string) (string
 		req.Destination = target
 	}
 	out, err := req.invoke(root, host, evalStyle)
-	if err != nil && out == "" {
+	if err != nil {
+		os.Stderr.WriteString(out)
 		return "", err
 	}
 	report, ok := whyReport(out)
@@ -753,7 +752,7 @@ func cmdWhy(rest []string) int {
 // docs/analysis-rules.md.
 //
 // Same trust model as shake and why: success is the sentinel line plus the
-// fact files existing on disk, never the host's exit code.
+// fact files existing on disk and a successful host exit.
 func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opts ...shakeOpts) (string, error) {
 	o, oerr := only(opts)
 	if oerr != nil {
@@ -778,7 +777,8 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
 	out, err := (request{"facts", prog, outdir, false, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
-	if err != nil && out == "" {
+	if err != nil {
+		os.Stderr.WriteString(out)
 		return "", err
 	}
 	if !strings.Contains(out, "yggdrasil-facts:") {
