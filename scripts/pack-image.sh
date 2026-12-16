@@ -60,7 +60,8 @@ grep -Fq '"snapshot.shen" "pack.shen" "self.shen"))' pack.shenmod
 if "$windows"; then
   "$jit" build pack.shenmod "$@" -o worker.exe
   cp "$root/pack/windows/outer.shen" "$root/pack/windows/outer.shenmod" .
-  "$jit" build outer.shenmod --open -o standalone.exe
+  "$jit" build outer.shenmod --closed --keep fs.c-random-win --keep fs.c-wmkdir \
+    --keep fs.c-rmdir --keep fs.c-unlink -o standalone.exe
   cp standalone.exe "$dest"
 else
   "$jit" build pack.shenmod "$@" -o packed

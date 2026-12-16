@@ -1,5 +1,6 @@
 \\ Keep this process independent of the DLLs. Windows holds them open
 \\ until the worker exits. Use only the wide CRT and Windows system libraries here.
+(define-foreign win.sleep io.file-win "Sleep" (uint32) --> void blocking)
 (define-foreign win.current io.file-win "GetCurrentDirectoryW" (uint32 bytes) --> uint32)
 (define-foreign win.temp io.file-win "GetTempPathW" (uint32 bytes) --> uint32)
 (define-foreign win.exe io.file-win "GetModuleFileNameW" (pointer bytes uint32) --> uint32)
@@ -48,14 +49,23 @@
 (define win.remove
   Root Name -> (fs.remove-file-path (fs.join Root Name)))
 
+\\ Windows can briefly retain a mapping after the process handle signals.
+\\ Retry only our own files and bound the delay to two seconds.
+(define win.clean
+  Root Left ->
+    (let Files (map (win.remove Root) ["request.json" "worker.exe" "shen-process.dll" "shen-fs.dll"])
+         Result (fs.remove-directory-path Root)
+         (cond ((= Result (:result.ok [])) done)
+               ((= Left 0) (error "cannot clean ~A: ~A ~A" Root Files Result))
+               (true (do (win.sleep 25) (win.clean Root (- Left 1)))))))
+
 (define win.run
   Temp Caller Self Search Args ->
     (let Root (win.ok (fs.temp-directory-try Temp "shen-win-" 3))
          Outcome (trap-error [ok (win.call Root [Caller Self Search | Args])]
                    (/. E [failed (error-to-string E)]))
          Back (if (= (win.cd (win.wide Temp)) 0) done (simple-error "cannot leave worker directory"))
-         Files (map (win.remove Root) ["request.json" "worker.exe" "shen-process.dll" "shen-fs.dll"])
-         Clean (win.ok (fs.remove-directory-path Root))
+         Clean (win.clean Root 80)
          (if (= (hd Outcome) ok) (shen-jit.exit (hd (tl Outcome)))
              (simple-error (hd (tl Outcome))))))
 
