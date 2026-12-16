@@ -47,7 +47,9 @@ jobs:
       - name: Compare independent builds and exercise extracted archive
         run: |
           scripts/build-posix-bundle.sh "$RUNNER_TEMP/bundle"
-          scripts/build-posix-bundle.sh "$RUNNER_TEMP/repeat"
+          ln -s "$(dirname "$YGGDRASIL_HOST")" "$RUNNER_TEMP/relocated jit"
+          YGGDRASIL_HOST="$RUNNER_TEMP/relocated jit/shen-jit" scripts/build-posix-bundle.sh "$RUNNER_TEMP/repeat"
+          unlink "$RUNNER_TEMP/relocated jit"
           cmp "$RUNNER_TEMP/bundle/"*.tar.gz "$RUNNER_TEMP/repeat/"*.tar.gz
           scripts/verify-posix-bundle.sh "$RUNNER_TEMP/bundle/"*.tar.gz
       - uses: actions/upload-artifact@v4

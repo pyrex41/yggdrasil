@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build with only shen-compose, Shen/JIT and the release kernel snapshot.
 set -eu
+unset SHEN_JIT_PATH SHEN_JIT_IMAGE
 profile=bare
 if [ "${1:-}" = --posix ]; then profile=posix; shift; fi
 out=${1:?output executable path}
@@ -32,6 +33,9 @@ if [ "$profile" = posix ]; then
   cp shen/yggdrasil LICENSE "$jitdir"/LICENSE*.txt "$out/"
   out="$out/ygg-image"
 fi
-(cd "$work" && "$YGGDRASIL_HOST" build image.shenmod --open -o yggdrasil)
+# Shen/JIT records module search roots in the saved heap. Invoke it
+# through a stable relative name without changing the installed tree.
+ln -s "$(dirname "$YGGDRASIL_HOST")" "$work/toolchain"
+(cd "$work" && ./toolchain/"$(basename "$YGGDRASIL_HOST")" build image.shenmod --open -o yggdrasil)
 cp "$work/yggdrasil" "$out"
 chmod +x "$out"
