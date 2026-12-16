@@ -122,22 +122,26 @@
               Names (ygg.export-users Lines)
               Files (ygg.unwrap (fs.list Dir []))
               Valid (if (= Names []) (simple-error "shake manifest has no user entries") true)
-              (if (not (= (length Files) (+ 3 (length Names)))) (simple-error "unexpected user artifact inventory")
-                  (ygg.mapc (/. N (if (and (element? N Files) (and (not (= N "kernel.kl")) (= ".kl" (fs.extension N))))
+              (let Checked (if (= [] (ygg.check-inventory (ygg.shake-files Names) Files)) true
+                           (simple-error "invalid or missing user artifact inventory"))
+                  (ygg.mapc (/. N (if (and (not (= N "kernel.kl")) (= ".kl" (fs.extension N)))
                                       done (error "invalid or missing user artifact ~A" N))) Names))))
+
+(define ygg.require-inventory
+  [] -> done
+  [Problem] -> (simple-error Problem))
 
 (define ygg.verify-output
   Caller [facts _ Dir | _] ->
     (let Files (ygg.unwrap (fs.list (ygg.absolute Caller Dir) []))
-         Valid (if (= (length Files) (length (ygg.fact-relations []))) true
-                   (simple-error "unexpected facts inventory"))
+         Valid (ygg.require-inventory (ygg.check-inventory (ygg.fact-files (ygg.fact-relations [])) Files))
          (ygg.mapc (/. Rel (let Path (fs.join (ygg.absolute Caller Dir) (cn Rel ".facts"))
                             (ygg.regular Path (fs.lstat Path))))
               (ygg.fact-relations [])))
   Caller [shake _ Dir | _] ->
     (do (ygg.mapc (/. Name (let Path (fs.join (ygg.absolute Caller Dir) Name)
                            (ygg.artifact Path (fs.lstat Path))))
-              ["kernel.kl" "yggdrasil.manifest" "yggdrasil.manifest.txt"])
+              (ygg.shake-files []))
         (ygg.users-present (ygg.absolute Caller Dir)))
   _ _ -> done)
 
@@ -215,11 +219,11 @@
   Out Names Existing ->
     (let Report (read-file-as-string (fs.join Out "yggdrasil.manifest.txt"))
          Lines (ygg.tokens Report "" [] [(n->string 10) (n->string 13)])
-         Old (ygg.export-users Lines)
-         Valid (if (= Old []) (simple-error "invalid previous export inventory, use a fresh directory") true)
-         (ygg.mapc (/. N (if (and (element? N Existing) (not (element? N Names)))
+         Plan (ygg.previous-only Lines Names)
+         Valid (if (= (hd Plan) "ok") true (simple-error (hd Plan)))
+         (ygg.mapc (/. N (if (element? N Existing)
                              (error "previous export contains ~A, use a fresh directory" N) done))
-                   Old)))
+                   (tl Plan))))
 
 (define ygg.move-files
   Names From To -> (ygg.mapc (/. N (ygg.prepare (fs.replace (fs.join From N) (fs.join To N)))) Names))

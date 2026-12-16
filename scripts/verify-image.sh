@@ -215,6 +215,9 @@ for dir in "$EXISTING"/.ygg-export-*; do
   case "$CHANGE" in
     duplicate) echo user=fib.kl >>"$dir/yggdrasil.manifest.txt" ;;
     ambiguous) echo kernel-version=43.4 >>"$dir/yggdrasil.manifest.txt" ;;
+    empty-user) echo user= >>"$dir/yggdrasil.manifest.txt" ;;
+    empty-version) echo kernel-version= >>"$dir/yggdrasil.manifest.txt" ;;
+    spelling) mv "$dir/fib.kl" "$dir/tmp"; mv "$dir/tmp" "$dir/FIB.kl" ;;
     extra) touch "$dir/extra.kl" ;;
   esac
 done
@@ -224,7 +227,7 @@ HOST
     if "$cli" shake typed-ok.shen invalid-old --host builtin >old.log 2>&1; then exit 1; fi
     grep 'invalid previous export inventory' old.log
     diff -ru original-invalid invalid-old
-    for CHANGE in duplicate ambiguous extra; do
+    for CHANGE in duplicate ambiguous extra empty-user empty-version spelling; do
       if CHANGE=$CHANGE "$cli" shake fib.shen nested/external --host "$work/tamper" >tampered 2>&1; then exit 1; fi
       diff -ru nested/external before-rejection
     done

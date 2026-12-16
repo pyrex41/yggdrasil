@@ -152,7 +152,7 @@
   _ [] -> []
   Prefix [Line | Rest] -> (let Value (ygg.suffix Prefix Line)
                               More (ygg.export-values Prefix Rest)
-                              (if (= "" Value) More [Value | More])))
+                              (if (and (= "" Value) (= false (= Prefix Line))) More [Value | More])))
 
 (define ygg.unique-artifacts
   [] -> true
@@ -160,7 +160,37 @@
 
 (define ygg.export-users
   Lines -> (let Names (ygg.export-values "user=" Lines)
-                (if (ygg.unique-artifacts Names) Names [])))
+                (if (or (ygg.forbidden "" Names) (= false (ygg.unique-artifacts Names))) [] Names)))
 
 (define ygg.export-version
-  Lines -> (ygg.export-values "kernel-version=" Lines))
+  Lines -> (let Vs (ygg.export-values "kernel-version=" Lines)
+                (if (ygg.forbidden "" Vs) [] Vs)))
+
+(define ygg.shake-files
+  Users -> ["kernel.kl" "yggdrasil.manifest" "yggdrasil.manifest.txt" | Users])
+
+(define ygg.fact-files
+  [] -> []
+  [Rel | Rest] -> [(cn Rel ".facts") | (ygg.fact-files Rest)])
+
+(define ygg.same-length
+  [] [] -> true
+  [_ | Xs] [_ | Ys] -> (ygg.same-length Xs Ys)
+  _ _ -> false)
+
+(define ygg.absent
+  [] _ -> []
+  [X | Xs] Ys -> (ygg.absent Xs Ys) where (ygg.forbidden X Ys)
+  [X | Xs] Ys -> [X | (ygg.absent Xs Ys)])
+
+\\ Directory entries are distinct. Check every literal name, even on
+\\ filesystems that accept more than one spelling of the same path.
+(define ygg.check-inventory
+  Expected Files -> [] where (and (ygg.same-length Expected Files)
+                                  (= [] (ygg.absent Files Expected)))
+  _ _ -> ["unexpected export inventory"])
+
+(define ygg.previous-only
+  Lines New -> (let Old (ygg.export-users Lines)
+                    (if (= Old []) ["invalid previous export inventory, use a fresh directory"]
+                        ["ok" | (ygg.absent Old New)])))

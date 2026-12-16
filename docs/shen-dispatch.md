@@ -72,3 +72,9 @@ destination with its pre-run copy. A separate Go test fails the last
 rename. Neither layer nor failure injection enters the release image.
 Both launchers also reject malformed prior inventories with duplicate
 user declarations.
+
+### Publication decisions shared by both launchers
+
+The primitive controller in `shen/cli.shen` derives the expected filenames for shake and facts. It compares directory entries by their literal names, rejects empty declaration values and computes which previous user files are absent from the new export. A previous manifest never grants permission to delete a file. The filesystem adapters check file kinds and perform backup, replacement and rollback. The Go adapter also checks native path locality before probing a previous filename.
+
+Run `VERIFY_POSIX=1 sh scripts/verify-image.sh` to exercise both launchers with an external host that supplies blank rows, duplicate declarations, a same-count filename substitution and an extra artifact. Each rejection must leave the old directory unchanged.

@@ -341,10 +341,17 @@ func shake(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 // host launcher, the driver file, the failure contract -- is shared, so the
 // two artifacts differ by the shake and by nothing else.
 func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool, o shakeOpts) (string, error) {
+	return exportFiles("shake", prog, outdir, host, evalStyle, quiet, o)
+}
+
+func exportFiles(action, prog, outdir string, host []string, evalStyle string, quiet bool, o shakeOpts) (string, error) {
 	if host == nil {
 		host = defaultHost()
 	}
 	if host == nil {
+		if action == "facts" {
+			return "", errors.New(noHost(action))
+		}
 		// Exit 3: nothing is wrong with the program, this machine just cannot check it.
 		return "", capabilityError{message: noHost("shake")}
 	}
@@ -365,51 +372,65 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 		return "", err
 	}
 	defer os.RemoveAll(stage)
-	out, runErr := (request{"shake", prog, stage, o.full, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
+	out, runErr := (request{action, prog, stage, o.full, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
 	out = strings.ReplaceAll(out, stage, outdir)
-	if sentinel, ok := shakeFailReport(out); ok {
-		os.Stderr.WriteString(out)
-		return "", fmt.Errorf("%s\n  %s", sentinel, shakeFailHint(sentinel))
+	if action == "shake" {
+		if sentinel, ok := shakeFailReport(out); ok {
+			os.Stderr.WriteString(out)
+			return "", fmt.Errorf("%s\n  %s", sentinel, shakeFailHint(sentinel))
+		}
 	}
 	if runErr != nil {
 		os.Stderr.WriteString(out)
 		return "", runErr
 	}
-	for _, name := range []string{"kernel.kl", "yggdrasil.manifest", "yggdrasil.manifest.txt"} {
+	var files []string
+	if action == "shake" {
+		files, err = shakeFiles(stage, host, o.kernel)
+	} else {
+		files, err = factFiles(stage, out, host)
+	}
+	if err != nil || !quiet {
+		os.Stderr.WriteString(out)
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := publishExport(stage, outdir, files, os.Rename); err != nil {
+		return "", err
+	}
+	return outdir, nil
+}
+
+func shakeFiles(stage string, host []string, kernel string) ([]string, error) {
+	for _, name := range launcherCall("ygg.shake-files", nil) {
 		if fi, err := os.Lstat(filepath.Join(stage, name)); err != nil || !fi.Mode().IsRegular() || fi.Size() == 0 {
-			os.Stderr.WriteString(out)
-			return "", fmt.Errorf("shake produced no %s (host=%s)\n  did the program load cleanly on the host?", name, strings.Join(host, " "))
+			return nil, fmt.Errorf("shake produced no %s (host=%s)\n  did the program load cleanly on the host?", name, strings.Join(host, " "))
 		}
 	}
 	report, err := os.ReadFile(filepath.Join(stage, "yggdrasil.manifest.txt"))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	lines := strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' })
 	if versions := launcherCall("ygg.export-version", lines); len(versions) != 1 {
-		return "", errors.New("shake manifest requires one kernel version")
-	} else if o.kernel != "" && versions[0] != o.kernel {
-		return "", fmt.Errorf("--kernel %s: the stage-1 host runs a different kernel; set $YGGDRASIL_HOST or --host to a host on %s", o.kernel, o.kernel)
+		return nil, errors.New("shake manifest requires one kernel version")
+	} else if kernel != "" && versions[0] != kernel {
+		return nil, fmt.Errorf("--kernel %s: the stage-1 host runs a different kernel; set $YGGDRASIL_HOST or --host to a host on %s", kernel, kernel)
 	}
 	users := launcherCall("ygg.export-users", lines)
 	if len(users) == 0 {
-		return "", errors.New("shake manifest has no user entries")
+		return nil, errors.New("shake manifest has no user entries")
 	}
 	for _, name := range users {
 		if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "kernel.kl" || filepath.Ext(name) != ".kl" {
-			return "", fmt.Errorf("invalid user artifact %q", name)
+			return nil, fmt.Errorf("invalid user artifact %q", name)
 		}
 		if info, err := os.Lstat(filepath.Join(stage, name)); err != nil || !info.Mode().IsRegular() {
-			return "", fmt.Errorf("missing user artifact %q", name)
+			return nil, fmt.Errorf("missing user artifact %q", name)
 		}
 	}
-	if !quiet {
-		os.Stderr.WriteString(out)
-	}
-	if err := publishExport(stage, outdir, 3+len(users), os.Rename); err != nil {
-		return "", err
-	}
-	return outdir, nil
+	return launcherCall("ygg.shake-files", users), nil
 }
 
 // shakeFailReport picks the shake's own FAIL sentinel out of the host
@@ -733,38 +754,13 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	if oerr != nil {
 		return "", oerr
 	}
-	if host == nil {
-		host = defaultHost()
-	}
-	if host == nil {
-		return "", errors.New(noHost("facts"))
-	}
-	prog, _ = filepath.Abs(prog)
-	outdir, _ = filepath.Abs(outdir)
-	if _, err := os.Stat(prog); err != nil {
-		return "", fmt.Errorf("program not found: %s", prog)
-	}
-	if err := os.MkdirAll(outdir, 0o755); err != nil {
-		return "", err
-	}
-	root, err := yggRoot()
-	if err != nil {
-		return "", fmt.Errorf("materialising shaker: %w", err)
-	}
-	stage, err := os.MkdirTemp(outdir, ".ygg-export-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(stage)
-	out, err := (request{"facts", prog, stage, false, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
-	out = strings.ReplaceAll(out, stage, outdir)
-	if err != nil {
-		os.Stderr.WriteString(out)
-		return "", err
-	}
+	o.full = false
+	return exportFiles("facts", prog, outdir, host, evalStyle, quiet, o)
+}
+
+func factFiles(stage, out string, host []string) ([]string, error) {
 	if !strings.Contains(out, "yggdrasil-facts:") {
-		os.Stderr.WriteString(out)
-		return "", fmt.Errorf("facts produced no dump (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
+		return nil, fmt.Errorf("facts produced no dump (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
 	}
 	// Every relation analysis.dl declares .input for must exist, even when
 	// empty: Souffle errors on a missing fact file, and a silently absent
@@ -772,28 +768,25 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	relations := launcherCall("ygg.fact-relations", nil)
 	for _, rel := range relations {
 		if fi, err := os.Lstat(filepath.Join(stage, rel+".facts")); err != nil || !fi.Mode().IsRegular() {
-			os.Stderr.WriteString(out)
-			return "", fmt.Errorf("facts dump is missing %s.facts", rel)
+			return nil, fmt.Errorf("facts dump is missing %s.facts", rel)
 		}
 	}
-	if !quiet {
-		os.Stderr.WriteString(out)
-	}
-	if err := publishExport(stage, outdir, len(relations), os.Rename); err != nil {
-		return "", err
-	}
-	return outdir, nil
+	return launcherCall("ygg.fact-files", relations), nil
 }
 
 // Publish only files created by this request. Leave an existing output
 // intact on a failed host invocation, including when it exits zero.
-func publishExport(stage, dest string, expected int, move func(string, string) error) error {
+func publishExport(stage, dest string, expected []string, move func(string, string) error) error {
 	entries, err := os.ReadDir(stage)
 	if err != nil {
 		return err
 	}
-	if len(entries) != expected {
-		return errors.New("unexpected export inventory")
+	names := make([]string, len(entries))
+	for i, entry := range entries {
+		names[i] = entry.Name()
+	}
+	if problem := launcherLists("ygg.check-inventory", expected, names); len(problem) > 0 {
+		return errors.New(problem[0])
 	}
 	existing := map[string]bool{}
 	for _, e := range entries {
@@ -819,15 +812,16 @@ func publishExport(stage, dest string, expected int, move func(string, string) e
 			return err
 		}
 		lines := strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' })
-		oldUsers := launcherCall("ygg.export-users", lines)
-		if len(oldUsers) == 0 {
-			return errors.New("invalid previous export inventory, use a fresh directory")
+		plan := launcherLists("ygg.previous-only", lines, names)
+		if plan[0] != "ok" {
+			return errors.New(plan[0])
 		}
-		for _, old := range oldUsers {
-			if !existing[old] && filepath.IsLocal(old) && filepath.Base(old) == old {
-				if _, err := os.Lstat(filepath.Join(dest, old)); !errors.Is(err, os.ErrNotExist) {
-					return fmt.Errorf("previous export contains %q, use a fresh directory", old)
-				}
+		for _, old := range plan[1:] {
+			if !filepath.IsLocal(old) || filepath.Base(old) != old {
+				return errors.New("invalid previous export path")
+			}
+			if _, err := os.Lstat(filepath.Join(dest, old)); !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("previous export contains %q, use a fresh directory", old)
 			}
 		}
 	}

@@ -21,7 +21,7 @@ func TestPublishRollback(t *testing.T) {
 		}
 	}
 	fault := errors.New("injected last rename failure")
-	err := publishExport(stage, dest, 3, func(from, to string) error {
+	err := publishExport(stage, dest, []string{"a", "b", "c"}, func(from, to string) error {
 		if filepath.Base(to) == "c" {
 			return fault
 		}
