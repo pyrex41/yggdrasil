@@ -19,7 +19,11 @@ if [ "$profile" = posix ]; then
   for lib in fs process; do
     (cd "$out" && CFLAGS=-O2 sh "$jitdir/lib/build-$lib.sh" "shen-$lib.so")
   done
-  cp shen/posix.shen "$work/"
+  if [ "${2:-}" = --test-rollback ]; then
+    "${COMPOSE:-shen-compose}" --config compose/rollback.shen --output "$work"
+  else
+    cp shen/posix.shen "$work/"
+  fi
   cp shen/posix.shenmod "$work/image.shenmod"
   mkdir -p "$out/KLambda/43.7" "$out/tests"
   cp tests/fib.shen "$out/tests/"

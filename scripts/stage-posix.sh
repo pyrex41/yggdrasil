@@ -2,7 +2,14 @@
 # Consume the two verified workflow artifacts, with separate checksum files.
 set -eu
 src=${1:?directory of downloaded POSIX artifacts}
-mkdir .release-posix
+stage=$(mktemp -d ./.posix-stage.XXXXXX)
+cleanup_stage() {
+  if [ -d "$stage" ]; then
+    find "$stage" -type f -delete
+    rmdir "$stage"
+  fi
+}
+trap cleanup_stage EXIT HUP INT TERM
 for target in linux-x86_64 macos-arm64; do
   dir="$src/yggdrasil-posix-$target"
   case "$target" in
@@ -11,6 +18,16 @@ for target in linux-x86_64 macos-arm64; do
   esac
   test -s "$dir/$archive"
   (cd "$dir" && shasum -a 256 "$archive" | cmp - checksums.txt)
-  cp "$dir/$archive" .release-posix/
+  tar -tzf "$dir/$archive" >"$stage/list"
+  for file in LICENSE yggdrasil ygg-image shen-fs.so shen-process.so; do
+    grep -Fxq "${archive%.tar.gz}/$file" "$stage/list"
+  done
+  unlink "$stage/list"
+  cp "$dir/$archive" "$stage/"
 done
-(cd .release-posix && shasum -a 256 ./*.tar.gz >posix-checksums.txt)
+(cd "$stage" && shasum -a 256 ./*.tar.gz >posix-checksums.txt)
+if [ -d .release-posix ]; then
+  diff -r "$stage" .release-posix
+else
+  mv "$stage" .release-posix
+fi

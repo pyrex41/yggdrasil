@@ -55,3 +55,20 @@ loss. Use a single writer and wait for a successful exit before consuming
 artifacts. Check any remaining .ygg-backup- directories after an interrupted
 update. The bare bootstrap image lacks the filesystem adapter and still
 requires a fresh output directory.
+
+### Launcher schema and rollback qualification
+
+The command schema in `shen/cli.shen` supplies option types, defaults,
+help, minimum argument counts and command sequencing. Both images and the
+Go launcher use the schema for argument ordering. Go keeps its flag parser
+for existing aliases, boolean spellings and help formatting. The separate
+worker for typechecking still exits before a shake starts. A local trial
+against 7ac1086 matched exit status, stdout and stderr for 44 invocations
+covering all four commands, missing arguments, bad options and help.
+
+The test-only layer in `compose/rollback.shen` interrupts publication
+after one replacement. The POSIX qualification script compares the entire
+destination with its pre-run copy. A separate Go test fails the last
+rename. Neither layer nor failure injection enters the release image.
+Both launchers also reject malformed prior inventories with duplicate
+user declarations.

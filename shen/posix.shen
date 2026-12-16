@@ -215,9 +215,11 @@
   Out Names Existing ->
     (let Report (read-file-as-string (fs.join Out "yggdrasil.manifest.txt"))
          Lines (ygg.tokens Report "" [] [(n->string 10) (n->string 13)])
+         Old (ygg.export-users Lines)
+         Valid (if (= Old []) (simple-error "invalid previous export inventory, use a fresh directory") true)
          (ygg.mapc (/. N (if (and (element? N Existing) (not (element? N Names)))
                              (error "previous export contains ~A, use a fresh directory" N) done))
-                   (ygg.export-users Lines))))
+                   Old)))
 
 (define ygg.move-files
   Names From To -> (ygg.mapc (/. N (ygg.prepare (fs.replace (fs.join From N) (fs.join To N)))) Names))

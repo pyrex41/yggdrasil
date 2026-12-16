@@ -100,7 +100,28 @@ func TestLauncherParity(t *testing.T) {
 		launcherImage = data
 	}
 
+	for _, tc := range []struct {
+		cmd, checked string
+		want         []string
+	}{
+		{"shake", "true", []string{"check", "shake"}},
+		{"shake", "false", []string{"shake"}},
+		{"check", "", []string{"check"}},
+		{"why", "", []string{"why"}},
+		{"facts", "", []string{"facts"}},
+	} {
+		if got := launcherCall("ygg.command-steps", []string{tc.cmd, tc.checked}); !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("%s steps %q, want %q", tc.cmd, got, tc.want)
+		}
+	}
 	for cmd, extra := range map[string][]string{"shake": {"kernel", "port-reads"}, "facts": {"port-reads"}, "why": {"trace"}, "check": nil} {
+		spec := launcherCall("ygg.cli-spec", []string{cmd})
+		if len(spec) < 10 || (len(spec)-2)%4 != 0 || !strings.HasPrefix(spec[0], "usage: yggdrasil "+cmd+" ") {
+			t.Fatalf("invalid %s command specification %q", cmd, spec)
+		}
+		if (cmd == "check" || cmd == "why") && !strings.Contains(spec[5], `"node /p/shen.js"`) {
+			t.Fatalf("host help lost quotes: %q", spec[5])
+		}
 		for _, arg := range []string{"--host", "--host=x", "---host", "-eval-style", "--kernel", "--port-reads", "--trace", "--", "-", "", "α", "--bad"} {
 			for _, tail := range [][]string{nil, {"--host", "X"}, {"-y", "--", "--x"}, {"x", "--trace", "a b"}} {
 				input := append([]string{"p.shen", arg}, tail...)

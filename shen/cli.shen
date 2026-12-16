@@ -3,11 +3,38 @@
 (define ygg.cli-plan
   [] -> ["usage"]
   ["kernels" | _] -> ["kernels"]
-  ["shake" | Args] -> ["shake" | (ygg.options Args ["kernel" "port-reads"] [])]
-  ["check" | Args] -> ["check" | (ygg.options Args [] [])]
-  ["why" | Args] -> ["why" | (ygg.options Args ["trace"] [])]
-  ["facts" | Args] -> ["facts" | (ygg.options Args ["port-reads"] [])]
-  [Other | _] -> ["unknown" Other])
+  [Mode | Args] -> (ygg.plan-command Mode Args (ygg.cli-spec [Mode])))
+
+(define ygg.plan-command
+  Other _ [] -> ["unknown" Other]
+  Mode Args [_ _ | Flags] -> [Mode | (ygg.options Args Flags [])])
+
+\\ Usage, minimum arity, then (name, kind, default, help) for each flag.
+(define ygg.cli-spec
+  ["shake"] -> ["usage: yggdrasil shake PROG OUTDIR" "2"
+    "host" "string" "" "stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected"
+    "eval-style" "string" "sub" "how the host evaluates the shake expr (sub | positional)"
+    "kernel" "string" "" "require the slice to be on this kernel (see yggdrasil kernels); the stage-1 host decides it"
+    "typecheck" "bool" "false" "typecheck PROG under (tc +) on the host before shaking; failure aborts with no artifacts, success is recorded as typechecked= in the manifest"
+    "prune-init" "bool" "false" "stage 4: drop toplevel (set V Lit) forms whose global nothing reads; recorded as pruned-init= in the manifest"
+    "port-reads" "string" "" "space- or comma-separated list of globals read natively by the downstream runtime (for --prune-init)"
+    "no-shake" "bool" "false" "emit the FULL program (every kernel defun, the eval-capable initialiser, no trimming) instead of the shaken slice; the manifest records shaken=false"]
+  ["check"] -> ["usage: yggdrasil check PROG [--host ...] [--eval-style ...]" "1"
+    "host" "string" "" (ygg.cat ["stage-1 host launcher (e.g. " (n->string 34) "node /p/shen.js" (n->string 34) "); default: shen-jit"])
+    "eval-style" "string" "sub" "how the host evaluates the check expr (sub | positional)"]
+  ["why"] -> ["usage: yggdrasil why PROG [--trace FN] [--host ...] [--eval-style ...]" "1"
+    "host" "string" "" (ygg.cat ["stage-1 host launcher (e.g. " (n->string 34) "node /p/shen.js" (n->string 34) "); default: shen-jit"])
+    "eval-style" "string" "sub" "how the host evaluates the why expr (sub | positional)"
+    "trace" "string" "" "also print the shortest call chain from the program to this kernel function"]
+  ["facts"] -> ["usage: yggdrasil facts PROG OUTDIR [--host ...] [--eval-style ...] [--port-reads ...]" "2"
+    "host" "string" "" "stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected"
+    "eval-style" "string" "sub" "how the host evaluates the facts expr (sub | positional)"
+    "port-reads" "string" "" "space- or comma-separated list of globals read natively by the downstream runtime"]
+  _ -> [])
+
+(define ygg.command-steps
+  ["shake" "true"] -> ["check" "shake"]
+  [Mode _] -> [Mode])
 
 (define ygg.restore
   [] Tail -> Tail
@@ -19,11 +46,9 @@
   X -> X)
 
 (define ygg.value-option
-  "host" _ -> true
-  "eval-style" _ -> true
   _ [] -> false
-  X [X | _] -> true
-  X [_ | Xs] -> (ygg.value-option X Xs))
+  Name [Name "string" _ _ | _] -> true
+  Name [_ _ _ _ | Tail] -> (ygg.value-option Name Tail))
 
 (define ygg.options
   [] _ Pos -> (ygg.restore Pos [])

@@ -10,6 +10,7 @@ if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   sh scripts/build-image.sh --posix "$work/first"
   sh scripts/build-image.sh --posix "$work/next"
   cmp "$work/first/ygg-image" "$work/next/ygg-image"
+  sh scripts/build-image.sh --posix "$work/fault" --test-rollback
   mv "$work/first" "$work/relocated app"
 fi
 scripts/build-reference.sh "$work/reference"
@@ -194,6 +195,16 @@ HOST
   # A successful child that wrote nothing must not inherit old evidence.
   export EXISTING="$PWD/nested/external"
   cp -R nested/external before-rejection
+  cp -R nested/external interrupted
+  for f in kernel.kl fib.kl yggdrasil.manifest; do cp sentinel "interrupted/$f"; done
+  echo prior=yes >>interrupted/yggdrasil.manifest.txt
+  cp -R interrupted original
+  if ./fault/yggdrasil shake fib.shen interrupted --host builtin >interrupt.log 2>&1; then exit 1; fi
+  grep 'injected failure after first replacement' interrupt.log
+  diff -ru original interrupted
+  cp -R nested/external invalid-old
+  echo user=fib.kl >>invalid-old/yggdrasil.manifest.txt
+  cp -R invalid-old original-invalid
   cat >tamper <<'HOST'
 #!/bin/sh
 set -eu
@@ -210,6 +221,9 @@ done
 HOST
   chmod +x tamper
   for cli in "$app" ./release; do
+    if "$cli" shake typed-ok.shen invalid-old --host builtin >old.log 2>&1; then exit 1; fi
+    grep 'invalid previous export inventory' old.log
+    diff -ru original-invalid invalid-old
     for CHANGE in duplicate ambiguous extra; do
       if CHANGE=$CHANGE "$cli" shake fib.shen nested/external --host "$work/tamper" >tampered 2>&1; then exit 1; fi
       diff -ru nested/external before-rejection

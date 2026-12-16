@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: read
   goreleaser:
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
     needs: [archives, posix]
     timeout-minutes: 20
     runs-on: ubuntu-latest

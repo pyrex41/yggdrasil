@@ -28,6 +28,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -567,18 +568,88 @@ func run(args []string) int {
 	switch cmd {
 	case "kernels":
 		return cmdKernels()
-	case "shake":
-		return cmdShake(rest)
-	case "check":
-		return cmdCheck(rest)
-	case "why":
-		return cmdWhy(rest)
-	case "facts":
-		return cmdFacts(rest)
-	default:
+	case "unknown":
 		fmt.Fprintf(os.Stderr, "yggdrasil: unknown subcommand %q\n", rest[0])
 		return 2
 	}
+	// Shen owns the schema. Keep flag's platform-independent help, bool
+	// spellings, single-dash aliases and diagnostics for existing callers.
+	spec := launcherCall("ygg.cli-spec", []string{cmd})
+	flags := flag.NewFlagSet("yggdrasil "+cmd, flag.ContinueOnError)
+	for row := spec[2:]; len(row) > 0; row = row[4:] {
+		if row[1] == "bool" {
+			flags.Bool(row[0], row[2] == "true", row[3])
+		} else {
+			flags.String(row[0], row[2], row[3])
+		}
+	}
+	if flags.Parse(rest) != nil {
+		return 2
+	}
+	get := func(key string) string {
+		if f := flags.Lookup(key); f != nil {
+			return f.Value.String()
+		}
+		return ""
+	}
+	reads, err := parsePortReads(get("port-reads"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+		return 2
+	}
+	minimum, err := strconv.Atoi(spec[1])
+	if err != nil {
+		panic(err)
+	}
+	if flags.NArg() < minimum {
+		fmt.Fprintln(os.Stderr, spec[0])
+		return 2
+	}
+	prog, dest := flags.Arg(0), flags.Arg(1)
+	host, style := cliHost(get("host")), get("eval-style")
+	opts := shakeOpts{kernel: get("kernel"), full: get("no-shake") == "true", pruneInit: get("prune-init") == "true", portReads: reads}
+	for _, step := range launcherCall("ygg.command-steps", []string{cmd, get("typecheck")}) {
+		var out string
+		switch step {
+		case "check":
+			out, err = check(prog, host, style)
+			if err == nil {
+				if out == "" {
+					out = "?"
+				}
+				opts.checked = []string{strings.Join(host, " "), out}
+				if cmd == "check" {
+					fmt.Printf("typechecked %s (kernel %s)\n", prog, out)
+				}
+			}
+		case "why":
+			out, err = runWhy(prog, get("trace"), host, style)
+			if err == nil {
+				os.Stdout.WriteString(out)
+			}
+		case "facts":
+			_, err = facts(prog, dest, host, style, false, opts)
+		case "shake":
+			out, err = shakeMode(prog, dest, host, style, false, opts)
+			if err == nil {
+				fmt.Println("shaken ->", out)
+				entries, _ := os.ReadDir(out)
+				for _, e := range entries {
+					fmt.Println("  " + e.Name())
+				}
+			}
+		default:
+			panic("invalid Shen command step")
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+			if step == "shake" {
+				return shakeExitCode(err)
+			}
+			return 1
+		}
+	}
+	return 0
 }
 
 func cliHost(option string) []string {
@@ -589,90 +660,6 @@ func cliHost(option string) []string {
 		return found
 	}
 	return []string{"builtin"}
-}
-
-func cmdShake(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil shake", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the shake expr (sub | positional)")
-	kernel := fs.String("kernel", "", "require the slice to be on this kernel (see yggdrasil kernels); the stage-1 host decides it")
-	typecheck := fs.Bool("typecheck", false, "typecheck PROG under (tc +) on the host before shaking; failure aborts with no artifacts, success is recorded as typechecked= in the manifest")
-	pruneFlag := fs.Bool("prune-init", false, "stage 4: drop toplevel (set V Lit) forms whose global nothing reads; recorded as pruned-init= in the manifest")
-	portReadsFlag := fs.String("port-reads", "", "space- or comma-separated list of globals read natively by the downstream runtime (for --prune-init)")
-	noShake := fs.Bool("no-shake", false, "emit the FULL program (every kernel defun, the eval-capable initialiser, no trimming) instead of the shaken slice; the manifest records shaken=false")
-	if err := fs.Parse(rest); err != nil {
-		return 2
-	}
-	portReads, err := parsePortReads(*portReadsFlag)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 2
-	}
-	opts := shakeOpts{
-		kernel:    *kernel,
-		full:      *noShake,
-		pruneInit: *pruneFlag,
-		portReads: portReads,
-	}
-	if fs.NArg() < 2 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil shake PROG OUTDIR")
-		return 2
-	}
-	prog, outdir := fs.Arg(0), fs.Arg(1)
-	host := cliHost(*hostFlag)
-
-	if *typecheck {
-		ver, err := check(prog, host, *evalStyle)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-			return 1
-		}
-		if ver == "" {
-			ver = "?"
-		}
-		opts.checked = []string{strings.Join(host, " "), ver}
-	}
-
-	out, err := shakeMode(prog, outdir, host, *evalStyle, false, opts)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return shakeExitCode(err)
-	}
-	fmt.Println("shaken ->", out)
-	entries, _ := os.ReadDir(out)
-	for _, e := range entries {
-		fmt.Println("  " + e.Name())
-	}
-	return 0
-}
-
-// cmdCheck is the standalone form of the typecheck gate: no outdir, no
-// shake, no manifest — fast feedback for iterating on typed sources.
-func cmdCheck(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil check", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (e.g. "node /p/shen.js"); default: shen-jit`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the check expr (sub | positional)")
-	if err := fs.Parse(rest); err != nil {
-		return 2
-	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil check PROG [--host ...] [--eval-style ...]")
-		return 2
-	}
-	prog := fs.Arg(0)
-	host := cliHost(*hostFlag)
-	ver, err := check(prog, host, *evalStyle)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
-	}
-	if ver == "" {
-		ver = "?"
-	}
-	fmt.Printf("typechecked %s (kernel %s)\n", prog, ver)
-	return 0
 }
 
 // ---- footprint attribution (why) ----
@@ -726,30 +713,6 @@ func whyReport(out string) (string, bool) {
 		lines = lines[:n-1]
 	}
 	return strings.Join(lines, "\n") + "\n", true
-}
-
-func cmdWhy(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil why", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (e.g. "node /p/shen.js"); default: shen-jit`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the why expr (sub | positional)")
-	trace := fs.String("trace", "", "also print the shortest call chain from the program to this kernel function")
-	if err := fs.Parse(rest); err != nil {
-		return 2
-	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil why PROG [--trace FN] [--host ...] [--eval-style ...]")
-		return 2
-	}
-	prog := fs.Arg(0)
-	host := cliHost(*hostFlag)
-	report, err := runWhy(prog, *trace, host, *evalStyle)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
-	}
-	os.Stdout.WriteString(report)
-	return 0
 }
 
 // ---- facts: the Datalog oracle's input ----
@@ -856,7 +819,11 @@ func publishExport(stage, dest string, expected int, move func(string, string) e
 			return err
 		}
 		lines := strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' })
-		for _, old := range launcherCall("ygg.export-users", lines) {
+		oldUsers := launcherCall("ygg.export-users", lines)
+		if len(oldUsers) == 0 {
+			return errors.New("invalid previous export inventory, use a fresh directory")
+		}
+		for _, old := range oldUsers {
 			if !existing[old] && filepath.IsLocal(old) && filepath.Base(old) == old {
 				if _, err := os.Lstat(filepath.Join(dest, old)); !errors.Is(err, os.ErrNotExist) {
 					return fmt.Errorf("previous export contains %q, use a fresh directory", old)
@@ -894,32 +861,4 @@ func publishExport(stage, dest string, expected int, move func(string, string) e
 		placed = append(placed, name)
 	}
 	return os.RemoveAll(backup)
-}
-
-func cmdFacts(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil facts", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the facts expr (sub | positional)")
-	portReadsFlag := fs.String("port-reads", "", "space- or comma-separated list of globals read natively by the downstream runtime")
-	if err := fs.Parse(rest); err != nil {
-		return 2
-	}
-	portReads, err := parsePortReads(*portReadsFlag)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 2
-	}
-	opts := shakeOpts{portReads: portReads}
-	if fs.NArg() < 2 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil facts PROG OUTDIR [--host ...] [--eval-style ...] [--port-reads ...]")
-		return 2
-	}
-	prog, outdir := fs.Arg(0), fs.Arg(1)
-	host := cliHost(*hostFlag)
-	if _, err := facts(prog, outdir, host, *evalStyle, false, opts); err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
-	}
-	return 0
 }
