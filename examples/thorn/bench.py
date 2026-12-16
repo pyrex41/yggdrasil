@@ -42,6 +42,7 @@ def run(cmd, counters=False):
 def problem(name):
     src = d / (name + ".shen")
     shutil.copyfile(kernel / "Problems" / src.name, src)
+    source = src.read_bytes()
     out = d / name
     kl = out / (name + ".kl")
     export = run([cli, "shake", src, out])[0]
@@ -60,7 +61,7 @@ def problem(name):
             path.unlink(missing_ok=True)
         ms, ins, text = run(cmd, counters)
         data = [path.read_bytes() for path in proofs]
-        if not check(text) or (reference and not all(map(same_proof, reference, data))):
+        if not check(text) or (reference and not all(same_proof(a, b, source) for a, b in zip(reference, data))):
             raise SystemExit(("changed result", cmd, text[-300:]))
         if not reference:
             reference.extend(data)

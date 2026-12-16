@@ -14,17 +14,17 @@ kernel directories and host rows against it. `yggdrasil kernels` prints it.
 
 ## The kernel is pinned, not vendored
 
-Yggdrasil supports one kernel: ShenOSKernel **43.7**. Its `.kl` files are not in git.
+Yggdrasil supports ShenOSKernel **43.7** (default) and **43.9**. Its `.kl` files are not in git.
 `versions.json` pins the release by tag, commit and archive SHA-256, and the binary
-embeds `KLambda/43.7/` at build time:
+embeds both kernel directories at build time:
 
 ```bash
 nix build                    # fetchurl by that SHA-256, unpacked into KLambda/ in preBuild
-nix develop                  # shellHook writes KLambda/43.7/ (a no-op once it is there)
+nix develop                  # shellHook writes both kernel directories (a no-op once it is there)
 sh scripts/sync-kernel.sh    # without Nix: curl, verify the SHA-256, extract
 ```
 
-`go build` and `go test` need `KLambda/43.7/` first; `go:embed` fails without it, so
+`go build` and `go test` need both kernel directories first; `go:embed` fails without it, so
 `go install github.com/pyrex41/yggdrasil@…` does not work. CI runs
 `scripts/sync-kernel.sh` after checkout.
 
@@ -38,9 +38,12 @@ after `npm run bootstrap:shen` in that checkout).
 
 ## Support policy
 
-43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. A new kernel
-replaces 43.7 by adding it to `versions.json`, moving the hosts, and removing the old
-row, unless a reason to carry two is written down here.
+43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. We keep 43.7
+for the existing Scheme, WASM and JIT hosts, and 43.9 for the optional
+THORN prover on [Shen/JIT PR 28](https://github.com/tizoc/shen-jit/pull/28).
+Select the latter with `--host /path/to/build/shen-jit-thorn --kernel 43.9`
+when shaking a THORN problem. The [example](../examples/thorn/README.md)
+pins the tested fork commit and compares stock and compiled searches.
 
 Only the stage-1 host must run the slice's kernel. A target whose runtime is on
 another kernel is a combination to verify, and an unverified one can be wrong
