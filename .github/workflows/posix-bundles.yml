@@ -14,6 +14,9 @@ jobs:
           - runner: ubuntu-24.04
             target: linux-x86_64
             suffix: "-static"
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+            suffix: "-static"
           - runner: macos-15
             target: macos-arm64
             suffix: ""
@@ -74,5 +77,8 @@ jobs:
           sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"
           (cd .release-posix && sha256sum -c posix-checksums.txt)
           mv .release-posix "$RUNNER_TEMP/verified"
+          mv "$RUNNER_TEMP/qualified/yggdrasil-posix-linux-arm64" "$RUNNER_TEMP/held"
+          if sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"; then exit 1; fi
+          mv "$RUNNER_TEMP/held" "$RUNNER_TEMP/qualified/yggdrasil-posix-linux-arm64"
           printf 'tamper' >>"$RUNNER_TEMP/qualified/yggdrasil-posix-linux-x86_64/yggdrasil-posix-linux-x86_64.tar.gz"
           if sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"; then exit 1; fi

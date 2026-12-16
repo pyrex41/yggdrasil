@@ -7,7 +7,9 @@ root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 : "${YGGDRASIL_HOST:?set YGGDRASIL_HOST to the pinned Shen/JIT executable}"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT HUP INT TERM
-name="yggdrasil-posix-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"
+arch=$(uname -m)
+case "$arch" in aarch64) arch=arm64 ;; esac
+name="yggdrasil-posix-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch"
 "$root/scripts/build-image.sh" --posix "$stage/$name"
 archive="$out/$name.tar.gz"
 # Canonical headers across BSD and GNU systems, including the gzip timestamp.

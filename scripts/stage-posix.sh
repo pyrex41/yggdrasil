@@ -1,5 +1,5 @@
 #!/bin/sh
-# Consume the two verified workflow artifacts, with separate checksum files.
+# Consume the verified workflow artifacts, with separate checksum files.
 set -eu
 src=${1:?directory of downloaded POSIX artifacts}
 stage=$(mktemp -d ./.posix-stage.XXXXXX)
@@ -10,7 +10,7 @@ cleanup_stage() {
   fi
 }
 trap cleanup_stage EXIT HUP INT TERM
-for target in linux-x86_64 macos-arm64; do
+for target in linux-x86_64 linux-arm64 macos-arm64; do
   dir="$src/yggdrasil-posix-$target"
   case "$target" in
     macos-arm64) archive=yggdrasil-posix-darwin-arm64.tar.gz ;;
