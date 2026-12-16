@@ -2,6 +2,7 @@ name: Release archive qualification
 on:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

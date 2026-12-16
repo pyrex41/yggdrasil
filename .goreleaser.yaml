@@ -33,3 +33,6 @@ checksum:
 
 release:
   draft: false
+  extra_files:
+    - glob: .release-posix/yggdrasil-posix-*.tar.gz
+    - glob: .release-posix/posix-checksums.txt

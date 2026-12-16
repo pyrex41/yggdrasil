@@ -2,6 +2,7 @@ name: POSIX bundles
 on:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -54,3 +55,22 @@ jobs:
           name: yggdrasil-posix-${{ matrix.target }}
           path: ${{ runner.temp }}/bundle/
           if-no-files-found: error
+
+  stage:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yggdrasil-posix-*
+          path: ${{ runner.temp }}/qualified
+      - name: Exercise release staging and reject a modified bundle
+        run: |
+          set -eu
+          sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"
+          (cd .release-posix && sha256sum -c posix-checksums.txt)
+          mv .release-posix "$RUNNER_TEMP/verified"
+          printf 'tamper' >>"$RUNNER_TEMP/qualified/yggdrasil-posix-linux-x86_64/yggdrasil-posix-linux-x86_64.tar.gz"
+          if sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"; then exit 1; fi
