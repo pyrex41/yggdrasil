@@ -1,5 +1,6 @@
 \\ Run at image creation with the verified kernel present. The executable
 \\ carries both the parsed definitions and their dependency graph.
+(set *ygg-image-kernels* (read-file-as-string "kernels.txt"))
 (set *ygg-image-code* (kernel-code))
 (set *ygg-image-graph* (build-call-graph (value *ygg-image-code*)))
 
@@ -8,6 +9,7 @@
          (ygg.image-run (ygg.cli-plan (tl (value *argv*))))))
 
 (define ygg.image-run
+  ["kernels"] -> (pr (value *ygg-image-kernels*) (stoutput))
   ["shake" | Args] -> (ygg.image-options shake Args false false [])
   ["facts" | Args] -> (ygg.image-options facts Args false false [])
   ["why" F] -> (yggdrasil.dispatch [why [F] "" false false []])

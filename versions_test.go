@@ -1,9 +1,12 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -74,5 +77,105 @@ func TestVersionTableIsConsistent(t *testing.T) {
 func TestCmdKernels(t *testing.T) {
 	if code := run([]string{"kernels"}); code != 0 {
 		t.Fatalf("yggdrasil kernels exited %d", code)
+	}
+}
+
+// Frozen renderer retained for independent comparison with the Shen build.
+type hostRelease struct {
+	Kernel string `json:"kernel"`
+	Commit string `json:"commit"`
+	SHA256 string `json:"sha256,omitempty"`
+}
+
+type hostEntry struct {
+	Repo     string                 `json:"repo"`
+	Releases map[string]hostRelease `json:"releases"`
+}
+
+type versionTable struct {
+	ManifestVersion int    `json:"manifest_version"`
+	DefaultKernel   string `json:"default_kernel"`
+	Kernels         map[string]struct {
+		Tag    string `json:"tag"`
+		Commit string `json:"commit"`
+		SHA256 string `json:"sha256"`
+	} `json:"kernels"`
+	Hosts map[string]hostEntry `json:"hosts"`
+}
+
+func loadVersions() (versionTable, error) {
+	var v versionTable
+	b, err := embedded.ReadFile("versions.json")
+	if err != nil {
+		return v, err
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return v, fmt.Errorf("versions.json: %w", err)
+	}
+	return v, nil
+}
+
+// versionLess orders dotted numeric versions, so 0.5 comes before 0.11.
+func versionLess(a, b string) int {
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(x) && i < len(y); i++ {
+		m, errM := strconv.Atoi(x[i])
+		n, errN := strconv.Atoi(y[i])
+		if errM != nil || errN != nil {
+			if x[i] != y[i] {
+				return strings.Compare(x[i], y[i])
+			}
+			continue
+		}
+		if m != n {
+			return m - n
+		}
+	}
+	return len(x) - len(y)
+}
+
+func sortedVersions[V any](m map[string]V) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.SortFunc(out, versionLess)
+	return out
+}
+
+func referenceCatalog(t *testing.T) string {
+	var result strings.Builder
+	v, err := loadVersions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hostNames []string
+	for name := range v.Hosts {
+		hostNames = append(hostNames, name)
+	}
+	slices.Sort(hostNames)
+
+	for _, k := range sortedVersions(v.Kernels) {
+		var hosts []string
+		for _, name := range hostNames {
+			entry := v.Hosts[name]
+			for _, r := range sortedVersions(entry.Releases) {
+				if entry.Releases[r].Kernel == k {
+					hosts = append(hosts, fmt.Sprintf("%s %s (%s)", name, r, entry.Repo))
+				}
+			}
+		}
+		mark := ""
+		if k == v.DefaultKernel {
+			mark = " (default)"
+		}
+		fmt.Fprintf(&result, "%s%s  hosts: %s\n", k, mark, strings.Join(hosts, ", "))
+	}
+	return result.String()
+}
+
+func TestGeneratedCatalog(t *testing.T) {
+	if want := referenceCatalog(t); want != kernelReport {
+		t.Fatalf("regenerate catalog with scripts/self-host.sh --write: got %q want %q", kernelReport, want)
 	}
 }

@@ -94,7 +94,13 @@ func worker(raw string) (err error) {
 		return err
 	}
 	vm := new(kl.ControlFlow)
-	versions, e := loadVersions()
+	var versions struct {
+		DefaultKernel string `json:"default_kernel"`
+	}
+	data, e := embedded.ReadFile("versions.json")
+	if e == nil {
+		e = json.Unmarshal(data, &versions)
+	}
 	if e != nil {
 		return e
 	}

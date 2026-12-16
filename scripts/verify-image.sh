@@ -10,6 +10,10 @@ go build -trimpath -o "$work/reference" .
 cp yggdrasil.shen tests/fib.shen tests/typed-ok.shen tests/typed-bad.shen "$work/"
 cd "$work"
 unset YGGDRASIL_KEEP_TMP
+./ygg kernels >catalog
+./reference kernels >reference-catalog
+test -s catalog
+cmp catalog reference-catalog
 # No kernel, caches, runtime, or application checkout in the image directory.
 for mode in slice full prune reads; do
   set --

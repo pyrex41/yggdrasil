@@ -87,3 +87,13 @@ Facts accepts --port-reads. Check and why (including --trace) are supported.
 Pass option values as separate arguments. Other options and commands fail explicitly.
 External host selection, the full CLI contract, and cross-platform image
 delivery remain with the default distribution.
+
+## Kernel catalog
+
+Both executables print the same generated `kernels` report. The build
+runs `shen/catalog.shen` against `versions.json` using Shen/JIT's JSON
+module. It sorts dotted version components numerically, then groups host
+releases by kernel. After updating the pins, run the self-host script
+with `--write` and review `generated/kernels.txt`. CI regenerates it,
+compares it with the original renderer retained in the Go tests, and
+compares the two installed commands.

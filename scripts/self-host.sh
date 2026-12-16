@@ -31,6 +31,13 @@ cleanup_self() {
 trap cleanup_self EXIT INT TERM
 
 sh "$SELF_ROOT/scripts/sync-kernel.sh"
+cp "$SELF_ROOT/versions.json" "$SELF_ROOT/shen/catalog.shen" "$SELF_TMP/"
+(cd "$SELF_TMP" && "$SELF_HOST" eval -m json -l catalog.shen >/dev/null)
+case "${1:---check}" in
+  --write) cp "$SELF_TMP/kernels.txt" "$SELF_ROOT/generated/kernels.txt" ;;
+  --check) cmp "$SELF_TMP/kernels.txt" "$SELF_ROOT/generated/kernels.txt" ;;
+  *) exit 2 ;;
+esac
 (cd "$SELF_ROOT" && go build -o "$SELF_TMP/yggdrasil" .)
 cp "$SELF_ROOT/yggdrasil.shen" "$SELF_TMP/"
 (cd "$SELF_ROOT/scripts/self-artifact-run" && go build -o "$SELF_TMP/self-artifact-run" .)
