@@ -1,7 +1,7 @@
 # Four ways to launch a THORN problem
 
-Use the [Shen/JIT THORN branch](https://github.com/pyrex41/shen-jit/tree/03b130e20da5f4d5ae4f55e4686137110ade1f73)
-in a fresh sibling directory. The driver checks the revision and refuses tracked edits before
+Use the [Shen/JIT THORN branch](https://github.com/pyrex41/shen-jit/tree/89245d7c142a5aafe8936a26a09f31a190b32760)
+on kernel 43.9 in a fresh sibling directory. The driver checks the revision and refuses tracked edits before
 importing the proof checks. Build in the fresh checkout to avoid stale binaries. From the Yggdrasil repository root run
 
 ```sh
@@ -39,3 +39,6 @@ the final proof. The driver reports child CPU milliseconds on Unix and,
 on macOS when counters are available, billions of instructions retired in
 separate runs. It prints four-run medians and individual samples. Export,
 closed build and first launch are separate single measurements.
+
+For an optional experiment that runs Yggdrasil **after THORN specializes the problem**
+and before Shen/JIT saves it, see [post-specialization measurements](post/README.md).
