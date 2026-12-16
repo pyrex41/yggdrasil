@@ -7,7 +7,7 @@
   -> (ygg.launch (tl (value *argv*))))
 
 (define ygg.launch
-  [Self Caller | Args] -> (ygg.start Args (ygg.run-in Self Caller)))
+  [Self Caller Work | Args] -> (ygg.start Args (ygg.run-in Self Caller Work)))
 
 (define ygg.records
   "" Line Acc -> (ygg.record Line Acc)
@@ -26,7 +26,7 @@
          Errors (buffer.string (process.error-bytes R))
          Evidence (ygg.check-evidence (ygg.records Text "" (ygg.records Errors "" [])))
          (if (and (process.success? R) (= Evidence [(value *kernel-version*)]))
-             ["builtin" (value *kernel-version*)]
+             [(value *ygg-host*) (value *kernel-version*)]
              (do (pr Text (sterror)) (pr Errors (sterror))
                  (simple-error "typecheck failed")))))
 
@@ -44,12 +44,63 @@
   Caller Path -> (fs.join Caller Path))
 
 (define ygg.run-in
-  Self Caller Checked Request ->
+  _ Caller Work Checked Request -> (ygg.external Caller Work Checked Request)
+    where (not (= (value *ygg-host*) "builtin"))
+  Self Caller Work Checked Request ->
     (let Proof (if Checked
-                 (ygg.confirm (process.run Self [Self Caller "check" (hd (hd (tl Request)))]
+                 (ygg.confirm (process.run Self [Self Caller Work "check" (hd (hd (tl Request)))]
                    (buffer.new 0) [[timeout 120000] [stdout-limit 1048576] [stderr-limit 1048576]]))
                  [])
          Ready (ygg.output-dir Caller Request)
          (if (= 0 (ygg.chdir Caller))
              (yggdrasil.dispatch (append Request Proof))
              (error "cannot enter ~A" Caller))))
+
+(define ygg.target
+  Caller Mode Dest -> (ygg.absolute Caller Dest) where (element? Mode [shake facts])
+  _ why-trace Dest -> (str Dest)
+  _ _ Dest -> Dest)
+
+(define ygg.invoke
+  Host Work Caller [Mode [File] Dest Full Prune Reads] Proof ->
+    (let Target (ygg.target Caller Mode Dest)
+         Args [(str Mode) (ygg.absolute Caller File) Target (str Full) (str Prune)
+               | (append Proof (map (fn str) Reads))]
+         Expr (hd (ygg.expression Args))
+         (process.run Host ["eval" "-q" "-l" "yggdrasil.shen" "-e" Expr]
+           (buffer.new 0) [[cwd Work] [timeout 120000] [stdout-limit 4194304] [stderr-limit 1048576]])))
+
+(define ygg.artifact
+  _ (:result.ok Info) -> done where (and (= file (fs.kind Info)) (> (fs.size Info) 0))
+  Path _ -> (error "missing or empty artifact ~A" Path))
+
+(define ygg.verify-output
+  Caller [shake _ Dir | _] ->
+    (ygg.mapc (/. Name (let Path (fs.join (ygg.absolute Caller Dir) Name)
+                           (ygg.artifact Path (fs.stat Path))))
+              ["kernel.kl" "yggdrasil.manifest" "yggdrasil.manifest.txt"])
+  _ _ -> done)
+
+(define ygg.external-result
+  _ _ (:result.err E) -> (error "external process failed ~A" E)
+  Caller Request (:result.ok R) ->
+    (let Text (buffer.string (process.output-bytes R))
+         Errors (buffer.string (process.error-bytes R))
+         Printed (do (pr Text (stoutput)) (pr Errors (sterror)))
+         (cond ((not (process.success? R)) (simple-error "external host failed"))
+               ((= (hd Request) check) (do (ygg.confirm (:result.ok R)) done))
+               ((or (ygg.failed Text) (ygg.failed Errors)) (simple-error "external shake failed"))
+               (true (ygg.verify-output Caller Request)))))
+
+(define ygg.failed
+  "" -> false
+  (@s "yggdrasil-shake: FAIL" _) -> true
+  S -> (ygg.failed (tlstr S)))
+
+(define ygg.external
+  Caller Work Checked Request ->
+    (let Host (value *ygg-host*)
+         Proof (if Checked (ygg.confirm (ygg.invoke Host Work Caller
+                            [check (hd (tl Request)) "" false false []] ["" ""])) ["" ""])
+         Ready (ygg.output-dir Caller Request)
+         (ygg.external-result Caller Request (ygg.invoke Host Work Caller Request Proof))))

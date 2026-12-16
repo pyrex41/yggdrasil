@@ -105,8 +105,12 @@ process. It needs no installed Shen or Go at runtime. The launcher enters
 the installation directory to resolve the upstream process and filesystem
 adapters. A libc chdir call restores the caller's working directory before
 dispatch, preserving relative loads and file effects. The built-in host
-here is the saved Shen/JIT image. External host selection still requires
-the default CLI.
+here is the saved Shen/JIT image. Pass `--host /absolute/path/to/shen-jit` or the equivalent Scheme
+launcher to run the bundled source on an external host. A private working
+directory holds links to that source and its kernel and any generated
+cache. Both launchers use the same Shen expression encoder for the eval
+protocol. The default CLI also supports positional drivers and multiword
+host commands.
 
 An attempted isolate check on Shen/JIT 0.16 with tests/typed-ok.shen
 failed with `shen.*source-form-handlers* has no value`. Isolates start

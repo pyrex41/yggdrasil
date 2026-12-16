@@ -9,17 +9,19 @@
 
 (define ygg.bare
   true _ -> (simple-error "--typecheck requires the process-enabled image")
-  false Request -> (yggdrasil.dispatch Request))
+  false Request -> (if (= "builtin" (value *ygg-host*)) (yggdrasil.dispatch Request)
+                        (simple-error "external hosts require the process-enabled image")))
 
 (define ygg.start
   Args Run -> (do (set *ygg-run* Run)
          (set *ygg-checked* false)
+         (set *ygg-host* "builtin")
          (ygg.mapc (/. Row (put (hd Row) defp true)) (value *ygg-image-graph*))
          (ygg.image-run (ygg.cli-plan Args))))
 
 (define ygg.image-run
-  [Mode "--host" "builtin" | Args] -> (ygg.image-run [Mode | Args])
-  [Mode "--host=builtin" | Args] -> (ygg.image-run [Mode | Args])
+  [Mode "--host" Host | Args] -> (do (set *ygg-host* Host) (ygg.image-run [Mode | Args]))
+  [Mode (@s "--host=" Host) | Args] -> (ygg.image-run [Mode "--host" Host | Args])
   ["why" (@s "--trace=" Target) F] -> (ygg.image-run ["why" "--trace" Target F])
   ["kernels"] -> (pr (value *ygg-image-kernels*) (stoutput))
   ["shake" | Args] -> (ygg.image-options shake Args false false [])
@@ -48,8 +50,8 @@
   Request -> (let Run (value *ygg-run*) (Run (value *ygg-checked*) Request)))
 
 (define ygg.image-options
-  Mode ["--host" "builtin" | Xs] F P R -> (ygg.image-options Mode Xs F P R)
-  Mode ["--host=builtin" | Xs] F P R -> (ygg.image-options Mode Xs F P R)
+  Mode ["--host" Host | Xs] F P R -> (do (set *ygg-host* Host) (ygg.image-options Mode Xs F P R))
+  Mode [(@s "--host=" Host) | Xs] F P R -> (ygg.image-options Mode ["--host" Host | Xs] F P R)
   shake [(@s "--kernel=" K) | Xs] F P R -> (ygg.image-options shake ["--kernel" K | Xs] F P R)
   Mode [(@s "--port-reads=" S) | Xs] F P R -> (ygg.image-options Mode ["--port-reads" S | Xs] F P R)
   shake ["--typecheck" | Xs] F P R ->

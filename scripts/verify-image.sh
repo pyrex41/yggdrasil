@@ -92,6 +92,20 @@ if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   grep -Fx typecheck-kernel=43.7 "$manifest"
   grep -v '^typecheck' "$manifest" >stripped
   cmp stripped nested/plain/yggdrasil.manifest.txt
+  mkdir 'quote " c#34;'
+  cp fib.shen 'quote " c#34;/fib.shen'
+  "$app" shake 'quote " c#34;/fib.shen' nested/external --host "$YGGDRASIL_HOST"
+  for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+    cmp "nested/external/$f" "slice/$f"
+  done
+  "$app" shake --typecheck typed-ok.shen nested/external-checked --host="$YGGDRASIL_HOST"
+  grep -Fx "typecheck-host=$YGGDRASIL_HOST" nested/external-checked/yggdrasil.manifest.txt
+  cmp nested/external-checked/kernel.kl nested/plain/kernel.kl
+  if "$app" shake typed-ok.shen nested/crashed --typecheck --host "$work/fake-host" >failed 2>&1; then exit 1; fi
+  grep 'typecheck failed' failed
+  test ! -e nested/crashed
+  if "$app" shake fib.shen nested/empty --host /usr/bin/true >empty 2>&1; then exit 1; fi
+  grep 'missing or empty artifact' empty
   "$app" facts fib.shen nested/facts
   diff -ru nested/facts ref-facts
   "$app" why fib.shen --host=builtin --trace=+ >posix-why

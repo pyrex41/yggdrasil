@@ -2,4 +2,7 @@
 set -eu
 caller=$PWD
 CDPATH='' cd "$(dirname "$0")"
-exec ./ygg-image "$PWD/ygg-image" "$caller" "$@"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+ln -s "$PWD/KLambda" "$PWD/yggdrasil.shen" "$work/"
+./ygg-image "$PWD/ygg-image" "$caller" "$work" "$@"
