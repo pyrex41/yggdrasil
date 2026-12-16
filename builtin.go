@@ -41,15 +41,16 @@ func (r request) invoke(root string, host []string, style string) (string, error
 		return "", err
 	}
 	argv := append([]string{}, host...)
-	if style == "positional" {
-		drv, done, err := driverFile("_"+r.Action+"_driver.shen", expr)
+	plan := launcherCall("ygg.host-plan", []string{style, expr})
+	if plan[0] == "driver" {
+		drv, done, err := driverFile("_"+r.Action+"_driver.shen", plan[1])
 		if err != nil {
 			return "", err
 		}
 		defer done()
 		argv = append(argv, drv)
 	} else {
-		argv = append(argv, "eval", "-q", "-l", "yggdrasil.shen", "-e", expr)
+		argv = append(argv, plan...)
 	}
 	return runAt(wrapExecutable(argv), root)
 }
@@ -201,6 +202,18 @@ func launcherLists(name string, lists ...[]string) []string {
 		args[i] = launcherStrings(values)
 	}
 	result := kl.Call(launcher(), kl.PrimFunc(kl.MakeSymbol(name)), args...)
+	return launcherResult(result)
+}
+
+func selectHost(option string, fallback []string) []string {
+	probe := kl.MakeNative(func(c *kl.ControlFlow) {
+		args := kl.ListToSlice(c.Get(1))
+		c.Return(launcherStrings(probeHost(kl.GetString(args[0]), kl.GetString(args[1]))))
+	}, 1)
+	return launcherResult(kl.Call(launcher(), kl.PrimFunc(kl.MakeSymbol("ygg.select-host")), kl.MakeString(option), launcherStrings(fallback), probe))
+}
+
+func launcherResult(result kl.Obj) []string {
 	checked(result)
 	var plan []string
 	for _, item := range kl.ListToSlice(result) {

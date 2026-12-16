@@ -8,6 +8,19 @@ boots the embedded kernel, loads the checked-in compiled application, and
 calls `yggdrasil.dispatch` with typed request data. Each worker gets a new
 VM. External hosts still support eval and positional drivers.
 
+In the compatibility launcher, `ygg.select-host` in `shen/cli.shen` tries
+the explicit command, then `YGGDRASIL_HOST`, then `BIFROST_SHEN_JIT`.
+An explicit missing command reaches process launch so the caller sees the
+error. Automatic discovery skips unavailable paths, tries sibling JIT,
+Scheme and Wasm checkouts, then searches PATH for JIT, Wasm and Scheme.
+A complete filename wins over splitting at whitespace. The Go callback
+provides environment values, Unicode field splitting and OS path operations.
+
+The POSIX image shares the environment order and `ygg.host-plan` with
+the compatibility launcher. It retains its environment-only discovery
+and writes a positional driver in its own workspace. The bare image
+supports only the built-in worker.
+
 Shen writes typecheck evidence directly into both manifest formats when the separate check worker succeeds. Plain shakes omit these fields.
 
 Shen owns shake, full shake, facts, check, why and trace dispatch. The Go

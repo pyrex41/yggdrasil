@@ -366,3 +366,65 @@
     (let Result (IO ["save" Name])
          (if (= Result "") (ygg.save-export Rest Names [Name | Saved] IO)
              (ygg.undo-export Result [] Saved IO))))
+
+\\ Evaluate candidates lazily. Only an explicit option can select an
+\\ unavailable command (its diagnostic comes from launching the process).
+(define ygg.host-env
+  -> ["YGGDRASIL_HOST" "BIFROST_SHEN_JIT"])
+
+(define ygg.select-host
+  Option Fallback IO ->
+    (ygg.try-hosts [["explicit" Option] | (ygg.host-probes (ygg.host-env))] Fallback IO))
+
+(define ygg.host-probes
+  [Name | Rest] -> [["env" Name] | (ygg.host-probes Rest)]
+  [] -> [["file" "../shen-jit/build/shen-jit"]
+         ["file" "../shen-scheme/_build/bin/shen-scheme"]
+         ["wasm" "../shen-wasm/scripts/shen-wasm-cli.mjs"]
+         ["path" "shen-jit"] ["path" "shen-wasm"] ["path" "shen-scheme"]])
+
+(define ygg.try-hosts
+  [] Fallback _ -> Fallback
+  [["wasm" Name] | Rest] Fallback IO ->
+    (let Wasm (IO ["file-exact" Name])
+         Args (if (= Wasm []) [] (ygg.wasm-host Wasm (IO ["path" "node"]) IO))
+         (if (= Args []) (ygg.try-hosts Rest Fallback IO) Args))
+  [Probe | Rest] Fallback IO ->
+    (let Args (ygg.host-probe Probe IO)
+         (if (= Args []) (ygg.try-hosts Rest Fallback IO) Args)))
+
+(define ygg.host-probe
+  ["explicit" Raw] IO -> (ygg.host-command Raw true IO)
+  ["env" Name] IO -> (ygg.host-command (hd (IO ["env" Name])) false IO)
+  Probe IO -> (IO Probe))
+
+\\ A complete filename takes precedence over whitespace-separated arguments.
+(define ygg.host-command
+  "builtin" _ _ -> ["builtin"]
+  "" _ _ -> []
+  Raw Explicit IO ->
+    (let Parts (IO ["fields" Raw])
+         (if (= Parts []) []
+             (let Whole (IO ["exists" Raw])
+                  (ygg.resolve-host (if (= Whole []) Parts Whole) Explicit IO)))))
+
+(define ygg.resolve-host
+  [Bin | Args] Explicit IO ->
+    (let Hit (IO ["resolve" Bin])
+         (if (= Hit []) (if Explicit [Bin | Args] []) [(hd Hit) | Args])))
+
+(define ygg.wasm-host
+  _ [] _ -> []
+  [Script] [Node] IO ->
+    (let Local (IO ["regular" "../shen-wasm/node_modules/tsx/dist/cli.mjs"])
+         Launcher (if (= Local []) (IO ["path" "tsx"]) [Node | Local])
+         (ygg.wasm-args Launcher Script)))
+
+(define ygg.wasm-args
+  [] _ -> []
+  [Node Local] Script -> [Node Local "--stack-size=4000" Script]
+  [Tsx] Script -> [Tsx "--stack-size=4000" Script])
+
+(define ygg.host-plan
+  ["positional" Expr] -> ["driver" (ygg.cat ["(load " (n->string 34) "yggdrasil.shen" (n->string 34) ")" (n->string 10) Expr (n->string 10)])]
+  [_ Expr] -> ["eval" "-q" "-l" "yggdrasil.shen" "-e" Expr])

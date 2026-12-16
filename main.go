@@ -147,13 +147,13 @@ func cleanupTmp(dir string) {
 //
 // A directory or a write that fails is returned as an error; the caller
 // reports it before the host is ever started.
-func driverFile(name, expr string) (string, func(), error) {
+func driverFile(name, content string) (string, func(), error) {
 	dir, err := os.MkdirTemp("", "yggdrasil_driver_")
 	if err != nil {
 		return "", func() {}, fmt.Errorf("writing the host driver: %w", err)
 	}
 	drv := filepath.Join(dir, name)
-	if err := os.WriteFile(drv, []byte("(load \"yggdrasil.shen\")\n"+expr+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(drv, []byte(content), 0o644); err != nil {
 		cleanupTmp(dir)
 		return "", func() {}, fmt.Errorf("writing the host driver: %w", err)
 	}
@@ -216,73 +216,49 @@ func yggRoot() (string, error) {
 
 // ---- host (stage 1) ----
 
-// Resolve paths before the child moves to the materialized kernel root.
-// A complete file name wins over whitespace-separated fixed arguments.
-func hostCommand(raw string) ([]string, bool) {
-	if raw == "builtin" {
-		return []string{raw}, true
-	}
-	parts := strings.Fields(raw)
-	if len(parts) == 0 {
-		return nil, false
-	}
-	if hit := findExecutablePath(raw); hit != "" {
-		parts = []string{hit}
-	}
-	if hit := findExecutablePath(parts[0]); hit != "" {
-		if filepath.Base(hit) == hit {
-			parts[0] = hit
-			return parts, true
-		}
-		if abs, err := filepath.Abs(hit); err == nil {
-			parts[0] = abs
-			return parts, true
-		}
-	}
-	return parts, false
-}
-
-// defaultHost resolves the stage-1 host launcher argv, or nil. Preference:
-// $YGGDRASIL_HOST / $BIFROST_SHEN_JIT, then sibling checkouts of the three
-// supported stage-1 hosts (shen-jit, shen-wasm, shen-scheme). The host's kernel
-// is the slice's kernel; yggdrasil.shen refuses one not vendored under KLambda/
-// (versions.json lists them).
-func defaultHost() []string {
-	for _, env := range []string{"YGGDRASIL_HOST", "BIFROST_SHEN_JIT"} {
-		if parts, ok := hostCommand(os.Getenv(env)); ok {
-			return parts
-		}
-	}
-	cwd, _ := os.Getwd()
-	for _, rel := range []string{
-		filepath.Join("..", "shen-jit", "build", "shen-jit"),
-		filepath.Join("..", "shen-scheme", "_build", "bin", "shen-scheme"),
-	} {
-		cand, _ := filepath.Abs(filepath.Join(cwd, rel))
-		if hit := findExecutablePath(cand); hit != "" {
+// probeHost exposes filesystem and environment operations to ygg.select-host.
+func probeHost(op, name string) []string {
+	switch op {
+	case "env":
+		return []string{os.Getenv(name)}
+	case "fields":
+		return strings.Fields(name)
+	case "exists":
+		if hit := findExecutablePath(name); hit != "" {
 			return []string{hit}
 		}
-	}
-	if wasmCLI, err := filepath.Abs(filepath.Join(cwd, "..", "shen-wasm", "scripts", "shen-wasm-cli.mjs")); err == nil {
-		if _, err := os.Stat(wasmCLI); err == nil {
-			if node, err := exec.LookPath("node"); err == nil {
-				cli := filepath.Join(filepath.Dir(filepath.Dir(wasmCLI)), "node_modules", "tsx", "dist", "cli.mjs")
-				if info, err := os.Stat(cli); err == nil && info.Mode().IsRegular() {
-					return []string{node, cli, "--stack-size=4000", wasmCLI}
-				}
-				if tsx, err := exec.LookPath("tsx"); err == nil {
-					return []string{tsx, "--stack-size=4000", wasmCLI}
-				}
+	case "resolve":
+		if hit := findExecutablePath(name); hit != "" {
+			if filepath.Base(hit) == hit {
+				return []string{hit}
+			}
+			if abs, err := filepath.Abs(hit); err == nil {
+				return []string{abs}
 			}
 		}
-	}
-	for _, bin := range []string{"shen-jit", "shen-wasm", "shen-scheme"} {
-		if hit, err := exec.LookPath(bin); err == nil {
+	case "path":
+		if hit, err := exec.LookPath(name); err == nil {
 			return []string{hit}
 		}
+	case "file", "file-exact", "regular":
+		abs, err := filepath.Abs(filepath.FromSlash(name))
+		if err != nil {
+			return nil
+		}
+		if op == "file" {
+			if hit := findExecutablePath(abs); hit != "" {
+				return []string{hit}
+			}
+		} else if info, err := os.Stat(abs); err == nil && (op != "regular" || info.Mode().IsRegular()) {
+			return []string{abs}
+		}
+	default:
+		panic("unknown host probe")
 	}
 	return nil
 }
+
+func defaultHost() []string { return selectHost("", nil) }
 
 // shakeOpts is everything the command line can say about WHICH shake to run.
 type shakeOpts struct {
@@ -658,15 +634,7 @@ func run(args []string) int {
 	return 0
 }
 
-func cliHost(option string) []string {
-	if parts, _ := hostCommand(option); len(parts) > 0 {
-		return parts
-	}
-	if found := defaultHost(); found != nil {
-		return found
-	}
-	return []string{"builtin"}
-}
+func cliHost(option string) []string { return selectHost(option, []string{"builtin"}) }
 
 // ---- footprint attribution (why) ----
 

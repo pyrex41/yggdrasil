@@ -179,3 +179,72 @@ func TestHostCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestHostPlan(t *testing.T) {
+	expr := "(print \"x\")\n"
+	for style, want := range map[string][]string{
+		"positional": {"driver", "(load \"yggdrasil.shen\")\n" + expr + "\n"},
+		"sub":        {"eval", "-q", "-l", "yggdrasil.shen", "-e", expr},
+	} {
+		if got := launcherCall("ygg.host-plan", []string{style, expr}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s got %q want %q", style, got, want)
+		}
+	}
+}
+
+func TestHostSearchOrder(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	root, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeFile := func(rel string) string {
+		name := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(name), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte("fixture"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	makeFile("caller/marker")
+	t.Chdir(filepath.Join(root, "caller"))
+	t.Setenv("PATH", filepath.Join(root, "bin"))
+	t.Setenv("YGGDRASIL_HOST", "missing")
+	t.Setenv("BIFROST_SHEN_JIT", "")
+	check := func(option string, want ...string) {
+		t.Helper()
+		if got := cliHost(option); !reflect.DeepEqual(got, want) {
+			t.Fatalf("%q got %q want %q", option, got, want)
+		}
+	}
+	check("", "builtin")
+	if defaultHost() != nil {
+		t.Fatal("external discovery synthesized a host")
+	}
+	check("missing arg", "missing", "arg")
+	suffix := ""
+	if isWindows() {
+		suffix = ".exe"
+		t.Setenv("PATHEXT", ".exe")
+	}
+	check("", makeFile("bin/shen-scheme"+suffix))
+	check("", makeFile("bin/shen-wasm"+suffix))
+	bin := makeFile("bin/shen-jit" + suffix)
+	script := makeFile("shen-wasm/scripts/shen-wasm-cli.mjs")
+	tsx := makeFile("bin/tsx" + suffix)
+	check("", bin)
+	node := makeFile("bin/node" + suffix)
+	check("", tsx, "--stack-size=4000", script)
+	local := makeFile("shen-wasm/node_modules/tsx/dist/cli.mjs")
+	check("", node, local, "--stack-size=4000", script)
+	check("", makeFile("shen-scheme/_build/bin/shen-scheme"))
+	check("", makeFile("shen-jit/build/shen-jit"))
+	t.Setenv("BIFROST_SHEN_JIT", bin)
+	check("", bin)
+	t.Setenv("YGGDRASIL_HOST", "builtin")
+	check("", "builtin")
+	check(bin, bin)
+}

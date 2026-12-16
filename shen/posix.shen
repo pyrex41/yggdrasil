@@ -8,7 +8,11 @@
 
 (define ygg.launch
   [Self Caller Work | Args] -> (ygg.start Args (ygg.run-in Self Caller Work)
-    (ygg.default-host Caller (append (fs.getenv "YGGDRASIL_HOST") (fs.getenv "BIFROST_SHEN_JIT")))))
+    (ygg.default-host Caller (ygg.host-settings (ygg.host-env)))))
+
+(define ygg.host-settings
+  [] -> []
+  [Name | Names] -> (append (fs.getenv Name) (ygg.host-settings Names)))
 
 (define ygg.default-host
   _ [] -> "builtin"
@@ -82,11 +86,14 @@
   _ _ Dest -> Dest)
 
 (define ygg.host-call
-  "sub" _ Expr -> ["eval" "-q" "-l" "yggdrasil.shen" "-e" Expr]
-  "positional" Work Expr ->
+  Style Work Expr -> (ygg.materialize-host Work (ygg.host-plan [Style Expr])))
+
+(define ygg.materialize-host
+  Work ["driver" Content] ->
     (let Driver (fs.join Work "driver.shen")
-         Saved (write-to-file Driver (cn "(load c#34;yggdrasil.shenc#34;)c#10;" (cn Expr (n->string 10))))
-         [Driver]))
+         Saved (write-to-file Driver Content)
+         [Driver])
+  _ Args -> Args)
 
 (define ygg.host-limit
   ["self"] -> 1790000
