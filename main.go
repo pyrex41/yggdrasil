@@ -347,17 +347,19 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
 	out, runErr := (request{"shake", prog, outdir, o.full, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
-	if runErr != nil && out == "" {
+	if sentinel, ok := shakeFailReport(out); ok {
+		os.Stderr.WriteString(out)
+		return "", fmt.Errorf("%s\n  %s", sentinel, shakeFailHint(sentinel))
+	}
+	if runErr != nil {
+		os.Stderr.WriteString(out)
 		return "", runErr
 	}
-	kernel := filepath.Join(outdir, "kernel.kl")
-	if fi, err := os.Stat(kernel); err != nil || fi.Size() == 0 {
-		if sentinel, ok := shakeFailReport(out); ok {
+	for _, name := range []string{"kernel.kl", "yggdrasil.manifest", "yggdrasil.manifest.txt"} {
+		if fi, err := os.Stat(filepath.Join(outdir, name)); err != nil || !fi.Mode().IsRegular() || fi.Size() == 0 {
 			os.Stderr.WriteString(out)
-			return "", fmt.Errorf("%s\n  %s", sentinel, shakeFailHint(sentinel))
+			return "", fmt.Errorf("shake produced no %s (host=%s)\n  did the program load cleanly on the host?", name, strings.Join(host, " "))
 		}
-		os.Stderr.WriteString(out)
-		return "", fmt.Errorf("shake produced no kernel.kl (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
 	}
 	if !quiet {
 		os.Stderr.WriteString(out)

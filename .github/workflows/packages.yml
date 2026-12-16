@@ -66,7 +66,7 @@ jobs:
           test "${actual%% *}" = "$expected"
           mkdir unpacked
           case "$ARCHIVE" in
-            *.zip) tar.exe -xf "$ARCHIVE" -C unpacked ;;
+            *.zip) powershell.exe -NoProfile -NonInteractive -Command 'Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath unpacked -ErrorAction Stop' ;;
             *) tar -xzf "$ARCHIVE" -C unpacked ;;
           esac
           cd unpacked
@@ -78,3 +78,10 @@ jobs:
           grep '(defun twice ' out/sample.kl
           test -s out/kernel.kl
           grep '^kernel-version=43.7' out/yggdrasil.manifest.txt
+          # A failed rewrite must not count old output as a fresh shake.
+          rm out/sample.kl
+          mkdir out/sample.kl
+          if ./yggdrasil shake sample.shen out --host builtin; then
+            echo 'partial shake reported success' >&2
+            exit 1
+          fi

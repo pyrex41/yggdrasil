@@ -5,10 +5,11 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"github.com/pyrex41/shen-go/kl"
 	"io/fs"
 	"os"
 	"strings"
+
+	"github.com/pyrex41/shen-go/kl"
 )
 
 //go:embed generated/yggdrasil.kl
@@ -81,6 +82,9 @@ func (r request) expression() (string, error) {
 func worker(raw string) (err error) {
 	defer func() {
 		if x := recover(); x != nil {
+			if obj, ok := x.(kl.Obj); ok {
+				x = kl.ObjString(obj)
+			}
 			err = fmt.Errorf("Shen worker: %v", x)
 		}
 	}()

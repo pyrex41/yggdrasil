@@ -1996,7 +1996,7 @@
 (define truncate-filename
   {string --> string --> string}
   "" Out -> Out
-  (@s "/" S) _ -> (truncate-filename S "")
+  (@s C S) _ -> (truncate-filename S "") where (ygg.separator? C)
   (@s S Ss) Out -> (truncate-filename Ss (cn Out S)))
 
 \\ ========================== writing KL files ============================
