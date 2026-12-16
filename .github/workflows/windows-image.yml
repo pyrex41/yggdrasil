@@ -1,5 +1,7 @@
 name: Windows Shen image
 on:
+  push:
+    branches: [shen-win-standalone]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -30,7 +32,7 @@ jobs:
           export CC=gcc
           gcc -dumpmachine | grep x86_64-w64-mingw32
           for run in first repeat; do
-            YGGDRASIL_HOST="$jit" sh scripts/build-image.sh --posix "$tools/$run"
+            YGGDRASIL_HOST="$jit" sh scripts/build-image.sh --posix "$tools/$run" --single
             for adapter in fs process; do
               mv "$tools/$run/shen-$adapter.so" "$tools/$run/shen-$adapter.dll"
             done
@@ -114,4 +116,21 @@ jobs:
           if ((Read-FibModule 'out dir') -cne (Read-FibModule 'external')) { throw 'different user modules' }
           & "$root/yggdrasil.ps1" shake 'missing.shen' 'bad' --host builtin 2>failure
           if ($LASTEXITCODE -eq 0 -or (Test-Path 'bad/kernel.kl')) { throw 'missing input accepted' }
+          $bin = Join-Path $PWD 'renamed tool.exe'
+          Copy-Item "$root/yggdrasil-single.exe" $bin
+          $temp = Join-Path $PWD 'temporary café'
+          $null = New-Item -ItemType Directory -Path $temp
+          $env:TEMP = $env:TMP = $temp
+          $env:PATH = ''
+          & $bin shake 'my fib.shen' single --host builtin
+          if ($LASTEXITCODE -or (Read-FibModule 'single') -cne (Read-FibModule 'external')) { throw 'single-file shake' }
+          foreach ($file in 'kernel.kl','yggdrasil.manifest','yggdrasil.manifest.txt') {
+            if ((Get-FileHash "single/$file").Hash -ne (Get-FileHash "external/$file").Hash) { throw $file }
+          }
+          Set-Content -Encoding utf8NoBOM 'typed file.shen' '(define twice { number --> number } X -> (+ X X))'
+          & $bin shake --typecheck 'typed file.shen' 'typed result' --host builtin
+          if ($LASTEXITCODE -or !(Test-Path 'typed result/typed file.kl')) { throw 'typed standalone shake' }
+          & $bin shake 'missing.shen' bad --host builtin 2>failure
+          if ($LASTEXITCODE -ne 1 -or (Test-Path 'bad/kernel.kl')) { throw 'missing input accepted' }
+          if (Get-ChildItem -Force $temp) { throw 'standalone temporary files remain' }
           exit 0

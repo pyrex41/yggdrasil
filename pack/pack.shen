@@ -1,9 +1,5 @@
 \\ Snapshot a trusted release tree in the builder. The operating system
 \\ still needs real paths for runtime data and shared libraries.
-(shen-jit.library pack.libc [])
-(define-foreign pack.cwd pack.libc "getcwd" (bytes int64) --> string)
-(define-foreign pack.enter pack.libc "chdir" (string) --> int32)
-
 (define pack.ok
   (:result.ok X) -> X
   (:result.err E) -> (simple-error (io.error-message E)))

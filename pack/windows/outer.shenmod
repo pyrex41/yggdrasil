@@ -1,0 +1,6 @@
+(shen.module
+  (version 1)
+  (name launcher)
+  (main win.main)
+  (requires fs json)
+  (sources tc- "outer.shen"))
