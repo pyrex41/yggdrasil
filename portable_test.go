@@ -39,7 +39,7 @@ func TestFindExecutableFor(t *testing.T) {
 }
 
 func TestReorderArgs(t *testing.T) {
-	got := reorderArgs([]string{"prog.shen", "out", "--kernel", "43.7", "--prune-init"}, "kernel")
+	got := cliPlan([]string{"shake", "prog.shen", "out", "--kernel", "43.7", "--prune-init"})[1:]
 	want := []string{"--kernel", "43.7", "--prune-init", "prog.shen", "out"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("reorderArgs = %v, want %v", got, want)
@@ -58,5 +58,57 @@ func TestEmbeddedTreeHasNoGeneratedCache(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// reorderArgs moves flags (and the values of named value-flags) ahead of
+// positionals so flags may appear after PROG/OUTDIR. Mirrors bifrost's helper.
+func reorderArgs(args []string, valueFlags ...string) []string {
+	vf := map[string]bool{}
+	for _, f := range valueFlags {
+		vf[f] = true
+	}
+	var flags, pos []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			pos = append(pos, args[i+1:]...)
+			break
+		}
+		if strings.HasPrefix(a, "-") && a != "-" {
+			flags = append(flags, a)
+			name := strings.TrimLeft(a, "-")
+			if eq := strings.IndexByte(name, '='); eq >= 0 {
+				name = name[:eq]
+			} else if vf[name] && i+1 < len(args) {
+				i++
+				flags = append(flags, args[i])
+			}
+		} else {
+			pos = append(pos, a)
+		}
+	}
+	return append(flags, pos...)
+}
+
+func TestLauncherParity(t *testing.T) {
+	if image := os.Getenv("YGGDRASIL_TEST_LAUNCHER"); image != "" {
+		data, err := os.ReadFile(image)
+		if err != nil {
+			t.Fatal(err)
+		}
+		launcherImage = data
+	}
+
+	for cmd, extra := range map[string][]string{"shake": {"kernel", "port-reads"}, "facts": {"port-reads"}, "why": {"trace"}, "check": nil} {
+		for _, arg := range []string{"--host", "--host=x", "---host", "-eval-style", "--kernel", "--port-reads", "--trace", "--", "-", "", "α", "--bad"} {
+			for _, tail := range [][]string{nil, {"--host", "X"}, {"-y", "--", "--x"}, {"x", "--trace", "a b"}} {
+				input := append([]string{"p.shen", arg}, tail...)
+				want := append([]string{cmd}, reorderArgs(input, append(extra, "host", "eval-style")...)...)
+				if got := cliPlan(append([]string{cmd}, input...)); !reflect.DeepEqual(got, want) {
+					t.Fatalf("%q got %q want %q", input, got, want)
+				}
+			}
+		}
 	}
 }

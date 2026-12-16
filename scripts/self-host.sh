@@ -57,9 +57,28 @@ grep -q '^user=yggdrasil.kl$' "$SELF_TMP/slice-a/yggdrasil.manifest.txt"
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/full-a" full
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/slice-a" slice
 
+# The launcher selects its host before loading any kernel. Compile it
+# through both the external host and the self-contained worker.
+for mode in full slice; do
+  setflag=""
+  if [ "$mode" = full ]; then setflag=--no-shake; fi
+  "$SELF_TMP/yggdrasil" shake $setflag "$SELF_ROOT/shen/cli.shen" "$SELF_TMP/cli-$mode" --host "$SELF_HOST" >/dev/null
+done
+"$SELF_TMP/yggdrasil" shake "$SELF_ROOT/shen/cli.shen" "$SELF_TMP/cli-builtin" --host builtin >/dev/null
+cmp "$SELF_TMP/cli-full/cli.kl" "$SELF_TMP/cli-slice/cli.kl"
+# Bootstrap hosts allocate different variable names. Run each actual image
+# in a fresh VM against the pre-migration parser instead of erasing names.
+"$SELF_TMP/yggdrasil" shake "$SELF_ROOT/shen/cli.shen" "$SELF_TMP/cli-repeat" --host builtin >/dev/null
+cmp "$SELF_TMP/cli-builtin/cli.kl" "$SELF_TMP/cli-repeat/cli.kl"
+for image in cli-slice cli-builtin; do
+  (cd "$SELF_ROOT" && YGGDRASIL_TEST_LAUNCHER="$SELF_TMP/$image/cli.kl" go test -count=1 -run '^TestLauncherParity$' .)
+done
+
 case "${1:---check}" in
-  --write) cp "$SELF_TMP/slice-a/yggdrasil.kl" "$SELF_ROOT/generated/yggdrasil.kl" ;;
-  --check) cmp "$SELF_ROOT/generated/yggdrasil.kl" "$SELF_TMP/slice-a/yggdrasil.kl" ;;
+  --write) cp "$SELF_TMP/cli-builtin/cli.kl" "$SELF_ROOT/generated/cli.kl"
+           cp "$SELF_TMP/slice-a/yggdrasil.kl" "$SELF_ROOT/generated/yggdrasil.kl" ;;
+  --check) cmp "$SELF_ROOT/generated/cli.kl" "$SELF_TMP/cli-builtin/cli.kl"
+           cmp "$SELF_ROOT/generated/yggdrasil.kl" "$SELF_TMP/slice-a/yggdrasil.kl" ;;
   *) exit 2 ;;
 esac
 "$SELF_TMP/yggdrasil" shake "$SELF_ROOT/tests/fib.shen" "$SELF_TMP/builtin" --host builtin

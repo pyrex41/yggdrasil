@@ -32,3 +32,18 @@ The script performs the following checks.
 The current eval-capable shaker retains the full kernel. Full and sliced
 artifacts exercise distinct emission paths but provide no size reduction.
 Other downstream builders require separate qualification.
+
+## Launcher bootstrap
+
+The parent process evaluates `generated/cli.kl` before choosing a host.
+Its source in `shen/cli.shen` uses KLambda primitives and local definitions.
+It selects the command and moves options ahead of positional arguments.
+Go still decodes flag values and invokes the corresponding effect handlers.
+The worker runs separately, so the launcher needs no kernel initialization.
+
+The built-in shaker compiles the launcher twice. The check requires byte
+identity between those builds and the committed image. Shen/JIT produces
+its own full and sliced builds, which must also agree on launcher bytes.
+The two hosts allocate different variable names. Each host's launcher
+runs against 192 cases from the old parser in a fresh process. This tests
+behavior on those cases and does not prove equivalence for all arguments.

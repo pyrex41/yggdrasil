@@ -1,0 +1,10 @@
+(defun ygg.cli-plan (V14) (cond ((= () V14) (cons "usage" ())) ((and (cons? V14) (= "kernels" (hd V14))) (cons "kernels" ())) ((and (cons? V14) (= "shake" (hd V14))) (cons "shake" (ygg.options (tl V14) (cons "kernel" (cons "port-reads" ())) ()))) ((and (cons? V14) (= "check" (hd V14))) (cons "check" (ygg.options (tl V14) () ()))) ((and (cons? V14) (= "why" (hd V14))) (cons "why" (ygg.options (tl V14) (cons "trace" ()) ()))) ((and (cons? V14) (= "facts" (hd V14))) (cons "facts" (ygg.options (tl V14) (cons "port-reads" ()) ()))) ((cons? V14) (cons "unknown" (cons (hd V14) ()))) (true (simple-error "partial function ygg.cli-plan"))))
+
+(defun ygg.restore (V15 V16) (cond ((= () V15) V16) ((cons? V15) (ygg.restore (tl V15) (cons (hd V15) V16))) (true (simple-error "partial function ygg.restore"))))
+
+(defun ygg.option-name (V17) (cond ((= "" V17) "") ((= "-" (pos V17 0)) (ygg.option-name (tlstr V17))) (true V17)))
+
+(defun ygg.value-option (V29 V30) (cond ((= "host" V29) true) ((= "eval-style" V29) true) ((= () V30) false) ((and (cons? V30) (= V29 (hd V30))) true) ((cons? V30) (ygg.value-option V29 (tl V30))) (true (simple-error "partial function ygg.value-option"))))
+
+(defun ygg.options (V35 V36 V37) (cond ((= () V35) (ygg.restore V37 ())) ((and (cons? V35) (= "--" (hd V35))) (ygg.restore V37 (tl V35))) ((and (cons? V35) (or (= (hd V35) "") (or (= (hd V35) "-") (if (= "-" (pos (hd V35) 0)) false true)))) (ygg.options (tl V35) V36 (cons (hd V35) V37))) ((and (cons? V35) (and (cons? (tl V35)) (ygg.value-option (ygg.option-name (hd V35)) V36))) (cons (hd V35) (cons (hd (tl V35)) (ygg.options (tl (tl V35)) V36 V37)))) ((cons? V35) (cons (hd V35) (ygg.options (tl V35) V36 V37))) (true (simple-error "partial function ygg.options"))))
+

@@ -552,7 +552,8 @@ func main() {
 }
 
 func run(args []string) int {
-	if len(args) == 0 {
+	args = cliPlan(args)
+	if args[0] == "usage" {
 		fmt.Fprintln(os.Stderr, "usage: yggdrasil <shake|check|why|facts|kernels> ...")
 		return 2
 	}
@@ -569,7 +570,7 @@ func run(args []string) int {
 	case "facts":
 		return cmdFacts(rest)
 	default:
-		fmt.Fprintf(os.Stderr, "yggdrasil: unknown subcommand %q\n", cmd)
+		fmt.Fprintf(os.Stderr, "yggdrasil: unknown subcommand %q\n", rest[0])
 		return 2
 	}
 }
@@ -601,7 +602,7 @@ func cmdShake(rest []string) int {
 	pruneFlag := fs.Bool("prune-init", false, "stage 4: drop toplevel (set V Lit) forms whose global nothing reads; recorded as pruned-init= in the manifest")
 	portReadsFlag := fs.String("port-reads", "", "space- or comma-separated list of globals read natively by the downstream runtime (for --prune-init)")
 	noShake := fs.Bool("no-shake", false, "emit the FULL program (every kernel defun, the eval-capable initialiser, no trimming) instead of the shaken slice; the manifest records shaken=false")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "kernel", "port-reads")); err != nil {
+	if err := fs.Parse(rest); err != nil {
 		return 2
 	}
 	portReads, err := parsePortReads(*portReadsFlag)
@@ -657,7 +658,7 @@ func cmdCheck(rest []string) int {
 	fs.SetOutput(os.Stderr)
 	hostFlag := fs.String("host", "", `stage-1 host launcher (e.g. "node /p/shen.js"); default: shen-jit`)
 	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the check expr (sub | positional)")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style")); err != nil {
+	if err := fs.Parse(rest); err != nil {
 		return 2
 	}
 	if fs.NArg() < 1 {
@@ -736,7 +737,7 @@ func cmdWhy(rest []string) int {
 	hostFlag := fs.String("host", "", `stage-1 host launcher (e.g. "node /p/shen.js"); default: shen-jit`)
 	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the why expr (sub | positional)")
 	trace := fs.String("trace", "", "also print the shortest call chain from the program to this kernel function")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "trace")); err != nil {
+	if err := fs.Parse(rest); err != nil {
 		return 2
 	}
 	if fs.NArg() < 1 {
@@ -832,7 +833,7 @@ func cmdFacts(rest []string) int {
 	hostFlag := fs.String("host", "", `stage-1 host launcher (builtin, shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
 	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the facts expr (sub | positional)")
 	portReadsFlag := fs.String("port-reads", "", "space- or comma-separated list of globals read natively by the downstream runtime")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "port-reads")); err != nil {
+	if err := fs.Parse(rest); err != nil {
 		return 2
 	}
 	portReads, err := parsePortReads(*portReadsFlag)
@@ -852,34 +853,4 @@ func cmdFacts(rest []string) int {
 		return 1
 	}
 	return 0
-}
-
-// reorderArgs moves flags (and the values of named value-flags) ahead of
-// positionals so flags may appear after PROG/OUTDIR. Mirrors bifrost's helper.
-func reorderArgs(args []string, valueFlags ...string) []string {
-	vf := map[string]bool{}
-	for _, f := range valueFlags {
-		vf[f] = true
-	}
-	var flags, pos []string
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "--" {
-			pos = append(pos, args[i+1:]...)
-			break
-		}
-		if strings.HasPrefix(a, "-") && a != "-" {
-			flags = append(flags, a)
-			name := strings.TrimLeft(a, "-")
-			if eq := strings.IndexByte(name, '='); eq >= 0 {
-				name = name[:eq]
-			} else if vf[name] && i+1 < len(args) {
-				i++
-				flags = append(flags, args[i])
-			}
-		} else {
-			pos = append(pos, a)
-		}
-	}
-	return append(flags, pos...)
 }

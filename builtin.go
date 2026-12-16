@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/pyrex41/shen-go/kl"
 )
@@ -93,20 +94,6 @@ func worker(raw string) (err error) {
 		return err
 	}
 	vm := new(kl.ControlFlow)
-	checked := func(v kl.Obj) {
-		if kl.IsError(v) {
-			panic(kl.ObjString(v))
-		}
-	}
-	load := func(b []byte) {
-		forms, e := kl.ReadForms(bytes.NewReader(b))
-		if e != nil {
-			panic(e)
-		}
-		for _, f := range forms {
-			checked(kl.Eval(vm, f))
-		}
-	}
 	versions, e := loadVersions()
 	if e != nil {
 		return e
@@ -120,11 +107,11 @@ func worker(raw string) (err error) {
 		if e != nil {
 			return e
 		}
-		load(b)
+		load(vm, b)
 	}
 	kl.InstallKernelFast()
 	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("shen.initialise"))))
-	load(shakerImage)
+	load(vm, shakerImage)
 	reads := kl.Nil
 	for i := len(r.Reads) - 1; i >= 0; i-- {
 		reads = kl.Cons(kl.MakeSymbol(r.Reads[i]), reads)
@@ -149,4 +136,45 @@ func worker(raw string) (err error) {
 	}
 	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("yggdrasil.dispatch")), row))
 	return nil
+}
+
+func checked(v kl.Obj) {
+	if kl.IsError(v) {
+		panic(kl.ObjString(v))
+	}
+}
+func load(vm *kl.ControlFlow, b []byte) {
+	forms, e := kl.ReadForms(bytes.NewReader(b))
+	if e != nil {
+		panic(e)
+	}
+	for _, f := range forms {
+		checked(kl.Eval(vm, f))
+	}
+}
+
+//go:embed generated/cli.kl
+var launcherImage []byte
+
+// The parent only loads the small primitive-only launcher. The shaker
+// runs in its own process so its global symbols cannot affect this VM.
+var launcher = sync.OnceValue(func() *kl.ControlFlow {
+	vm := new(kl.ControlFlow)
+	load(vm, launcherImage)
+	return vm
+})
+
+func cliPlan(argv []string) []string {
+	vm := launcher()
+	args := kl.Nil
+	for i := len(argv) - 1; i >= 0; i-- {
+		args = kl.Cons(kl.MakeString(argv[i]), args)
+	}
+	result := kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("ygg.cli-plan")), args)
+	checked(result)
+	var plan []string
+	for _, item := range kl.ListToSlice(result) {
+		plan = append(plan, kl.GetString(item))
+	}
+	return plan
 }
