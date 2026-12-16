@@ -16,7 +16,7 @@ if [ "$profile" = posix ]; then
   mkdir "$out"
   jitdir=$(dirname "$YGGDRASIL_HOST")
   for lib in fs process; do
-    CFLAGS=-O2 sh "$jitdir/lib/build-$lib.sh" "$out/shen-$lib.so"
+    (cd "$out" && CFLAGS=-O2 sh "$jitdir/lib/build-$lib.sh" "shen-$lib.so")
   done
   cp shen/posix.shen "$work/"
   cp shen/posix.shenmod "$work/image.shenmod"
