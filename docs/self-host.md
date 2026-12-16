@@ -110,7 +110,9 @@ here is the saved Shen/JIT image. The POSIX profile uses an explicit
 BIFROST_SHEN_JIT, then the built-in worker. Use `--host builtin` to
 force an offline run. The Go CLI also searches sibling trees and PATH.
 An external invocation has a 295-second deadline inside the 300-second
-Bifrost parity check. Pass `--host /absolute/path/to/shen-jit` or the equivalent Scheme
+Bifrost parity check. YGGDRASIL_LONG_HOST=1 permits 590 seconds.
+The Bifrost POSIX image selects this for Julia with a 600-second outer
+deadline. Pass `--host /absolute/path/to/shen-jit` or the equivalent Scheme
 launcher to run the bundled source on an external host. A private working
 directory holds links to that source and its kernel and any generated
 cache. Both launchers use the same Shen expression encoder for the eval
@@ -146,3 +148,14 @@ releases by kernel. After updating the pins, run the self-host script
 with `--write` and review `generated/kernels.txt`. CI regenerates it,
 compares it with the original renderer retained in the Go tests, and
 compares the two installed commands.
+
+## Reusing export directories
+
+The default launcher stages each shake and facts export in a fresh
+subdirectory. The POSIX image does this for external hosts. Both require
+new kernel and manifest files and verify that declared user files exist,
+including loader modules whose generated code may be empty. Both require
+the relations listed by ygg.fact-relations, even when a relation has no
+rows. A failed host leaves the previous output in place. After validation
+the launchers replace files individually. An interruption while publishing
+can leave a partial update. Use a new directory for each qualification run.

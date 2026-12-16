@@ -223,7 +223,7 @@ func TestFactsDoesNotChangeTheShake(t *testing.T) {
 	// Every relation analysis.dl declares .input for is on disk, even if
 	// empty: a missing one is a Soufflé error, and worse, a silently
 	// smaller reach set under refeval.py.
-	for _, rel := range factRelations {
+	for _, rel := range launcherCall("ygg.fact-relations", nil) {
 		if _, err := os.Stat(filepath.Join(factsDir, rel+".facts")); err != nil {
 			t.Errorf("fact dump is missing %s.facts", rel)
 		}

@@ -111,3 +111,20 @@
          [(ygg.cat ["(yggdrasil.dispatch [" Mode " [" (ygg.literal File) "] " Target
                     " " Full " " Prune " [" (ygg.read-forms Reads) "]"
                     (ygg.proof-forms Host Kernel) "])"])]))
+
+\\ Souffle inputs. Empty relations still require a file.
+(define ygg.fact-relations
+  _ -> ["kernel" "callpos" "argpos" "datasym" "mentionsprim"
+        "top" "formmentions" "formmentionsef" "rawsym" "usersym"
+        "entry" "prim" "cap" "portGlobal" "initprim"
+        "userintern" "userglobal" "readsIn" "reads" "writes"
+        "portReads" "defwrite" "fcall" "formcalls" "formwrite"
+        "succ" "defunwrite" "called" "readglobal" "readentry"
+        "datadecl" "datacut" "datacutprim" "formmentionsrd"])
+
+\\ Empty modules are valid for a file containing only resolved loads.
+(define ygg.export-users
+  [] -> []
+  [Line | Rest] -> (let Name (ygg.suffix "user=" Line)
+                        More (ygg.export-users Rest)
+                        (if (= "" Name) More [Name | More])))

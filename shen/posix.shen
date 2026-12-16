@@ -88,6 +88,10 @@
          Saved (write-to-file Driver (cn "(load c#34;yggdrasil.shenc#34;)c#10;" (cn Expr (n->string 10))))
          [Driver]))
 
+(define ygg.host-limit
+  ["1"] -> 590000
+  _ -> 295000)
+
 (define ygg.invoke
   Host Work Caller [Mode [File] Dest Full Prune Reads] Proof ->
     (let Target (ygg.target Caller Mode Dest)
@@ -99,25 +103,51 @@
                | (append Proof (map (fn str) Reads))]
          Expr (hd (ygg.expression Args))
          (process.run Bin (append Prefix (ygg.host-call (value *ygg-eval-style*) Work Expr))
-           (buffer.new 0) [[cwd Work] [timeout 295000] [stdout-limit 4194304] [stderr-limit 1048576]])))
+           (buffer.new 0) [[cwd Work] [timeout (ygg.host-limit (fs.getenv "YGGDRASIL_LONG_HOST"))] [stdout-limit 4194304] [stderr-limit 1048576]])))
 
 (define ygg.artifact
   _ (:result.ok Info) -> done where (and (= file (fs.kind Info)) (> (fs.size Info) 0))
   Path _ -> (error "missing or empty artifact ~A" Path))
 
+(define ygg.regular
+  _ (:result.ok Info) -> done where (= file (fs.kind Info))
+  Path _ -> (error "missing or invalid export file ~A" Path))
+
+(define ygg.users-present
+  Dir -> (let Report (read-file-as-string (fs.join Dir "yggdrasil.manifest.txt"))
+              Names (ygg.export-users (ygg.tokens Report "" [] [(n->string 10) (n->string 13)]))
+              Files (ygg.unwrap (fs.list Dir []))
+              (if (= Names []) (simple-error "shake manifest has no user entries")
+                  (ygg.mapc (/. N (if (and (element? N Files) (and (not (= N "kernel.kl")) (= ".kl" (fs.extension N))))
+                                      done (error "invalid or missing user artifact ~A" N))) Names))))
+
 (define ygg.verify-output
+  Caller [facts _ Dir | _] ->
+    (ygg.mapc (/. Rel (let Path (fs.join (ygg.absolute Caller Dir) (cn Rel ".facts"))
+                            (ygg.regular Path (fs.lstat Path))))
+              (ygg.fact-relations []))
   Caller [shake _ Dir | _] ->
-    (ygg.mapc (/. Name (let Path (fs.join (ygg.absolute Caller Dir) Name)
-                           (ygg.artifact Path (fs.stat Path))))
+    (do (ygg.mapc (/. Name (let Path (fs.join (ygg.absolute Caller Dir) Name)
+                           (ygg.artifact Path (fs.lstat Path))))
               ["kernel.kl" "yggdrasil.manifest" "yggdrasil.manifest.txt"])
+        (ygg.users-present (ygg.absolute Caller Dir)))
   _ _ -> done)
 
+(define ygg.report-path
+  "" _ _ -> ""
+  S Stage Out -> (cn Out (ygg.suffix Stage S)) where (not (= "" (ygg.suffix Stage S)))
+  (@s C R) Stage Out -> (cn C (ygg.report-path R Stage Out)))
+
+(define ygg.report
+  [facts _ Stage | _] Out S -> (ygg.report-path S Stage Out)
+  _ _ S -> S)
+
 (define ygg.external-result
-  _ _ (:result.err E) -> (error "external process failed ~A" E)
-  Caller Request (:result.ok R) ->
+  _ _ _ (:result.err E) -> (error "external process failed ~A" E)
+  Caller Request Out (:result.ok R) ->
     (let Text (buffer.string (process.output-bytes R))
          Errors (buffer.string (process.error-bytes R))
-         Printed (do (pr Text (stoutput)) (pr Errors (sterror)))
+         Printed (do (pr (ygg.report Request Out Text) (stoutput)) (pr Errors (sterror)))
          (cond ((not (process.success? R)) (simple-error "external host failed"))
                ((= (hd Request) check) (do (ygg.confirm (:result.ok R)) done))
                ((or (ygg.failed Text) (ygg.failed Errors)) (simple-error "external shake failed"))
@@ -134,4 +164,33 @@
          Proof (if Checked (ygg.confirm (ygg.invoke Host Work Caller
                             [check (hd (tl Request)) "" false false []] ["" ""])) ["" ""])
          Ready (ygg.output-dir Caller Request)
-         (ygg.external-result Caller Request (ygg.invoke Host Work Caller Request Proof))))
+         (ygg.export-request Host Work Caller Request Proof)))
+
+(define ygg.unwrap
+  (:result.ok X) -> X
+  (:result.err E) -> (simple-error (io.error-message E)))
+
+(define ygg.export-request
+  Host Work Caller [Mode Files Dest | Rest] Proof ->
+    (let Out (ygg.absolute Caller Dest)
+         Stage (ygg.unwrap (fs.temp-directory Out ".ygg-export-"))
+         Request [Mode Files Stage | Rest]
+         (trap-error
+           (do (ygg.external-result Caller Request Out (ygg.invoke Host Work Caller Request Proof))
+               (ygg.publish Stage Out))
+           (/. E (do (ygg.clean-export Stage) (simple-error (error-to-string E))))))
+    where (element? Mode [shake facts])
+  Host Work Caller Request Proof ->
+    (ygg.external-result Caller Request "" (ygg.invoke Host Work Caller Request Proof)))
+
+(define ygg.publish
+  Stage Out ->
+    (let Names (ygg.unwrap (fs.list Stage []))
+         Verified (ygg.mapc (/. Name (let Path (fs.join Stage Name)
+                                          (ygg.regular Path (fs.lstat Path)))) Names)
+         Moved (ygg.mapc (/. Name (ygg.prepare (fs.replace (fs.join Stage Name) (fs.join Out Name)))) Names)
+         (ygg.prepare (fs.remove-directory Stage))))
+
+(define ygg.clean-export
+  Stage -> (do (ygg.mapc (/. Name (fs.remove-file (fs.join Stage Name))) (ygg.unwrap (fs.list Stage [])))
+               (fs.remove-directory Stage)))

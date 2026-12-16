@@ -332,7 +332,13 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	out, runErr := (request{"shake", prog, outdir, o.full, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
+	stage, err := os.MkdirTemp(outdir, ".ygg-export-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(stage)
+	out, runErr := (request{"shake", prog, stage, o.full, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
+	out = strings.ReplaceAll(out, stage, outdir)
 	if sentinel, ok := shakeFailReport(out); ok {
 		os.Stderr.WriteString(out)
 		return "", fmt.Errorf("%s\n  %s", sentinel, shakeFailHint(sentinel))
@@ -342,13 +348,32 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 		return "", runErr
 	}
 	for _, name := range []string{"kernel.kl", "yggdrasil.manifest", "yggdrasil.manifest.txt"} {
-		if fi, err := os.Stat(filepath.Join(outdir, name)); err != nil || !fi.Mode().IsRegular() || fi.Size() == 0 {
+		if fi, err := os.Lstat(filepath.Join(stage, name)); err != nil || !fi.Mode().IsRegular() || fi.Size() == 0 {
 			os.Stderr.WriteString(out)
 			return "", fmt.Errorf("shake produced no %s (host=%s)\n  did the program load cleanly on the host?", name, strings.Join(host, " "))
 		}
 	}
+	report, err := os.ReadFile(filepath.Join(stage, "yggdrasil.manifest.txt"))
+	if err != nil {
+		return "", err
+	}
+	users := launcherCall("ygg.export-users", strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' }))
+	if len(users) == 0 {
+		return "", errors.New("shake manifest has no user entries")
+	}
+	for _, name := range users {
+		if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "kernel.kl" || filepath.Ext(name) != ".kl" {
+			return "", fmt.Errorf("invalid user artifact %q", name)
+		}
+		if info, err := os.Lstat(filepath.Join(stage, name)); err != nil || !info.Mode().IsRegular() {
+			return "", fmt.Errorf("missing user artifact %q", name)
+		}
+	}
 	if !quiet {
 		os.Stderr.WriteString(out)
+	}
+	if err := publishExport(stage, outdir); err != nil {
+		return "", err
 	}
 	return outdir, nil
 }
@@ -776,7 +801,13 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	out, err := (request{"facts", prog, outdir, false, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
+	stage, err := os.MkdirTemp(outdir, ".ygg-export-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(stage)
+	out, err := (request{"facts", prog, stage, false, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
+	out = strings.ReplaceAll(out, stage, outdir)
 	if err != nil {
 		os.Stderr.WriteString(out)
 		return "", err
@@ -788,8 +819,8 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	// Every relation analysis.dl declares .input for must exist, even when
 	// empty: Souffle errors on a missing fact file, and a silently absent
 	// relation would quietly shrink reach.
-	for _, rel := range factRelations {
-		if _, err := os.Stat(filepath.Join(outdir, rel+".facts")); err != nil {
+	for _, rel := range launcherCall("ygg.fact-relations", nil) {
+		if fi, err := os.Lstat(filepath.Join(stage, rel+".facts")); err != nil || !fi.Mode().IsRegular() {
 			os.Stderr.WriteString(out)
 			return "", fmt.Errorf("facts dump is missing %s.facts", rel)
 		}
@@ -797,20 +828,30 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 	if !quiet {
 		os.Stderr.WriteString(out)
 	}
+	if err := publishExport(stage, outdir); err != nil {
+		return "", err
+	}
 	return outdir, nil
 }
 
-// factRelations is the .input set of analysis/analysis.dl, in declaration
-// order. Keep the two in step.
-var factRelations = []string{
-	"kernel", "callpos", "argpos", "datasym", "mentionsprim",
-	"top", "formmentions", "formmentionsef",
-	"rawsym", "usersym", "entry", "prim", "cap", "portGlobal", "initprim",
-	"userintern", "userglobal",
-	"readsIn", "reads", "writes", "portReads",
-	"defwrite", "fcall", "formcalls", "formwrite", "succ",
-	"defunwrite", "called", "readglobal",
-	"readentry", "datadecl", "datacut", "datacutprim", "formmentionsrd",
+// Publish only files created by this request. Leave an existing output
+// intact on a failed host invocation, including when it exits zero.
+func publishExport(stage, dest string) error {
+	entries, err := os.ReadDir(stage)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			return fmt.Errorf("unexpected export entry %s", e.Name())
+		}
+	}
+	for _, e := range entries {
+		if err := os.Rename(filepath.Join(stage, e.Name()), filepath.Join(dest, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func cmdFacts(rest []string) int {

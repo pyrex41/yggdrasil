@@ -127,8 +127,31 @@ HOST
   test ! -e nested/crashed
   if "$app" shake fib.shen nested/empty --host /usr/bin/true >empty 2>&1; then exit 1; fi
   grep 'missing or empty artifact' empty
-  "$app" facts fib.shen nested/facts
+  "$app" facts fib.shen nested/facts >fact-report
+  grep -F "dir=$PWD/nested/facts kernel=" fact-report
   diff -ru nested/facts ref-facts
+  # A successful child that wrote nothing must not inherit old evidence.
+  export EXISTING="$PWD/nested/external"
+  cat >partial <<'HOST'
+#!/bin/sh
+set -eu
+# Replay the old declarations while omitting their user program.
+for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
+  cp "$EXISTING/$f" "$EXISTING"/.ygg-export-*/
+done
+HOST
+  chmod +x partial
+  for cli in "$app" ./reference; do
+    if "$cli" shake fib.shen nested/external --host "$work/partial" >partial.log 2>&1; then exit 1; fi
+    grep 'user artifact' partial.log
+    if "$cli" shake fib.shen nested/external --host /usr/bin/true >stale 2>&1; then exit 1; fi
+    cmp nested/external/kernel.kl slice/kernel.kl
+    if "$cli" facts fib.shen nested/facts --host /usr/bin/true >stale 2>&1; then exit 1; fi
+    diff -ru nested/facts ref-facts
+    "$cli" shake fib.shen nested/external --host "$YGGDRASIL_HOST"
+    cmp nested/external/kernel.kl slice/kernel.kl
+    test -z "$(find nested -name '.ygg-export-*' -print)"
+  done
   "$app" why fib.shen --host=builtin --trace=+ >posix-why
   cmp posix-why ref-why
   "$app" shake fib.shen nested/reads --port-reads='*stoutput*, native.global' --prune-init
