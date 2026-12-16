@@ -36,11 +36,14 @@
   "" Acc -> Acc
   S Acc -> [S | Acc])
 
+(define ygg.spaces
+  -> [" " (n->string 9) (n->string 10) (n->string 11) (n->string 12) (n->string 13)])
+
 (define ygg.tokens
-  "" S Acc -> (reverse (ygg.add-token S Acc))
-  (@s C Rest) S Acc -> (ygg.tokens Rest "" (ygg.add-token S Acc))
-    where (element? C [" " "," (n->string 11) (n->string 12)])
-  (@s C Rest) S Acc -> (ygg.tokens Rest (cn S C) Acc))
+  "" S Acc Separators -> (reverse (ygg.add-token S Acc))
+  (@s C Rest) S Acc Separators -> (ygg.tokens Rest "" (ygg.add-token S Acc) Separators)
+    where (element? C Separators)
+  (@s C Rest) S Acc Separators -> (ygg.tokens Rest (cn S C) Acc Separators))
 
 (define ygg.image-reads
   Names -> (map (fn intern) Names) where (= [] (ygg.invalid-global Names))
@@ -62,7 +65,7 @@
      (if (= K (value *kernel-version*)) (ygg.image-options shake Xs F P R)
          (error "unsupported kernel ~A" K))
   Mode ["--port-reads" S | Xs] F P _ ->
-     (ygg.image-options Mode Xs F P (ygg.image-reads (ygg.tokens S "" [])))
+     (ygg.image-options Mode Xs F P (ygg.image-reads (ygg.tokens S "" [] ["," | (ygg.spaces)])))
   _ [(@s "-" _) | _] _ _ _ -> (simple-error "unsupported image option")
   Mode [File Dir] F P R -> (ygg.execute [Mode [File] Dir F P R])
   _ _ _ _ _ -> (simple-error "expected input and output paths"))

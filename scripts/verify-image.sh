@@ -98,6 +98,17 @@ if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
     cmp "nested/external/$f" "slice/$f"
   done
+  cat >host-prefix <<'HOST'
+#!/bin/sh
+set -eu
+test "$1" = 'fixed,argument'
+shift
+exec "$@"
+HOST
+  chmod +x host-prefix
+  prefix=$(printf '%s\tfixed,argument  %s' "$work/host-prefix" "$YGGDRASIL_HOST")
+  "$app" shake fib.shen nested/prefix --host "$prefix"
+  cmp nested/prefix/kernel.kl slice/kernel.kl
   "$app" shake --typecheck typed-ok.shen nested/external-checked --host="$YGGDRASIL_HOST"
   grep -Fx "typecheck-host=$YGGDRASIL_HOST" nested/external-checked/yggdrasil.manifest.txt
   cmp nested/external-checked/kernel.kl nested/plain/kernel.kl

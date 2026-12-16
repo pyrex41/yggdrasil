@@ -109,8 +109,11 @@ here is the saved Shen/JIT image. Pass `--host /absolute/path/to/shen-jit` or th
 launcher to run the bundled source on an external host. A private working
 directory holds links to that source and its kernel and any generated
 cache. Both launchers use the same Shen expression encoder for the eval
-protocol. The default CLI also supports positional drivers and multiword
-host commands.
+protocol. Both accept fixed arguments, for example
+`--host "/usr/bin/env /opt/shen-jit"`. The POSIX image preserves an
+existing executable path containing spaces. Otherwise it splits on ASCII
+whitespace without interpreting shell syntax. The default CLI also
+supports positional drivers.
 
 An attempted isolate check on Shen/JIT 0.16 with tests/typed-ok.shen
 failed with `shen.*source-form-handlers* has no value`. Isolates start

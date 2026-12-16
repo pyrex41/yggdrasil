@@ -64,10 +64,15 @@
 (define ygg.invoke
   Host Work Caller [Mode [File] Dest Full Prune Reads] Proof ->
     (let Target (ygg.target Caller Mode Dest)
+         HostArgs (if (= (:result.ok true) (fs.exists? Host)) [Host]
+                      (ygg.tokens Host "" [] (ygg.spaces)))
+         Valid (if (= [] HostArgs) (simple-error "empty host command") true)
+         Bin (hd HostArgs)
+         Prefix (tl HostArgs)
          Args [(str Mode) (ygg.absolute Caller File) Target (str Full) (str Prune)
                | (append Proof (map (fn str) Reads))]
          Expr (hd (ygg.expression Args))
-         (process.run Host ["eval" "-q" "-l" "yggdrasil.shen" "-e" Expr]
+         (process.run Bin (append Prefix ["eval" "-q" "-l" "yggdrasil.shen" "-e" Expr])
            (buffer.new 0) [[cwd Work] [timeout 120000] [stdout-limit 4194304] [stderr-limit 1048576]])))
 
 (define ygg.artifact
