@@ -23,12 +23,13 @@ The archive offers two ways to run the same Shen application.
 
 * Copy `yggdrasil-single` alone, optionally renaming it to `yggdrasil`. The
   native executable enters the Shen application directly, restoring its
-  adapters and data in a fresh private directory. It removes the private
+  data in a fresh private directory. Release builds link the filesystem
+  and process adapters into this executable. It removes the private
   tree after normal completion or a reported application error.
 * Keep the directory together and use `./yggdrasil` to reuse the installed
   resources without extracting them on every call.
 
-The single-file path needs an absolute, writable, executable TMPDIR
+The single-file path needs an absolute, writable TMPDIR
 (default /tmp) with enough free space for the application and its working
 files. An abrupt termination or machine failure can leave a private
 `shen-app-*` directory. The CLI and external tool requirements match the
@@ -48,6 +49,22 @@ the second build and removes the link before execution. Both archives
 must match on the same runner. Native libraries still depend on the SDK
 and compiler used for that target.
 
+## Linking the single-file runtime
+
+Set `SHEN_JIT_SOURCE` to the absolute path of the checksum-pinned Shen/JIT
+0.16 source release, including its generated stage-zero inputs. This is
+the CI configuration. It requires make and a C compiler. The builder
+links the upstream filesystem and process adapters into the runtime.
+Shen selects the executable as their symbol source. A shen-compose layer
+excludes the two shared libraries from the embedded files. The directory
+launcher still uses the shared libraries. To build offline, retain this
+source archive alongside the installed compiler and composer.
+
+Leaving the variable unset retains the binary-only build workflow.
+That single file also extracts its adapters and needs a temporary directory
+that permits executable mappings. A supplied archive with a different
+digest fails the build.
+
 ## Provisioning the build tools
 
 From the repository root run the following with the target set to
@@ -59,6 +76,7 @@ tools=$(mktemp -d)/tools
 sh scripts/posix-tools.sh "$tools" "$target"
 export YGGDRASIL_HOST="$tools/jit/shen-jit"
 export COMPOSE="$tools/compose/shen-compose"
+export SHEN_JIT_SOURCE="$tools/jit-source.tar.gz"
 ```
 
 The Intel macOS job uses checksum-pinned source archives and requires

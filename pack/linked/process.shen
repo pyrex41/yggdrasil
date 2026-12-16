@@ -1,0 +1,1 @@
+(set process.*adapter-files* [])

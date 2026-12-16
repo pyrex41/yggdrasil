@@ -15,7 +15,11 @@ fetch() {
   (cd "$out" && echo "$hash  download.tar.gz" | shasum -a 256 -c -)
   mkdir "$out/$dest"
   tar -xzf "$out/download.tar.gz" --strip-components=1 -C "$out/$dest"
-  unlink "$out/download.tar.gz"
+  if [ "$dest" = jit ] && [ "$target" = macos-x86_64 ]; then
+    mv "$out/download.tar.gz" "$out/jit-source.tar.gz"
+  else
+    unlink "$out/download.tar.gz"
+  fi
 }
 release() {
   fetch "https://github.com/tizoc/$1/releases/download/v$2/$1-$2$3.tar.gz" "$4" "$5"
@@ -41,6 +45,10 @@ case "$target" in
   linux-x86_64|linux-arm64|macos-arm64)
     case "$target" in linux-*) suffix=-static ;; *) suffix= ;; esac
     key=$(printf '%s' "$target" | tr - _)
+    curl -fsSL --retry 2 --max-time 90 \
+      "https://github.com/tizoc/shen-jit/releases/download/v$jit/shen-jit-$jit.tar.gz" -o "$out/jit-source.tar.gz"
+    source_hash=$(field jit_source_sha256)
+    (cd "$out" && echo "$source_hash  jit-source.tar.gz" | shasum -a 256 -c -)
     release shen-jit "$jit" "-$target" "$(field "jit_${key}_sha256")" jit
     key=$(printf '%s' "$target$suffix" | tr - _)
     release shen-compose "$(field version)" "-$target$suffix" "$(field "${key}_sha256")" compose

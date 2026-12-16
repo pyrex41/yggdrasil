@@ -1,9 +1,9 @@
 #!/bin/sh
 # Final build step in the disposable compiler workspace.
 set -eu
-root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-app=$(CDPATH= cd -- "$1" && pwd)
-layer=$(CDPATH= cd -- "$2" && pwd)
+root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
+app=$(CDPATH='' cd -- "$1" && pwd)
+layer=$(CDPATH='' cd -- "$2" && pwd)
 work=$3
 module=$4
 dest=$5
@@ -35,6 +35,10 @@ if "$windows"; then
   fi
 else
   jit=./toolchain/shen-jit
+  if [ -n "${SHEN_JIT_SOURCE:-}" ]; then
+    sh "$root/pack/linked/build.sh" "$SHEN_JIT_SOURCE" linked-toolchain >&2
+    jit=./linked-toolchain/shen-jit
+  fi
   cat "$root/pack/posix-ffi.shen" "$root/pack/pack.shen" >inputs/pack.shen
   for lib in fs process; do ln -s "$app/shen-$lib.so" "shen-$lib.so"; done
   ln -s "$app" app
@@ -54,7 +58,11 @@ grep -Fq '"snapshot.shen" "pack.shen" "self.shen"))' pack.shenmod
     set -- "$@" --file "$file"
   done <files.lf
   set -- "$@" --layer "$layer"
-  if "$windows"; then set -- "$@" --layer "$root/pack/windows/layer"; fi
+  if "$windows"; then
+    set -- "$@" --layer "$root/pack/windows/layer"
+  elif [ -n "${SHEN_JIT_SOURCE:-}" ]; then
+    set -- "$@" --layer "$root/pack/linked/layer"
+  fi
   "${COMPOSE:-shen-compose}" "$@" --output .
 )
 if "$windows"; then

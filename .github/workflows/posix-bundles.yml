@@ -30,6 +30,7 @@ jobs:
           set -euo pipefail
           sh scripts/posix-tools.sh "$RUNNER_TEMP/tools" "$TARGET"
           echo "YGGDRASIL_HOST=$RUNNER_TEMP/tools/jit/shen-jit" >>"$GITHUB_ENV"
+          echo "SHEN_JIT_SOURCE=$RUNNER_TEMP/tools/jit-source.tar.gz" >>"$GITHUB_ENV"
           echo "COMPOSE=$RUNNER_TEMP/tools/compose/shen-compose" >>"$GITHUB_ENV"
       - name: Compare independent builds and exercise extracted archive
         run: |

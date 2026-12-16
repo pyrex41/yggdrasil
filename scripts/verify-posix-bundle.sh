@@ -8,6 +8,12 @@ name=$(basename "$archive")
 tar -xzf "$archive" -C "$tmp"
 bundle="$tmp/$(basename "$archive" .tar.gz)"
 test -s "$bundle/LICENSE"
+if [ -n "${SHEN_JIT_SOURCE:-}" ]; then
+  nm "$bundle/yggdrasil-single" >"$tmp/symbols"
+  for adapter in fs process; do
+    grep -Eq " [Tt] _?shen_${adapter}_abi$" "$tmp/symbols"
+  done
+fi
 cd "$tmp"
 unset BIFROST_ADAPTERS BIFROST_SHEN_JIT YGGDRASIL_HOST COMPOSE
 echo '(define double X -> (+ X X))' >double.shen
