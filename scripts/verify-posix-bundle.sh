@@ -19,4 +19,28 @@ test -s "$bundle/tests/fib.shen"
 test -s fib/kernel.kl
 grep -F 'defun fib' fib/fib.kl
 test ! -e "$bundle/tests/fib.kl"
+# Move only the new executable. Neither PATH nor sibling files should
+# be necessary for the built-in commands. Test from a separate caller.
+mkdir "one file" "caller café" "private space"
+mv "$bundle/yggdrasil-single" "one file/renamed"
+export TMPDIR="$tmp/private space"
+(
+  cd "caller café"
+  exe="$tmp/one file/renamed"
+  mkdir lib
+  printf invalid >lib/shen-fs.so
+  printf invalid >lib/shen-process.so
+  cp ../double.shen .
+  PATH="" "$exe" shake double.shen out --host builtin
+  diff -ru ../out out
+  echo '(define twice {number --> number} X -> (+ X X))' >"typed file.shen"
+  PATH="" "$exe" shake "typed file.shen" "checked out" --typecheck --host builtin
+  test -s "checked out/typed file.kl"
+  rc=0
+  PATH="" "$exe" shake double.shen failed --typecheck --host builtin >log 2>&1 || rc=$?
+  test "$rc" = 1
+  grep 'no type signature' log
+  test ! -e failed
+)
+test -z "$(ls -A "$TMPDIR")"
 printf 'verified %s\n' "$archive"

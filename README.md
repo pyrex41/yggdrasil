@@ -88,7 +88,10 @@ preserving the standard archive names.
 For releases containing these assets, download all four `yggdrasil-posix-*.tar.gz`
 files and `posix-checksums.txt` to the same directory. Run
 `shasum -a 256 -c posix-checksums.txt`, extract the archive for your
-platform and keep the directory intact. Run `./yggdrasil` from that directory.
+platform and run `./yggdrasil-single`. You can copy this Go-free executable
+alone and rename it to `yggdrasil`. It needs an executable temporary directory.
+For the original directory launcher, keep the files together and run
+`./yggdrasil`. See [POSIX packaging](docs/posix-bundles.md).
 The standard archives use the separate `checksums.txt` file.
 
 ### Windows Shen package

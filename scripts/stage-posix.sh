@@ -19,7 +19,7 @@ for target in linux-x86_64 linux-arm64 macos-arm64 macos-x86_64; do
   test -s "$dir/$archive"
   (cd "$dir" && shasum -a 256 "$archive" | cmp - checksums.txt)
   tar -tzf "$dir/$archive" >"$stage/list"
-  for file in LICENSE yggdrasil ygg-image shen-fs.so shen-process.so; do
+  for file in LICENSE yggdrasil-single yggdrasil ygg-image shen-fs.so shen-process.so; do
     grep -Fxq "${archive%.tar.gz}/$file" "$stage/list"
   done
   unlink "$stage/list"

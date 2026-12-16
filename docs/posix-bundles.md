@@ -19,7 +19,25 @@ the extracted launcher and uploads the archive and checksums together.
 The targets are Ubuntu 24.04 and macOS 15, each on x86-64 and arm64. A matching
 checksum confirms file integrity when obtained from a trusted build.
 Packaging needs Python 3 and shasum. Running the image needs neither.
-Extract the entire directory and keep its files together.
+The archive offers two ways to run the same Shen application.
+
+* Copy `yggdrasil-single` alone, optionally renaming it to `yggdrasil`. A closed
+  Shen/JIT launcher restores the image, adapters and resources to a fresh
+  private directory for each call. It passes the original arguments,
+  working directory and standard streams to the image. It removes the
+  private tree after normal completion or a reported application error.
+* Keep the directory together and use `./yggdrasil` to avoid unpacking the
+  image on each launch.
+
+The single-file path needs an absolute, writable, executable TMPDIR
+(default /tmp) with enough free space for the application and its working
+files. An abrupt termination or machine failure can leave a private
+`shen-app-*` directory. The CLI and external tool requirements match the
+directory image. Preserve the accompanying licenses when redistributing.
+The packaging tool accepts only trusted build trees. It loads their native
+adapters and captures every ordinary file, with a 32 MiB limit per file.
+The composition layer in `compose/layers/pack` selects executable files and
+supplies the application's native entry arguments.
 
 The builder invokes the pinned host through a relative directory link in
 its private workspace. This keeps the installation path out of the saved

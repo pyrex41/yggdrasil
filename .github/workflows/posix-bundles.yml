@@ -39,6 +39,8 @@ jobs:
           unlink "$RUNNER_TEMP/relocated jit"
           cmp "$RUNNER_TEMP/bundle/"*.tar.gz "$RUNNER_TEMP/repeat/"*.tar.gz
           scripts/verify-posix-bundle.sh "$RUNNER_TEMP/bundle/"*.tar.gz
+          tar -xzf "$RUNNER_TEMP/bundle/"*.tar.gz -C "$RUNNER_TEMP"
+          scripts/verify-pack.sh "$RUNNER_TEMP"/yggdrasil-posix-*
       - uses: actions/upload-artifact@v4
         with:
           name: yggdrasil-posix-${{ matrix.target }}

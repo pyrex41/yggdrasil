@@ -1,0 +1,6 @@
+(shen.module
+  (version 1)
+  (name pack)
+  (main pack.main)
+  (requires fs process/io)
+  (sources tc- "pack.shen"))
