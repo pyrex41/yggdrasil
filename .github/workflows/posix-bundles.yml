@@ -13,13 +13,12 @@ jobs:
         include:
           - runner: ubuntu-24.04
             target: linux-x86_64
-            suffix: "-static"
           - runner: ubuntu-24.04-arm
             target: linux-arm64
-            suffix: "-static"
           - runner: macos-15
             target: macos-arm64
-            suffix: ""
+          - runner: macos-15-intel
+            target: macos-x86_64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -27,26 +26,11 @@ jobs:
       - name: Verify pinned build inputs
         env:
           TARGET: ${{ matrix.target }}
-          SUFFIX: ${{ matrix.suffix }}
         run: |
           set -euo pipefail
-          field() { awk -F '"' -v key="$1" '$1 == key " = " { print $2 }' compose/tool.lock; }
-          fetch() {
-            local tool="$1" version="$2" name="$3" hash="$4"
-            local archive="$RUNNER_TEMP/$name.tar.gz"
-            curl -fsSL --retry 2 --max-time 90 "https://github.com/tizoc/$tool/releases/download/v$version/$name.tar.gz" -o "$archive"
-            echo "$hash  $archive" | shasum -a 256 -c -
-            tar -C "$RUNNER_TEMP" -xzf "$archive"
-          }
-          jit=$(field jit_version)
-          name="shen-jit-$jit-$TARGET"
-          fetch shen-jit "$jit" "$name" "$(field "jit_${TARGET//-/_}_sha256")"
-          echo "YGGDRASIL_HOST=$RUNNER_TEMP/$name/shen-jit" >>"$GITHUB_ENV"
-          version=$(field version)
-          platform="$TARGET$SUFFIX"
-          name="shen-compose-$version-$platform"
-          fetch shen-compose "$version" "$name" "$(field "${platform//-/_}_sha256")"
-          echo "COMPOSE=$RUNNER_TEMP/$name/shen-compose" >>"$GITHUB_ENV"
+          sh scripts/posix-tools.sh "$RUNNER_TEMP/tools" "$TARGET"
+          echo "YGGDRASIL_HOST=$RUNNER_TEMP/tools/jit/shen-jit" >>"$GITHUB_ENV"
+          echo "COMPOSE=$RUNNER_TEMP/tools/compose/shen-compose" >>"$GITHUB_ENV"
       - name: Compare independent builds and exercise extracted archive
         run: |
           scripts/build-posix-bundle.sh "$RUNNER_TEMP/bundle"
