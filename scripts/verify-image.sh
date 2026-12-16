@@ -6,6 +6,11 @@ trap 'rm -rf "$work"' EXIT
 sh scripts/build-image.sh "$work/ygg"
 sh scripts/build-image.sh "$work/repeat"
 cmp "$work/ygg" "$work/repeat"
+sh scripts/build-image.sh --reference "$work/unshared"
+shared=$(wc -c <"$work/ygg")
+plain=$(wc -c <"$work/unshared")
+echo "saved image bytes, shared $shared, unshared $plain"
+test "$shared" -lt "$plain"
 if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   sh scripts/build-image.sh --posix "$work/first"
   sh scripts/build-image.sh --posix "$work/next"
@@ -80,16 +85,20 @@ for mode in slice full prune reads; do
   esac
   mkdir "$mode"
   ./ygg shake fib.shen "$mode" "$@"
+  mkdir "plain-$mode"
+  ./unshared shake fib.shen "plain-$mode" "$@"
   ./reference shake fib.shen "ref-$mode" "$@" --host "$YGGDRASIL_HOST"
   for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
     test -s "$mode/$f"
     cmp "$mode/$f" "ref-$mode/$f"
+    cmp "$mode/$f" "plain-$mode/$f"
   done
-  for dir in "$mode" "ref-$mode"; do
+  for dir in "$mode" "ref-$mode" "plain-$mode"; do
     "$YGGDRASIL_HOST" eval -e "(map (fn eval-kl) (read-file \"$dir/fib.kl\"))" > "$dir.log"
     grep -Fx 'fib 20 = 6765' "$dir.log"
   done
   cmp "$mode.log" "ref-$mode.log"
+  cmp "$mode.log" "plain-$mode.log"
 done
 # The bare and embedded launchers must agree on aliases and repeated flags.
 for cli in ygg release; do

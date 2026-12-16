@@ -9,7 +9,7 @@ Run it with the pinned Shen/JIT 0.16 and shen-compose 0.4.0. Use
 `COMPOSE` to select an absolute composer path when needed. The
 `--bootstrap` mode generates the catalog and both KLambda modules
 from source without a previous executable or Go. The initial image
-stacks the in-memory compiler and frozen-kernel layers. It shakes the
+stacks the in-memory compiler, frozen-kernel and shared-list layers. It shakes the
 launcher, original application and memory-only application twice in
 fresh directories and checks every output
 before copying the generated inputs. The full verification also needs Go.
@@ -43,6 +43,9 @@ The script performs the following checks.
 
 The current eval-capable shaker retains the full kernel. Full and sliced
 artifacts exercise distinct emission paths but provide no size reduction.
+The [sharing layer](../compose/README.md#shared-kernel-lists) separately
+reduces the saved image by reusing equal immutable subtrees of the
+kernel and its call graph. This leaves the exported kernel unchanged.
 Other downstream builders require separate qualification.
 
 ## Launcher bootstrap

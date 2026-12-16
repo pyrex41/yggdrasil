@@ -3,6 +3,8 @@
 set -eu
 unset SHEN_JIT_PATH SHEN_JIT_IMAGE
 profile=bare
+recipe=compose/image.shen
+if [ "${1:-}" = --reference ]; then recipe=compose/image-reference.shen; shift; fi
 if [ "${1:-}" = --posix ]; then profile=posix; shift; fi
 out=${1:?output executable path}
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
@@ -11,7 +13,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 : "${YGGDRASIL_HOST:?absolute path to Shen/JIT 0.16}"
 "$YGGDRASIL_HOST" --version | grep -F '43.7 (port ("native" "0.16")' >/dev/null
-"${COMPOSE:-shen-compose}" --config compose/image.shen --output "$work"
+"${COMPOSE:-shen-compose}" --config "$recipe" --output "$work"
 cp "${YGGDRASIL_CATALOG:-generated/kernels.txt}" "$work/kernels.txt"
 cp -R KLambda shen/cli.shen shen/image.shen shen/image.shenmod "$work"
 if [ "$profile" = posix ]; then
