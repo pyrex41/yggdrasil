@@ -36,7 +36,7 @@ func TestCheckTypedOK(t *testing.T) {
 	if _, err := shake("tests/typed-ok.shen", plain, host, "sub", true); err != nil {
 		t.Fatalf("plain shake: %v", err)
 	}
-	if _, err := shake("tests/typed-ok.shen", gated, host, "sub", true); err != nil {
+	if _, err := shake("tests/typed-ok.shen", gated, host, "sub", true, shakeOpts{checked: []string{strings.Join(host, " "), ver}}); err != nil {
 		t.Fatalf("gated-path shake: %v", err)
 	}
 	for _, name := range []string{"kernel.kl", "typed-ok.kl"} {
@@ -53,9 +53,15 @@ func TestCheckTypedOK(t *testing.T) {
 		}
 	}
 
-	// Manifest recording: appended lines land next to needs-eval.
-	if err := appendTypecheckManifest(gated, host, ver); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"yggdrasil.manifest", "yggdrasil.manifest.txt"} {
+		b, err := os.ReadFile(filepath.Join(plain, name))
+		if err != nil || strings.Contains(string(b), "typechecked") {
+			t.Fatalf("unexpected check record %s: %v", name, err)
+		}
+	}
+	sexp, err := os.ReadFile(filepath.Join(gated, "yggdrasil.manifest"))
+	if err != nil || !strings.Contains(string(sexp), `("typechecked" true)`) {
+		t.Fatalf("missing check record: %v", err)
 	}
 	m, err := os.ReadFile(filepath.Join(gated, "yggdrasil.manifest.txt"))
 	if err != nil {
@@ -102,6 +108,22 @@ func TestCheckUnsignedDefineFails(t *testing.T) {
 	for _, want := range []string{"name=nosig", "no type signature"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("FAIL report missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestCheckEvidence(t *testing.T) {
+	const ok = "yggdrasil-check: OK files=1 inferences=42 version=43.7"
+	const fail = "yggdrasil-check: FAIL file=prog.shen"
+	for _, bad := range []string{"", fail, ok + "\n" + fail, fail + "\n" + ok, ok + "\n" + ok, "yggdrasil-check: OKAY", strings.Replace(ok, "files=1", "files=0", 1), strings.Replace(ok, "42", "", 1), strings.TrimSuffix(ok, "43.7")} {
+		if v, pass := parseCheckOK(bad); pass || v != "" {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	for _, v := range []string{"43.7", "Shen 41.2", "?"} {
+		input := "progress\r\n" + strings.TrimSuffix(ok, "43.7") + v + "\r\ndone"
+		if got, pass := parseCheckOK(input); !pass || got != v {
+			t.Errorf("lost version %q in %q", v, input)
 		}
 	}
 }

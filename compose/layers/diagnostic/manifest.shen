@@ -1,0 +1,1 @@
+(features "bootstrap-diagnostic")

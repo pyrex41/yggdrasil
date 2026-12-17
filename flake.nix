@@ -26,7 +26,7 @@
 
       # The ShenOSKernel releases in versions.json, fetched by their archive
       # SHA-256 (the same hash scripts/sync-kernel.sh checks) and unpacked.
-      # Nothing under KLambda/<version>/ is vendored in git.
+      # Refresh the module snapshot from the pinned archive during packaging.
       kernelSrc = pkgs: version: k: pkgs.runCommand "ShenOSKernel-${version}" {
         src = pkgs.fetchurl {
           url = "https://github.com/Shen-Language/shen-sources/releases/download/${k.tag}/ShenOSKernel-${version}.tar.gz";
@@ -90,7 +90,7 @@
           pname = "yggdrasil";
           version = self.shortRev or self.dirtyShortRev or "dev";
           src = pkgs.lib.cleanSource ./.;
-          vendorHash = null;
+          vendorHash = "sha256-Gn9g9YYJCVbtXU5c5JFHNCC9MIObk0cr5fcq9maw8PU=";
           subPackages = [ "." ];
           preBuild = syncKernel pkgs;
           doCheck = false; # tests need a stage-1 Shen host; see checks
@@ -136,11 +136,6 @@
             YGGDRASIL_SHEN_WASM_SRC = "${shen-wasm}";
             YGGDRASIL_SHEN_SCHEME_SRC = "${shen-scheme}";
           };
-          # go:embed needs KLambda/<version>/ in the working tree (copies, not
-          # symlinks); this is a no-op once the pinned kernel is in place.
-          shellHook = ''
-            ${syncKernel pkgs}
-          '';
         };
       });
     };

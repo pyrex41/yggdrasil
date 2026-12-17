@@ -1,0 +1,2 @@
+43.7 (default)  hosts: shen-jit 0.16 (tizoc/shen-jit), shen-jit 0.18 (tizoc/shen-jit), shen-scheme main (tizoc/shen-scheme), shen-wasm main (pyrex41/shen-wasm)
+43.9  hosts: shen-jit 0.20-thorn-pr28 (tizoc/shen-jit)

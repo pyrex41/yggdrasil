@@ -12,7 +12,22 @@ permissions:
   contents: write
 
 jobs:
+  archives:
+    uses: ./.github/workflows/packages.yml
+    permissions:
+      contents: read
+  posix:
+    uses: ./.github/workflows/posix-bundles.yml
+    permissions:
+      contents: read
+  windows-image:
+    uses: ./.github/workflows/windows-image.yml
+    permissions:
+      contents: read
   goreleaser:
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    needs: [archives, posix, windows-image]
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +39,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yggdrasil-posix-*
+          path: ${{ runner.temp }}/qualified
+      - name: Verify all four Shen bundles before publication
+        run: sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yggdrasil-shen-windows-*
+          path: ${{ runner.temp }}/qualified
+      - name: Verify both tested Windows Shen packages
+        run: sh scripts/stage-windows.sh "$RUNNER_TEMP/qualified"
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"

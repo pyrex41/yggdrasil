@@ -1,0 +1,6 @@
+(source ".")
+(files "yggdrasil.shen")
+(layer "compose/layers/memory")
+(layer "compose/layers/image")
+(layer "compose/layers/sharing")
+(output "compose/image-generated")

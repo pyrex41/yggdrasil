@@ -98,12 +98,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch the pinned ShenOSKernel into KLambda/ (checked by hash)
+      - name: Fetch the pinned ShenOSKernel inputs
         shell: bash
         run: sh scripts/sync-kernel.sh
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
+      - run: go mod download
       - name: Check the generated Shen source layer
         if: github.event_name == 'workflow_dispatch' && inputs.check_compose && runner.os == 'Linux'
         shell: bash
@@ -114,6 +115,14 @@ jobs:
           echo "6ddfd5da8b1f85eb0be7afea961d8cd45c3eef349fc5bd942ab9ba3d22405199  $RUNNER_TEMP/$file.tar.gz" | sha256sum -c -
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$file.tar.gz"
           COMPOSE="$RUNNER_TEMP/$file/shen-compose" sh scripts/compose.sh --check
+      - name: Install and shake offline with cached Go dependencies
+        shell: bash
+        run: |
+          set -eu
+          export GOPROXY=off GOBIN="$RUNNER_TEMP/bin"
+          go install .
+          "$GOBIN/yggdrasil" shake tests/fib.shen "$RUNNER_TEMP/fib" --host builtin
+          test -s "$RUNNER_TEMP/fib/fib.kl"
       - run: go build -o yggdrasil_bin ./...
       - run: go vet ./...
       - name: go test, and assert the skip count

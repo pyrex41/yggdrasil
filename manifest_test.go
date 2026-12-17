@@ -96,10 +96,24 @@ var requiredTxtKeys = map[string]string{
 	"computed-names": "analysis_test.go and footprint_test.go read `computed-names=`",
 }
 
-// txtManifestKeys is the key half of the line-oriented manifest, as a set.
-// It reuses manifestPairs (main.go) -- the reader every consumer of this file
-// already goes through -- so a manifest this test accepts is one the stage-2
-// builders can read.
+// manifestPairs reads the shake manifest as a set of "key=value" lines.  Only
+// membership is needed (does the manifest say needs-eval=true?), and repeated
+// keys like fn= are common, so a set of whole lines is the honest shape --
+// a map[key]value would silently drop all but the last fn=.
+func manifestPairs(outdir string) map[string]bool {
+	b, err := os.ReadFile(filepath.Join(outdir, "yggdrasil.manifest.txt"))
+	if err != nil {
+		return nil // no manifest: callers treat this as "cannot tell"
+	}
+	pairs := map[string]bool{}
+	for _, ln := range strings.Split(string(b), "\n") {
+		if ln = strings.TrimSpace(ln); ln != "" {
+			pairs[ln] = true
+		}
+	}
+	return pairs
+}
+
 func txtManifestKeys(t *testing.T, dir string) map[string]bool {
 	t.Helper()
 	pairs := manifestPairs(dir)

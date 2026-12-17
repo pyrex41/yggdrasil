@@ -1,0 +1,137 @@
+name: Windows Shen image
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, arch: x86_64}
+          - {runner: windows-11-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native Windows application and upstream DLLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(cygpath -u "$RUNNER_TEMP")/windows-tools
+          mkdir "$tools"
+          arch=${{ matrix.arch }}
+          helpers="$PWD/pack/windows"
+          source "$helpers/tools.sh"
+          for run in first repeat; do
+            YGGDRASIL_HOST="$jit" sh scripts/build-image.sh --posix "$tools/$run" --single
+            for adapter in fs process; do
+              mv "$tools/$run/shen-$adapter.so" "$tools/$run/shen-$adapter.dll"
+            done
+          done
+          cd "$tools"
+          diff -r first repeat
+          mkdir release
+          python "$helpers/zip.py" yggdrasil "$arch" "$jit"
+          (cd release && sha256sum -b *.zip >windows-checksums.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yggdrasil-shen-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/windows-tools/release/
+          if-no-files-found: error
+
+  qualify:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, arch: x86_64}
+          - {runner: windows-11-arm, arch: x86_64}
+          - {runner: windows-11-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: yggdrasil-shen-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/release
+      - name: Verify the package and independent test host
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location "$env:RUNNER_TEMP/release"
+          $zip = 'yggdrasil-shen-windows-${{ matrix.arch }}.zip'
+          if ((Get-FileHash $zip).Hash -ne (Get-Content windows-checksums.txt).Split(' ')[0]) { throw 'archive checksum' }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/application with spaces"
+          $lock = Get-Content "$env:GITHUB_WORKSPACE/compose/tool.lock"
+          $version = ($lock -match '^jit_version = ')[0].Split('"')[1]
+          $hash = ($lock -match '^jit_windows_x86_64_sha256 = ')[0].Split('"')[1]
+          $name = "shen-jit-$version-windows-x86_64"
+          curl.exe -fsSL --retry 2 --max-time 90 "https://github.com/tizoc/shen-jit/releases/download/v$version/$name.zip" -o jit.zip
+          if ($LASTEXITCODE -or (Get-FileHash jit.zip).Hash -ne $hash) { throw 'test host checksum' }
+          Expand-Archive jit.zip .
+          "TEST_JIT=$PWD/$name/shen-jit.exe" >>$env:GITHUB_ENV
+      - name: Exercise the extracted image outside the checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'application with spaces'
+          foreach ($file in 'yggdrasil.ps1','ygg-image.exe','shen-fs.dll','shen-process.dll','LICENSE') {
+            if (!(Test-Path "$root/$file" -PathType Leaf)) { throw $file }
+          }
+          $null = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/caller café"
+          Set-Location "$env:RUNNER_TEMP/caller café"
+          Copy-Item "$root/tests/fib.shen" 'my fib.shen'
+          & "$root/yggdrasil.ps1" shake 'my fib.shen' 'out dir' --host builtin
+          if ($LASTEXITCODE -ne 0) { throw 'shake failed' }
+          & "$root/yggdrasil.ps1" shake 'my fib.shen' 'external' --host $env:TEST_JIT
+          if ($LASTEXITCODE -ne 0) { throw 'external shake failed' }
+          if (Test-Path 'my fib.kl') { throw 'wrote intermediate' }
+          foreach ($file in 'kernel.kl','yggdrasil.manifest','yggdrasil.manifest.txt') {
+            if (!(Get-Item "out dir/$file").Length -or (Get-FileHash "out dir/$file").Hash -ne (Get-FileHash "external/$file").Hash) { throw $file }
+          }
+          # The fixture has one lexical binder. Normalize that exact identifier only.
+          function Read-FibModule($dir) {
+            $text = Get-Content -Raw "$dir/my fib.kl"
+            if ($text -cnotmatch '^\(defun fib \((V[0-9]+)\)') { throw 'missing fib binding' }
+            $binder = $Matches[1]
+            return ($text -creplace "\b$binder\b",'ARG')
+          }
+          if ((Read-FibModule 'out dir') -cne (Read-FibModule 'external')) { throw 'different user modules' }
+          & "$root/yggdrasil.ps1" shake 'missing.shen' 'bad' --host builtin 2>failure
+          if ($LASTEXITCODE -eq 0 -or (Test-Path 'bad/kernel.kl')) { throw 'missing input accepted' }
+          $bin = Join-Path $PWD 'renamed tool.exe'
+          Copy-Item "$root/yggdrasil-single.exe" $bin
+          $temp = Join-Path $PWD 'temporary café'
+          $null = New-Item -ItemType Directory -Path $temp
+          $env:TEMP = $env:TMP = $temp
+          $env:PATH = ''
+          & $bin shake 'my fib.shen' single --host builtin
+          if ($LASTEXITCODE -or (Read-FibModule 'single') -cne (Read-FibModule 'external')) { throw 'single-file shake' }
+          foreach ($file in 'kernel.kl','yggdrasil.manifest','yggdrasil.manifest.txt') {
+            if ((Get-FileHash "single/$file").Hash -ne (Get-FileHash "external/$file").Hash) { throw $file }
+          }
+          Set-Content -Encoding utf8NoBOM 'typed file.shen' '(define twice { number --> number } X -> (+ X X))'
+          & $bin shake --typecheck 'typed file.shen' 'typed result' --host builtin
+          if ($LASTEXITCODE -or !(Test-Path 'typed result/typed file.kl')) { throw 'typed standalone shake' }
+          & $bin shake 'missing.shen' bad --host builtin 2>failure
+          if ($LASTEXITCODE -ne 1 -or (Test-Path 'bad/kernel.kl')) { throw 'missing input accepted' }
+          if (Get-ChildItem -Force $temp) { throw 'standalone temporary files remain' }
+          exit 0
+
+  stage:
+    needs: qualify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yggdrasil-shen-windows-*
+          path: ${{ runner.temp }}/qualified
+      - run: sh scripts/stage-windows.sh "$RUNNER_TEMP/qualified"

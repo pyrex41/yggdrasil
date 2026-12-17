@@ -1996,7 +1996,7 @@
 (define truncate-filename
   {string --> string --> string}
   "" Out -> Out
-  (@s "/" S) _ -> (truncate-filename S "")
+  (@s C S) _ -> (truncate-filename S "") where (ygg.separator? C)
   (@s S Ss) Out -> (truncate-filename Ss (cn Out S)))
 
 \\ ========================== writing KL files ============================
@@ -2070,6 +2070,17 @@
   [] -> 0
   [_ | Xs] -> (+ 1 (ygg.len Xs)))
 
+(set ygg.*checked* [])
+
+(define ygg.write-check
+  _ _ [] -> done
+  Sink sexp [Host Version] ->
+    (do (pr-kl-line ["typechecked" true] Sink)
+        (pr-kl-line ["typecheck-host" Host] Sink)
+        (pr-kl-line ["typecheck-kernel" Version] Sink))
+  Sink txt [Host Version] ->
+    (pr (make-string "typechecked=true~%typecheck-host=~A~%typecheck-kernel=~A~%" Host Version) Sink))
+
 (define write-manifest-sexp
   Dir UserFiles Fns Required Optional Globals NeedsEval Computed NPruned Reaches Cannot InitOrder Strip ->
     (let Sink (open (@s Dir "/yggdrasil.manifest") out)
@@ -2091,6 +2102,7 @@
          WC (pr-kl-line ["cannot-reach" | Cannot] Sink)
          WD (ygg.shaken-line-sexp Sink)
          WE (ygg.trace-manifest-sexp Sink)
+         WF (ygg.write-check Sink sexp (value ygg.*checked*))
          (close Sink)))
 
 (define write-manifest-txt
@@ -2114,6 +2126,7 @@
          WC (ygg.mapc (/. C (pr (make-string "cannot-reach=~A~%" C) Sink)) Cannot)
          WD (ygg.shaken-line-txt Sink)
          WE (ygg.trace-manifest-txt Sink)
+         WF (ygg.write-check Sink txt (value ygg.*checked*))
          (close Sink)))
 
 \\ ======================= initialisation order check =====================
@@ -3608,3 +3621,40 @@
 \\ writes goes through pr, so a kernel-pr host (shen-jit, shen-scheme) would
 \\ otherwise write zero-byte files and report that the shake failed.
 (set *hush* false)
+
+\\ ============================ host dispatcher ===========================
+\\ The native launcher supplies one data request to this boundary.  Keeping
+\\ mode selection and mutable analysis settings here means every host uses
+\\ the same Shen policy, while the launcher remains responsible only for
+\\ process, filesystem and timeout concerns.
+(define yggdrasil.dispatch
+  [shake Files Dir Full Prune Reads Host Version]
+   -> (let Old (value ygg.*checked*)
+           Save (set ygg.*checked* [Host Version])
+           Result (trap-error (yggdrasil.dispatch [shake Files Dir Full Prune Reads])
+                    (/. E (do (set ygg.*checked* Old) (simple-error (error-to-string E)))))
+           Restore (set ygg.*checked* Old)
+           Result)
+  [shake Files Dir Full Prune Reads]
+   -> (let OldPrune (value ygg.*prune-init*)
+            OldReads (value ygg.*port-reads*)
+            SetPrune (set ygg.*prune-init* Prune)
+            SetReads (set ygg.*port-reads* Reads)
+            Result (if Full
+                      (yggdrasil.shake-full Files Dir)
+                      (yggdrasil.shake Files Dir))
+            RestoreReads (set ygg.*port-reads* OldReads)
+            RestorePrune (set ygg.*prune-init* OldPrune)
+            Result)
+  [check Files _ _ _ _] -> (yggdrasil.check Files)
+  [why Files _ _ _ _] -> (yggdrasil.why Files)
+  [why-trace Files Target _ _ _] -> (yggdrasil.why-trace Files Target)
+  [facts Files Dir _ Prune Reads]
+   -> (let OldPrune (value ygg.*prune-init*)
+            OldReads (value ygg.*port-reads*)
+            SetPrune (set ygg.*prune-init* Prune)
+            SetReads (set ygg.*port-reads* Reads)
+            Result (yggdrasil.facts Files Dir)
+            RestoreReads (set ygg.*port-reads* OldReads)
+            RestorePrune (set ygg.*prune-init* OldPrune)
+            Result))

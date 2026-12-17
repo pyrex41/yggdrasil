@@ -1,15 +1,11 @@
 # Kernel provenance
 
-Nothing under `KLambda/<version>/` is vendored in git. Each such directory holds the
-sixteen `.kl` files of one community **ShenOSKernel** release from
-[Shen-Language/shen-sources](https://github.com/Shen-Language/shen-sources), byte for
-byte, with that release's `LICENSE`. `../versions.json` pins each release's tag,
-commit and archive SHA-256. Three paths write the directory, all checked against
-that hash:
-
-- `scripts/sync-kernel.sh`, which downloads and verifies the release archive;
-- the Nix package (`preBuild`), from a `fetchurl` of the same archive;
-- the Nix devShell (`shellHook`), the same way.
+The source distribution includes the sixteen unmodified KLambda inputs
+and LICENSE from the [ShenOSKernel release](https://github.com/Shen-Language/shen-sources).
+This lets Go embed them without a pre-build download. The tag, commit and
+release archive SHA-256 are pinned in `../versions.json`. Regenerate with
+`sh scripts/sync-kernel.sh` in a clean checkout. CI compares the snapshot
+with both the verified release and the [composed source build](../docs/kernel-rebuild.md).
 
 | kernel | tag object | commit |
 |---|---|---|

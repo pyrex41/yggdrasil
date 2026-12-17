@@ -1,0 +1,71 @@
+name: POSIX bundles
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x86_64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+          - runner: macos-15
+            target: macos-arm64
+          - runner: macos-15-intel
+            target: macos-x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pinned build inputs
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          sh scripts/posix-tools.sh "$RUNNER_TEMP/tools" "$TARGET"
+          echo "YGGDRASIL_HOST=$RUNNER_TEMP/tools/jit/shen-jit" >>"$GITHUB_ENV"
+          echo "SHEN_JIT_SOURCE=$RUNNER_TEMP/tools/jit-source.tar.gz" >>"$GITHUB_ENV"
+          echo "COMPOSE=$RUNNER_TEMP/tools/compose/shen-compose" >>"$GITHUB_ENV"
+      - name: Compare independent builds and exercise extracted archive
+        run: |
+          scripts/build-posix-bundle.sh "$RUNNER_TEMP/bundle"
+          ln -s "$(dirname "$YGGDRASIL_HOST")" "$RUNNER_TEMP/relocated jit"
+          YGGDRASIL_HOST="$RUNNER_TEMP/relocated jit/shen-jit" scripts/build-posix-bundle.sh "$RUNNER_TEMP/repeat"
+          unlink "$RUNNER_TEMP/relocated jit"
+          cmp "$RUNNER_TEMP/bundle/"*.tar.gz "$RUNNER_TEMP/repeat/"*.tar.gz
+          scripts/verify-posix-bundle.sh "$RUNNER_TEMP/bundle/"*.tar.gz
+          tar -xzf "$RUNNER_TEMP/bundle/"*.tar.gz -C "$RUNNER_TEMP"
+          scripts/verify-pack.sh "$RUNNER_TEMP"/yggdrasil-posix-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yggdrasil-posix-${{ matrix.target }}
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+
+  stage:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: yggdrasil-posix-*
+          path: ${{ runner.temp }}/qualified
+      - name: Exercise release staging and reject a modified bundle
+        run: |
+          set -eu
+          sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"
+          (cd .release-posix && sha256sum -c posix-checksums.txt)
+          mv .release-posix "$RUNNER_TEMP/verified"
+          mv "$RUNNER_TEMP/qualified/yggdrasil-posix-linux-arm64" "$RUNNER_TEMP/held"
+          if sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"; then exit 1; fi
+          mv "$RUNNER_TEMP/held" "$RUNNER_TEMP/qualified/yggdrasil-posix-linux-arm64"
+          printf 'tamper' >>"$RUNNER_TEMP/qualified/yggdrasil-posix-linux-x86_64/yggdrasil-posix-linux-x86_64.tar.gz"
+          if sh scripts/stage-posix.sh "$RUNNER_TEMP/qualified"; then exit 1; fi

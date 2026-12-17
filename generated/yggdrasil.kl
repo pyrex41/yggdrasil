@@ -1,0 +1,759 @@
+(set *kernel-version* (version))
+
+(set *kernel-dir* (cn "KLambda/" (cn (value *kernel-version*) "/")))
+
+(trap-error (close (open (cn (value *kernel-dir*) "init.kl") in)) (lambda E (simple-error (cn "Yggdrasil has no kernel " (cn (value *kernel-version*) " to match this stage-1 host (yggdrasil kernels lists them)")))))
+
+(set *kernel* (map (lambda F (cn (value *kernel-dir*) (cn F ".kl"))) (cons "toplevel" (cons "core" (cons "sys" (cons "dict" (cons "sequent" (cons "yacc" (cons "reader" (cons "prolog" (cons "track" (cons "load" (cons "writer" (cons "macros" (cons "declarations" (cons "types" (cons "t-star" (cons "init" ()))))))))))))))))))
+
+(set *callgraph-cache* (cn "callgraph-cache-" (cn (value *kernel-version*) ".shen")))
+
+(set *primitives* (cons if (cons and (cons or (cons cond (cons defun (cons lambda (cons let (cons freeze (cons type (cons trap-error (cons cons (cons hd (cons tl (cons cons? (cons intern (cons pos (cons tlstr (cons cn (cons str (cons string? (cons n->string (cons string->n (cons set (cons value (cons simple-error (cons error-to-string (cons absvector (cons address-> (cons <-address (cons absvector? (cons write-byte (cons read-byte (cons open (cons close (cons get-time (cons eval-kl (cons = (cons + (cons - (cons * (cons / (cons > (cons < (cons >= (cons <= (cons number? (cons char-stream? (cons read-unit-string (cons write-string (cons *stinput* (cons *stoutput* ()))))))))))))))))))))))))))))))))))))))))))))))))))))
+
+(defun ygg.mapc (V4860 V4861) (cond ((= () V4861) done) ((cons? V4861) (do (V4860 (hd V4861)) (ygg.mapc V4860 (tl V4861)))) (true (simple-error "partial function ygg.mapc"))))
+
+(defun ygg.filter (V4866 V4867) (cond ((= () V4867) ()) ((and (cons? V4867) (V4866 (hd V4867))) (cons (hd V4867) (ygg.filter V4866 (tl V4867)))) ((cons? V4867) (ygg.filter V4866 (tl V4867))) (true (simple-error "partial function ygg.filter"))))
+
+(defun ygg.remove-dups (V4868) (cond ((= () V4868) ()) ((and (cons? V4868) (element? (hd V4868) (tl V4868))) (ygg.remove-dups (tl V4868))) ((cons? V4868) (cons (hd V4868) (ygg.remove-dups (tl V4868)))) (true (simple-error "partial function ygg.remove-dups"))))
+
+(defun ygg.copy-file (V4869 V4870) (let W4871 (read-file-as-bytelist V4869) (let W4872 (open V4870 out) (let W4873 (ygg.mapc (lambda Z4874 (write-byte Z4874 W4872)) W4871) (let W4875 (close W4872) V4870)))))
+
+(defun ygg.kl-output (V4880) (cond ((and (cons? V4880) (and (= defun (hd V4880)) (and (cons? (tl V4880)) (and (= fail (hd (tl V4880))) (and (cons? (tl (tl V4880))) (and (= () (hd (tl (tl V4880)))) (and (cons? (tl (tl (tl V4880)))) (= () (tl (tl (tl (tl V4880)))))))))))) (cons (cons defun (cons fail (cons () (cons shen.fail! ())))) ())) ((cons? V4880) (cons V4880 ())) (true ())))
+
+(defun ygg.compile-source (V4881) (let W4882 (read-file V4881) (let W4883 (map (lambda Z4884 (shen.partial (shen.shen->kl-h Z4884))) W4882) (cons (shen.klfile V4881) (cons (mapcan (lambda Z4885 (ygg.kl-output Z4885)) W4883) ())))))
+
+(defun ygg.bootstrap-files (V4886) (map (lambda Z4887 (ygg.compile-source Z4887)) (ygg.expand-files V4886)))
+
+(defun ygg.read-user-kl (V4888) (map (lambda Z4889 (ygg.strip-loads (hd (tl Z4889)))) V4888))
+
+(defun ygg.expand-files (V4890) (let W4891 (reverse (ygg.expand-h V4890 () ())) (let W4892 (ygg.check-basenames W4891 ()) W4891)))
+
+(defun ygg.literal-loads (V4895) (cond ((= () V4895) ()) ((and (cons? V4895) (and (cons? (hd V4895)) (and (= load (hd (hd V4895))) (and (cons? (tl (hd V4895))) (and (= () (tl (tl (hd V4895)))) (string? (hd (tl (hd V4895))))))))) (cons (hd (tl (hd V4895))) (ygg.literal-loads (tl V4895)))) ((cons? V4895) (append (ygg.literal-loads (hd V4895)) (ygg.literal-loads (tl V4895)))) (true ())))
+
+(defun ygg.dynamic-files (V4896 V4897) (reverse (ygg.dynamic-files-h (map (lambda Z4898 (cons Z4898 (cons () ()))) V4896) V4897 ())))
+
+(defun ygg.dynamic-files-h (V4901 V4902 V4903) (cond ((= () V4901) V4903) ((and (cons? V4901) (and (cons? (hd V4901)) (and (cons? (tl (hd V4901))) (and (= () (tl (tl (hd V4901)))) (ygg.dynamic-cycle? (hd (hd V4901)) (hd (tl (hd V4901)))))))) (ygg.dynamic-files-h (tl V4901) V4902 V4903)) ((and (cons? V4901) (and (cons? (hd V4901)) (and (cons? (tl (hd V4901))) (= () (tl (tl (hd V4901))))))) (let W4904 (ygg.read-optional-file (hd (hd V4901))) (let W4905 (ygg.literal-loads W4904) (let W4906 (map (lambda Z4907 (ygg.resolve-path (ygg.dirname (hd (hd V4901))) Z4907)) W4905) (let W4908 (ygg.filter (lambda Z4909 (and (ygg.readable-file? Z4909) (not (ygg.path-seen? Z4909 V4902)))) W4906) (let W4910 (append (map (lambda Z4911 (cons Z4911 (cons (cons (hd (hd V4901)) (hd (tl (hd V4901)))) ()))) W4908) (tl V4901)) (let W4912 (append W4908 V4902) (let W4913 (append W4908 V4903) (ygg.dynamic-files-h W4910 W4912 W4913))))))))) (true (simple-error "partial function ygg.dynamic-files-h"))))
+
+(defun ygg.read-optional-file (V4914) (trap-error (read-file V4914) (lambda Z4915 ())))
+
+(defun ygg.readable-file? (V4916) (trap-error (do (read-file V4916) true) (lambda Z4917 false)))
+
+(defun ygg.dynamic-cycle? (V4918 V4919) (element? (ygg.canonical-path V4918) (map (lambda Z4920 (ygg.canonical-path Z4920)) V4919)))
+
+(defun ygg.path-seen? (V4921 V4922) (element? (ygg.canonical-path V4921) (map (lambda Z4923 (ygg.canonical-path Z4923)) V4922)))
+
+(defun ygg.canonical-path (V4924) (ygg.canonical-parts (ygg.path-parts V4924) ()))
+
+(defun ygg.path-parts (V4925) (cond ((= "" V4925) ()) (true (ygg.path-parts-h V4925 "" ()))))
+
+(defun ygg.path-parts-h (V4926 V4927 V4928) (cond ((and (= "" V4926) (= "" V4927)) (reverse V4928)) ((= "" V4926) (reverse (cons V4927 V4928))) ((and (shen.+string? V4926) (ygg.separator? (hdstr V4926))) (ygg.path-parts-h (tlstr V4926) "" (cons V4927 V4928))) ((shen.+string? V4926) (ygg.path-parts-h (tlstr V4926) (cn V4927 (hdstr V4926)) V4928)) (true (simple-error "partial function ygg.path-parts-h"))))
+
+(defun ygg.canonical-parts (V4931 V4932) (cond ((= () V4931) (reverse V4932)) ((and (cons? V4931) (and (= "" (hd V4931)) (= () V4932))) (ygg.canonical-parts (tl V4931) (cons "" ()))) ((and (cons? V4931) (= "" (hd V4931))) (ygg.canonical-parts (tl V4931) V4932)) ((and (cons? V4931) (= "." (hd V4931))) (ygg.canonical-parts (tl V4931) V4932)) ((and (cons? V4931) (and (= ".." (hd V4931)) (and (cons? V4932) (= ".." (hd V4932))))) (ygg.canonical-parts (tl V4931) (cons ".." V4932))) ((and (cons? V4931) (and (= ".." (hd V4931)) (and (cons? V4932) (= "" (hd V4932))))) (ygg.canonical-parts (tl V4931) V4932)) ((and (cons? V4931) (and (= ".." (hd V4931)) (cons? V4932))) (ygg.canonical-parts (tl V4931) (tl V4932))) ((and (cons? V4931) (= ".." (hd V4931))) (ygg.canonical-parts (tl V4931) (cons ".." V4932))) ((cons? V4931) (ygg.canonical-parts (tl V4931) (cons (hd V4931) V4932))) (true (simple-error "partial function ygg.canonical-parts"))))
+
+(defun ygg.expand-h (V4935 V4936 V4937) (cond ((= () V4935) V4937) ((cons? V4935) (ygg.expand-h (tl V4935) V4936 (ygg.expand-one (hd V4935) V4936 V4937))) (true (simple-error "partial function ygg.expand-h"))))
+
+(defun ygg.expand-one (V4942 V4943 V4944) (cond ((element? V4942 V4943) (ygg.load-fail "cycle" V4942)) ((ygg.basename-seen? V4942 V4943) (ygg.load-fail "same-basename" V4942)) ((element? V4942 V4944) (ygg.load-fail "loaded-twice" V4942)) ((ygg.basename-seen? V4942 V4944) (ygg.load-fail "same-basename" V4942)) (true (let W4945 (ygg.dirname V4942) (let W4946 (map (lambda Z4947 (ygg.resolve-path W4945 Z4947)) (ygg.leading-loads (read-file V4942))) (cons V4942 (ygg.expand-h W4946 (cons V4942 V4943) V4944)))))))
+
+(defun ygg.basename-seen? (V4948 V4949) (element? (truncate-filename V4948 "") (map (lambda Z4950 (truncate-filename Z4950 "")) V4949)))
+
+(defun ygg.leading-loads (V4953) (cond ((and (cons? V4953) (and (cons? (hd V4953)) (and (= load (hd (hd V4953))) (and (cons? (tl (hd V4953))) (and (= () (tl (tl (hd V4953)))) (string? (hd (tl (hd V4953))))))))) (cons (hd (tl (hd V4953))) (ygg.leading-loads (tl V4953)))) (true ())))
+
+(defun ygg.strip-loads (V4954) (cond ((and (cons? V4954) (and (cons? (hd V4954)) (and (= load (hd (hd V4954))) (and (cons? (tl (hd V4954))) (and (= () (tl (tl (hd V4954)))) (string? (hd (tl (hd V4954))))))))) (ygg.strip-loads (tl V4954))) (true V4954)))
+
+(defun ygg.check-basenames (V4957 V4958) (cond ((= () V4957) done) ((cons? V4957) (let W4959 (truncate-filename (hd V4957) "") (if (element? W4959 V4958) (ygg.load-fail "same-basename" (hd V4957)) (ygg.check-basenames (tl V4957) (cons W4959 V4958))))) (true (simple-error "partial function ygg.check-basenames"))))
+
+(defun ygg.load-fail (V4960 V4961) (do (pr (cn "yggdrasil-shake: FAIL load " (shen.app V4960 (cn " file=" (shen.app V4961 "
+" shen.a)) shen.a)) (stoutput)) (simple-error (cn "load: " (shen.app V4960 (cn ": " (shen.app V4961 "" shen.a)) shen.a)))))
+
+(defun ygg.dirname (V4962) (ygg.dirname-h V4962 "" ""))
+
+(defun ygg.dirname-h (V4965 V4966 V4967) (cond ((= "" V4965) V4967) ((and (shen.+string? V4965) (ygg.separator? (hdstr V4965))) (ygg.dirname-h (tlstr V4965) "" (cn V4967 (cn V4966 (hdstr V4965))))) ((shen.+string? V4965) (ygg.dirname-h (tlstr V4965) (cn V4966 (hdstr V4965)) V4967)) (true (simple-error "partial function ygg.dirname-h"))))
+
+(defun ygg.separator? (V4968) (or (= V4968 "/") (= V4968 (n->string 92))))
+
+(defun ygg.resolve-path (V4970 V4971) (cond ((ygg.absolute-path? V4971) V4971) (true (cn V4970 V4971))))
+
+(defun ygg.absolute-path? (V4979) (cond ((= "" V4979) false) ((and (shen.+string? V4979) (ygg.separator? (hdstr V4979))) true) ((and (shen.+string? V4979) (and (shen.+string? (tlstr V4979)) (= ":" (hdstr (tlstr V4979))))) true) (true false)))
+
+(defun ygg.pipeline (V4980) (let W4981 (value *maximum-print-sequence-size*) (let W4982 (set *maximum-print-sequence-size* 1000000000) (let W4983 (kernel-code) (let W4984 (call-graph W4983) (let W4985 (ygg.expand-files V4980) (let W4986 (map (lambda Z4987 (ygg.compile-source Z4987)) W4985) (let W4988 (ygg.read-user-kl W4986) (let W4989 (ygg.dynamic-files W4985 W4985) (let W4990 (map (lambda Z4991 (ygg.compile-source Z4991)) W4989) (let W4992 (ygg.read-user-kl W4990) (let W4993 (append (function-calls W4988) (function-calls W4992)) (let W4994 (ygg.strip-mode W4988 W4993) (let W4995 (not (= W4994 false)) (let W4996 (strip-user-declares W4988 W4994) (let W4997 (toplevel-forms W4983) (let W4998 (prepare-tops W4997 W4994 (ygg.observes-signatures? (append W4988 W4992)) (ygg.observes-macros? W4993)) (let W4999 (append (mapcan (lambda Z5000 (called-fns Z5000)) W4998) (append (function-calls W4996) (function-calls W4992))) (let W5001 (ygg.shake-rules-run W4983 W4984 W4997 W4996 W4993 (append W4988 W4992)) (let W5002 (ygg.rule-footprint W4999 W4984) (cons (cons maxprint (cons W4981 ())) (cons (cons kernel (cons W4983 ())) (cons (cons graph (cons W4984 ())) (cons (cons klfiles (cons (map (lambda Z5003 (hd Z5003)) W4986) ())) (cons (cons rawfs (cons W4993 ())) (cons (cons evalfree (cons W4995 ())) (cons (cons strip (cons W4994 ())) (cons (cons rawkl (cons W4988 ())) (cons (cons kl (cons W4996 ())) (cons (cons alltops (cons W4997 ())) (cons (cons tops (cons W4998 ())) (cons (cons seeds (cons W4999 ())) (cons (cons foot (cons W5002 ())) ())))))))))))))))))))))))))))))))))
+
+(defun ygg.pl (V5007 V5008) (cond ((and (cons? V5008) (and (cons? (hd V5008)) (and (cons? (tl (hd V5008))) (and (= () (tl (tl (hd V5008)))) (= V5007 (hd (hd V5008))))))) (hd (tl (hd V5008)))) ((cons? V5008) (ygg.pl V5007 (tl V5008))) (true (simple-error "partial function ygg.pl"))))
+
+(defun ygg.pl-kernel (V5009) (ygg.pl kernel V5009))
+
+(defun ygg.pl-graph (V5010) (ygg.pl graph V5010))
+
+(defun ygg.pl-klfiles (V5011) (ygg.pl klfiles V5011))
+
+(defun ygg.pl-rawfs (V5012) (ygg.pl rawfs V5012))
+
+(defun ygg.pl-evalfree (V5013) (ygg.pl evalfree V5013))
+
+(defun ygg.pl-strip (V5014) (ygg.pl strip V5014))
+
+(defun ygg.pl-rawkl (V5015) (ygg.pl rawkl V5015))
+
+(defun ygg.pl-kl (V5016) (ygg.pl kl V5016))
+
+(defun ygg.pl-alltops (V5017) (ygg.pl alltops V5017))
+
+(defun ygg.pl-tops (V5018) (ygg.pl tops V5018))
+
+(defun ygg.pl-seeds (V5019) (ygg.pl seeds V5019))
+
+(defun ygg.pl-foot (V5020) (ygg.pl foot V5020))
+
+(defun ygg.pl-restore (V5021) (set *maximum-print-sequence-size* (ygg.pl maxprint V5021)))
+
+(defun yggdrasil.shake (V5022 V5023) (let W5024 (ygg.pipeline V5022) (let W5025 (ygg.pl-kernel W5024) (let W5026 (ygg.pl-klfiles W5024) (let W5027 (ygg.pl-rawfs W5024) (let W5028 (ygg.pl-strip W5024) (let W5029 (ygg.pl-kl W5024) (let W5030 (ygg.pl-tops W5024) (let W5031 (ygg.pl-foot W5024) (let W5032 (ygg.computed-names) (let W5033 (ygg.cn-warn W5032) (let W5034 (map (lambda Z5035 (rewrite-f-error Z5035 W5028)) (footcode W5031 W5025)) (let W5036 (ygg.trim-tops W5030 W5031 W5028) (let W5037 (ygg.dl-col1 reach) (let W5038 (ygg.init-order-check W5036 W5029) (let W5039 (ygg.dead-init W5025 W5037 W5036 W5029 W5027) (let W5040 (ygg.prune-init W5036 W5039) (let W5041 (- (ygg.len W5036) (ygg.len W5040)) (let W5042 (ygg.init-order-recheck W5036 W5040 W5029 W5038) (let W5043 (synthesize-initialise W5040) (let W5044 (ygg.trace-kernel (append W5034 (cons W5043 ()))) (let W5045 (ygg.trace-user W5029) (let W5046 (find-primitives (append W5044 W5045)) (let W5047 (write-kl-file (@s V5023 "/kernel.kl") W5044) (let W5048 (write-user-files W5026 W5045 V5023) (let W5049 (write-manifest V5023 W5048 W5045 W5046 W5032 W5041 W5042 W5028) (let W5050 (ygg.pl-restore W5024) done)))))))))))))))))))))))))))
+
+(defun toplevel-forms (V5053) (cond ((= () V5053) ()) ((and (cons? V5053) (and (cons? (hd V5053)) (= defun (hd (hd V5053))))) (toplevel-forms (tl V5053))) ((cons? V5053) (cons (hd V5053) (toplevel-forms (tl V5053)))) (true (simple-error "partial function toplevel-forms"))))
+
+(set *eval-entry-points* (cons eval (cons eval-kl (cons load (cons tc (cons spy (cons track (cons step (cons it (cons read (cons read-from-string (cons lineread (cons input (cons input+ (cons bootstrap ())))))))))))))))
+
+(defun eval-free? (V5054) (not (intersect? V5054 (value *eval-entry-points*))))
+
+(set *reader-entry-points* (cons read (cons read-from-string (cons lineread ()))))
+
+(defun ygg.read-data-declared? (V5055) (element? (cons set (cons yggdrasil.*read-data* (cons true ()))) (mapcan (lambda Z5056 Z5056) V5055)))
+
+(defun ygg.strip-mode (V5057 V5058) (let W5059 (ygg.filter (lambda Z5060 (not (element? Z5060 (value *reader-entry-points*)))) (value *eval-entry-points*)) (cond ((eval-free? V5058) true) ((and (ygg.read-data-declared? V5057) (not (intersect? V5058 W5059))) data) (true false))))
+
+(defun ygg.mode-name (V5061) (cond ((= false V5061) "eval-capable") ((= true V5061) "eval-free") ((= data V5061) "read-data") (true (simple-error "partial function ygg.mode-name"))))
+
+(set *read-data-cuts* (cons (cons shen.unpackage (cons (cons defun (cons shen.unpackage (cons (cons V ()) (cons (cons cond (cons (cons (cons and (cons (cons cons? (cons V ())) (cons (cons and (cons (cons = (cons package (cons (cons hd (cons V ())) ()))) (cons (cons and (cons (cons cons? (cons (cons tl (cons V ())) ())) (cons (cons and (cons (cons = (cons null (cons (cons hd (cons (cons tl (cons V ())) ())) ()))) (cons (cons cons? (cons (cons tl (cons (cons tl (cons V ())) ())) ())) ()))) ()))) ()))) ()))) (cons (cons tl (cons (cons tl (cons (cons tl (cons V ())) ())) ())) ())) (cons (cons true (cons (cons simple-error (cons "yggdrasil read-data: read a (package Name Exceptions ...) form; unpacking it evaluates Exceptions, and this slice cannot evaluate" ())) ())) ()))) ())))) ())) (cons (cons shen.process-def (cons (cons defun (cons shen.process-def (cons (cons V1 (cons V2 ())) (cons (cons simple-error (cons "yggdrasil read-data: read a (defmacro ...) form; defining a macro evaluates it, and this slice cannot evaluate" ())) ())))) ())) (cons (cons shen.process-synonyms (cons (cons defun (cons shen.process-synonyms (cons (cons V ()) (cons (cons simple-error (cons "yggdrasil read-data: read a (synonyms ...) form; declaring synonyms evaluates code, and this slice cannot evaluate" ())) ())))) ())) (cons (cons shen.process-datatype (cons (cons defun (cons shen.process-datatype (cons (cons V1 (cons V2 ())) (cons (cons simple-error (cons "yggdrasil read-data: read a (datatype ...) form; compiling a datatype evaluates code, and this slice cannot evaluate" ())) ())))) ())) (cons (cons shen.update-lambdatable (cons (cons defun (cons shen.update-lambdatable (cons (cons V1 (cons V2 ())) (cons (cons simple-error (cons (cons cn (cons "yggdrasil read-data: read a (define ...) form for a new function " (cons (cons cn (cons (cons str (cons V1 ())) (cons "; registering it evaluates an eta wrapper, and this slice cannot evaluate" ()))) ()))) ())) ())))) ())) (cons (cons input (cons (cons defun (cons input (cons (cons V ()) (cons (cons simple-error (cons "yggdrasil read-data: input evaluates what it reads, and this slice cannot evaluate" ())) ())))) ())) (cons (cons shen.input-h+ (cons (cons defun (cons shen.input-h+ (cons (cons V1 (cons V2 ())) (cons (cons simple-error (cons "yggdrasil read-data: input+ evaluates what it reads, and this slice cannot evaluate" ())) ())))) ())) ()))))))))
+
+(defun ygg.read-data-cut-names () (map (lambda Z5062 (hd Z5062)) (value *read-data-cuts*)))
+
+(defun ygg.read-data-cut? (V5063) (element? V5063 (ygg.read-data-cut-names)))
+
+(defun intersect? (V5066 V5067) (cond ((= () V5066) false) ((cons? V5066) (or (element? (hd V5066) V5067) (intersect? (tl V5066) V5067))) (true (simple-error "partial function intersect?"))))
+
+(defun prepare-tops (V5072 V5073 V5074 V5075) (cond ((= false V5073) V5072) (true (ygg.filter (lambda Z5076 (or (not (ygg.signature-form? Z5076)) V5074)) (map (lambda Z5077 (strip-eval-top Z5077 V5073 V5075)) V5072)))))
+
+(defun ygg.observes-signatures? (V5078) (element? shen.*sigf* (function-calls V5078)))
+
+(defun ygg.observes-macros? (V5079) (element? macroexpand V5079))
+
+(defun declare-form? (V5084) (cond ((and (cons? V5084) (= declare (hd V5084))) true) (true false)))
+
+(defun ygg.signature-form? (V5087) (cond ((and (cons? V5087) (and (= set (hd V5087)) (and (cons? (tl V5087)) (and (= shen.*sigf* (hd (tl V5087))) (and (cons? (tl (tl V5087))) (and (cons? (hd (tl (tl V5087)))) (and (= shen.assoc-> (hd (hd (tl (tl V5087))))) (= () (tl (tl (tl V5087))))))))))) true) (true (declare-form? V5087))))
+
+(defun strip-user-declares (V5090 V5091) (cond ((= false V5091) V5090) (true (map (lambda Z5092 (ygg.filter (lambda Z5093 (not (declare-form? Z5093))) Z5092)) V5090))))
+
+(defun strip-eval-top (V5102 V5103 V5104) (cond ((and (cons? V5102) (and (= set (hd V5102)) (and (cons? (tl V5102)) (and (= *macros* (hd (tl V5102))) (and (cons? (tl (tl V5102))) (and (= () (tl (tl (tl V5102)))) (and (= true V5103) (= true V5104)))))))) V5102) ((and (cons? V5102) (and (= set (hd V5102)) (and (cons? (tl V5102)) (and (= *macros* (hd (tl V5102))) (and (cons? (tl (tl V5102))) (and (= () (tl (tl (tl V5102)))) (= true V5103))))))) (cons set (cons *macros* (cons () ())))) (true V5102)))
+
+(defun strip-eval-top-legacy (V5109 V5110) (cond ((and (cons? V5109) (and (= set (hd V5109)) (and (cons? (tl V5109)) (and (= *macros* (hd (tl V5109))) (and (cons? (tl (tl V5109))) (and (= () (tl (tl (tl V5109)))) (= true V5110))))))) (cons set (cons *macros* (cons () ())))) (true V5109)))
+
+(defun strip-f-error-row (V5113) (cond ((= () V5113) ()) ((and (cons? V5113) (and (cons? (hd V5113)) (= shen.f-error (hd (hd V5113))))) (cons (cons shen.f-error ()) (tl V5113))) ((cons? V5113) (cons (hd V5113) (strip-f-error-row (tl V5113)))) (true (simple-error "partial function strip-f-error-row"))))
+
+(defun ygg.strip-graph (V5114 V5115) (cond ((= false V5115) V5114) ((= true V5115) (strip-f-error-row V5114)) ((= data V5115) (map (lambda Z5116 (ygg.strip-cut-row Z5116)) (strip-f-error-row V5114))) (true (simple-error "partial function ygg.strip-graph"))))
+
+(defun ygg.strip-cut-row (V5118) (cond ((and (cons? V5118) (ygg.read-data-cut? (hd V5118))) (cons (hd V5118) ())) (true V5118)))
+
+(defun rewrite-f-error (V5123 V5124) (cond ((and (cons? V5123) (and (= defun (hd V5123)) (and (cons? (tl V5123)) (and (= shen.f-error (hd (tl V5123))) (not (= V5124 false)))))) (value *static-f-error*)) ((and (cons? V5123) (and (= defun (hd V5123)) (and (cons? (tl V5123)) (and (= data V5124) (ygg.read-data-cut? (hd (tl V5123))))))) (hd (tl (assoc (hd (tl V5123)) (value *read-data-cuts*))))) (true V5123)))
+
+(set *static-f-error* (cons defun (cons shen.f-error (cons (cons V ()) (cons (cons simple-error (cons (cons cn (cons (cons str (cons V ())) (cons ": partial function or unhandled case" ()))) ())) ())))))
+
+(defun yggdrasil.check (V5125) (let W5126 (set shen.*tc* true) (let W5127 (trap-error (do (ygg.mapc (lambda Z5128 (ygg.check-file Z5128)) V5125) ok) (lambda Z5129 (ygg.check-trap Z5129))) (let W5130 (set shen.*tc* false) (if (= W5127 ok) (do (pr (cn "yggdrasil-check: OK files=" (shen.app (ygg.len V5125) (cn " inferences=" (shen.app (trap-error (inferences) (lambda Z5131 "?")) (cn " version=" (shen.app (trap-error (value *version*) (lambda Z5132 "?")) "
+" shen.a)) shen.a)) shen.a)) (stoutput)) done) check-failed)))))
+
+(defun ygg.check-trap (V5133) (cond ((= "yggdrasil-check-abort" (error-to-string V5133)) failed) (true (do (pr (cn "yggdrasil-check: FAIL file=? form=? name=?
+  " (shen.app (error-to-string V5133) "
+" shen.a)) (stoutput)) failed))))
+
+(defun ygg.check-file (V5134) (let W5135 (read-file V5134) (let W5136 (ygg.collect-declares W5135) (let W5137 (ygg.merge-declares W5135 W5136) (let W5138 (ygg.signature-pass V5134 W5137 1) (let W5139 (shen.assumetypes W5138) (ygg.check-forms V5134 W5137 1)))))))
+
+(defun ygg.collect-declares (V5142) (cond ((= () V5142) ()) ((and (cons? V5142) (and (cons? (hd V5142)) (and (= declare (hd (hd V5142))) (and (cons? (tl (hd V5142))) (and (cons? (tl (tl (hd V5142)))) (and (= () (tl (tl (tl (hd V5142))))) (symbol? (hd (tl (hd V5142)))))))))) (cons (tl (hd V5142)) (ygg.collect-declares (tl V5142)))) ((cons? V5142) (ygg.collect-declares (tl V5142))) (true (simple-error "partial function ygg.collect-declares"))))
+
+(defun ygg.merge-declares (V5146 V5147) (cond ((= () V5146) ()) ((and (cons? V5146) (and (cons? (hd V5146)) (and (= declare (hd (hd V5146))) (and (cons? (tl (hd V5146))) (and (cons? (tl (tl (hd V5146)))) (and (= () (tl (tl (tl (hd V5146))))) (symbol? (hd (tl (hd V5146)))))))))) (ygg.merge-declares (tl V5146) V5147)) ((and (cons? V5146) (and (cons? (hd V5146)) (and (= define (hd (hd V5146))) (cons? (tl (hd V5146)))))) (cons (ygg.merge-define (hd (tl (hd V5146))) (tl (tl (hd V5146))) (ygg.declared-type (hd (tl (hd V5146))) V5147)) (ygg.merge-declares (tl V5146) V5147))) ((cons? V5146) (cons (hd V5146) (ygg.merge-declares (tl V5146) V5147))) (true (simple-error "partial function ygg.merge-declares"))))
+
+(defun ygg.declared-type (V5155 V5156) (cond ((= () V5156) none) ((and (cons? V5156) (and (cons? (hd V5156)) (and (cons? (tl (hd V5156))) (and (= () (tl (tl (hd V5156)))) (= V5155 (hd (hd V5156))))))) (cons found (tl (hd V5156)))) ((cons? V5156) (ygg.declared-type V5155 (tl V5156))) (true (simple-error "partial function ygg.declared-type"))))
+
+(defun ygg.merge-define (V5158 V5159 V5160) (cond ((= none V5160) (cons define (cons V5158 V5159))) ((and (cons? V5159) (= (intern "{") (hd V5159))) (cons define (cons V5158 V5159))) ((and (cons? V5160) (and (= found (hd V5160)) (and (cons? (tl V5160)) (= () (tl (tl V5160)))))) (cons define (cons V5158 (cons (intern "{") (append (hd (tl V5160)) (cons (intern "}") V5159)))))) (true (simple-error "partial function ygg.merge-define"))))
+
+(defun ygg.signature-pass (V5167 V5168 V5169) (cond ((= () V5168) ()) ((and (cons? V5168) (and (cons? (hd V5168)) (and (= define (hd (hd V5168))) (and (cons? (tl (hd V5168))) (and (cons? (tl (tl (hd V5168)))) (= (intern "{") (hd (tl (tl (hd V5168)))))))))) (append (trap-error (shen.typetable (hd V5168)) (lambda Z5170 (ygg.check-fail V5167 V5169 (hd (tl (hd V5168))) (error-to-string Z5170) (hd V5168)))) (ygg.signature-pass V5167 (tl V5168) (+ V5169 1)))) ((and (cons? V5168) (and (cons? (hd V5168)) (and (= define (hd (hd V5168))) (cons? (tl (hd V5168)))))) (ygg.check-fail V5167 V5169 (hd (tl (hd V5168))) "no type signature: under the typecheck gate every define needs an inline {A --> B} signature or a toplevel (declare F Type)" (hd V5168))) ((cons? V5168) (ygg.signature-pass V5167 (tl V5168) (+ V5169 1))) (true (simple-error "partial function ygg.signature-pass"))))
+
+(defun ygg.check-forms (V5175 V5176 V5177) (cond ((= () V5176) done) ((cons? V5176) (do (ygg.check-form V5175 (hd V5176) V5177) (ygg.check-forms V5175 (tl V5176) (+ V5177 1)))) (true (simple-error "partial function ygg.check-forms"))))
+
+(defun ygg.check-form (V5178 V5179 V5180) (let W5181 (ygg.form-name V5179) (let W5182 (trap-error (shen.typecheck V5179 (intern "A")) (lambda Z5183 (ygg.check-fail V5178 V5180 W5181 (error-to-string Z5183) V5179))) (if (= W5182 false) (ygg.check-fail V5178 V5180 W5181 "type error" V5179) (let W5184 (trap-error (eval-kl (shen.shen->kl V5179)) (lambda Z5185 (ygg.check-fail V5178 V5180 W5181 (cn "evaluation failed: " (shen.app (error-to-string Z5185) "" shen.a)) V5179))) (pr (cn "  " (shen.app W5181 (cn " : " (shen.app (shen.pretty-type W5182) "
+" shen.r)) shen.a)) (stoutput)))))))
+
+(defun ygg.form-name (V5193) (cond ((and (cons? V5193) (and (= define (hd V5193)) (cons? (tl V5193)))) (hd (tl V5193))) ((and (cons? V5193) (and (= datatype (hd V5193)) (cons? (tl V5193)))) (hd (tl V5193))) ((and (cons? V5193) (symbol? (hd V5193))) (hd V5193)) (true toplevel)))
+
+(defun ygg.check-fail (V5194 V5195 V5196 V5197 V5198) (do (pr (cn "yggdrasil-check: FAIL file=" (shen.app V5194 (cn " form=" (shen.app V5195 (cn " name=" (shen.app V5196 "
+" shen.a)) shen.a)) shen.a)) (stoutput)) (do (pr (cn "  " (shen.app V5197 "
+" shen.a)) (stoutput)) (do (pr (cn "  form: " (shen.app (ygg.take-chars (shen.app V5198 "" shen.r) 200) "
+" shen.a)) (stoutput)) (simple-error "yggdrasil-check-abort")))))
+
+(defun ygg.take-chars (V5201 V5202) (cond ((= 0 V5202) "...") (true (if (= V5201 "") "" (@s (pos V5201 0) (ygg.take-chars (tlstr V5201) (- V5202 1)))))))
+
+(defun kernel-code () (ygg.unfold-init (mapcan (lambda Z5203 (read-kl-file Z5203)) (value *kernel*))))
+
+(defun ygg.unfold-init (V5204) (let W5205 (ygg.find-defun shen.initialise V5204) (let W5206 (if (empty? W5205) (simple-error "yggdrasil: the kernel defines no shen.initialise (is KLambda/ a 42.x community kernel with init.kl?)") ok) (let W5207 (cons shen.initialise (ygg.init-helpers (ygg.defun-body W5205) V5204)) (let W5208 (ygg.flatten-init (ygg.defun-body W5205) V5204) (append (ygg.filter (lambda Z5209 (not (ygg.defun-in? Z5209 W5207))) V5204) W5208))))))
+
+(defun ygg.find-defun (V5217 V5218) (cond ((= () V5218) ()) ((and (cons? V5218) (and (cons? (hd V5218)) (and (= defun (hd (hd V5218))) (and (cons? (tl (hd V5218))) (and (cons? (tl (tl (hd V5218)))) (and (cons? (tl (tl (tl (hd V5218))))) (and (= () (tl (tl (tl (tl (hd V5218)))))) (= V5217 (hd (tl (hd V5218))))))))))) (hd V5218)) ((cons? V5218) (ygg.find-defun V5217 (tl V5218))) (true (simple-error "partial function ygg.find-defun"))))
+
+(defun ygg.defun-body (V5223) (cond ((and (cons? V5223) (and (= defun (hd V5223)) (and (cons? (tl V5223)) (and (cons? (tl (tl V5223))) (and (cons? (tl (tl (tl V5223)))) (= () (tl (tl (tl (tl V5223)))))))))) (hd (tl (tl (tl V5223))))) (true (simple-error "partial function ygg.defun-body"))))
+
+(defun ygg.defun-in? (V5230 V5231) (cond ((and (cons? V5230) (and (= defun (hd V5230)) (cons? (tl V5230)))) (element? (hd (tl V5230)) V5231)) (true false)))
+
+(defun ygg.init-helper? (V5236 V5237) (cond ((and (cons? V5236) (and (= () (tl V5236)) (and (symbol? (hd V5236)) (cons? (ygg.find-defun (hd V5236) V5237))))) (= () (hd (tl (tl (ygg.find-defun (hd V5236) V5237)))))) (true false)))
+
+(defun ygg.flatten-init (V5240 V5241) (cond ((and (cons? V5240) (and (= do (hd V5240)) (and (cons? (tl V5240)) (and (cons? (tl (tl V5240))) (= () (tl (tl (tl V5240)))))))) (append (ygg.flatten-init (hd (tl V5240)) V5241) (ygg.flatten-init (hd (tl (tl V5240))) V5241))) ((and (cons? V5240) (and (= () (tl V5240)) (ygg.init-helper? V5240 V5241))) (ygg.flatten-init (ygg.defun-body (ygg.find-defun (hd V5240) V5241)) V5241)) (true (cons V5240 ()))))
+
+(defun ygg.init-helpers (V5246 V5247) (cond ((and (cons? V5246) (and (= do (hd V5246)) (and (cons? (tl V5246)) (and (cons? (tl (tl V5246))) (= () (tl (tl (tl V5246)))))))) (append (ygg.init-helpers (hd (tl V5246)) V5247) (ygg.init-helpers (hd (tl (tl V5246))) V5247))) ((and (cons? V5246) (and (= () (tl V5246)) (ygg.init-helper? V5246 V5247))) (cons (hd V5246) (ygg.init-helpers (ygg.defun-body (ygg.find-defun (hd V5246) V5247)) V5247))) (true ())))
+
+(defun read-kl-file (V5248) (let W5249 (read-file-as-bytelist V5248) (let W5250 (trap-error (compile (lambda Z5251 (shen.<s-exprs> Z5251)) W5249) (lambda Z5252 (shen.reader-error (value shen.*residue*)))) (let W5253 (shen.find-types W5250) (map (lambda Z5254 (shen.process-applications Z5254 W5253)) W5250)))))
+
+(defun call-graph (V5255) (trap-error (load-call-graph) (lambda Z5256 (build-call-graph V5255))))
+
+(defun load-call-graph () (let W5257 (read-file-as-bytelist (value *callgraph-cache*)) (let W5258 (parse-graph W5257 "" () ()) (let W5259 (ygg.mapc (lambda Z5260 (put (hd Z5260) defp true (value *property-vector*))) W5258) (if (empty? W5258) (simple-error "empty call graph cache
+") W5258)))))
+
+(defun parse-graph (V5261 V5262 V5263 V5264) (cond ((= () V5261) (reverse (close-row V5262 V5263 V5264))) ((and (cons? V5261) (= 10 (hd V5261))) (parse-graph (tl V5261) "" () (close-row V5262 V5263 V5264))) ((and (cons? V5261) (= 13 (hd V5261))) (parse-graph (tl V5261) V5262 V5263 V5264)) ((and (cons? V5261) (= 32 (hd V5261))) (parse-graph (tl V5261) "" (close-token V5262 V5263) V5264)) ((cons? V5261) (parse-graph (tl V5261) (cn V5262 (n->string (hd V5261))) V5263 V5264)) (true (simple-error "partial function parse-graph"))))
+
+(defun close-token (V5265 V5266) (cond ((= "" V5265) V5266) (true (cons (intern V5265) V5266))))
+
+(defun close-row (V5267 V5268 V5269) (let W5270 (close-token V5267 V5268) (if (empty? W5270) V5269 (cons (reverse W5270) V5269))))
+
+(defun build-call-graph (V5271) (let W5272 (defun-names V5271) (let W5273 (ygg.mapc (lambda Z5274 (put Z5274 defp true (value *property-vector*))) W5272) (let W5275 (graph-rows V5271) (let W5276 (save-call-graph W5275) W5275)))))
+
+(defun defun-names (V5281) (cond ((= () V5281) ()) ((and (cons? V5281) (and (cons? (hd V5281)) (and (= defun (hd (hd V5281))) (cons? (tl (hd V5281)))))) (cons (hd (tl (hd V5281))) (defun-names (tl V5281)))) ((cons? V5281) (defun-names (tl V5281))) (true (simple-error "partial function defun-names"))))
+
+(defun graph-rows (V5286) (cond ((= () V5286) ()) ((and (cons? V5286) (and (cons? (hd V5286)) (and (= defun (hd (hd V5286))) (and (cons? (tl (hd V5286))) (and (cons? (tl (tl (hd V5286)))) (and (cons? (tl (tl (tl (hd V5286))))) (= () (tl (tl (tl (tl (hd V5286)))))))))))) (cons (cons (hd (tl (hd V5286))) (called-fns (hd (tl (tl (tl (hd V5286))))))) (graph-rows (tl V5286)))) ((cons? V5286) (graph-rows (tl V5286))) (true (simple-error "partial function graph-rows"))))
+
+(defun called-fns (V5297) (cond ((and (cons? V5297) (and (= shen.initialise-arity-table (hd V5297)) (and (cons? (tl V5297)) (= () (tl (tl V5297)))))) (cons shen.initialise-arity-table ())) ((and (cons? V5297) (and (= shen.set-lambda-form-entry (hd V5297)) (and (cons? (tl V5297)) (and (= () (tl (tl V5297))) (ygg.lambda-form-entry? (hd (tl V5297))))))) (called-fns shen.set-lambda-form-entry)) ((and (cons? V5297) (and (= declare (hd V5297)) (and (cons? (tl V5297)) (and (cons? (tl (tl V5297))) (and (= () (tl (tl (tl V5297)))) (symbol? (hd (tl V5297)))))))) (called-fns declare)) ((and (cons? V5297) (and (= put (hd V5297)) (and (cons? (tl V5297)) (and (cons? (tl (tl V5297))) (and (= shen.external-symbols (hd (tl (tl V5297)))) (and (cons? (tl (tl (tl V5297)))) (symbol? (hd (tl V5297))))))))) (union (called-fns put) (called-fns (tl (tl (tl (tl V5297))))))) ((and (cons? V5297) (and (= set (hd V5297)) (and (cons? (tl V5297)) (and (= shen.*special* (hd (tl V5297))) (and (cons? (tl (tl V5297))) (= () (tl (tl (tl V5297))))))))) (called-fns set)) ((and (cons? V5297) (and (= set (hd V5297)) (and (cons? (tl V5297)) (and (= shen.*extraspecial* (hd (tl V5297))) (and (cons? (tl (tl V5297))) (= () (tl (tl (tl V5297))))))))) (called-fns set)) ((and (cons? V5297) (and (= shen.assoc-> (hd V5297)) (and (cons? (tl V5297)) (symbol? (hd (tl V5297)))))) (union (called-fns shen.assoc->) (called-fns (tl (tl V5297))))) ((cons? V5297) (union (called-fns (hd V5297)) (called-fns (tl V5297)))) ((and (symbol? V5297) (kernel-defun? V5297)) (cons V5297 ())) (true ())))
+
+(defun kernel-defun? (V5298) (trap-error (get V5298 defp (value *property-vector*)) (lambda Z5299 false)))
+
+(defun save-call-graph (V5300) (let W5301 (open (value *callgraph-cache*) out) (let W5302 (ygg.mapc (lambda Z5303 (pr-graph-row Z5303 W5301)) V5300) (let W5304 (close W5301) saved))))
+
+(defun pr-graph-row (V5305 V5306) (cond ((cons? V5305) (do (pr (str (hd V5305)) V5306) (do (ygg.mapc (lambda Z5307 (pr (cn " " (str Z5307)) V5306)) (tl V5305)) (pr (n->string 10) V5306)))) (true (simple-error "partial function pr-graph-row"))))
+
+(set *use-warshall* false)
+
+(defun footprint (V5308 V5309) (if (value *use-warshall*) (warshall-footprint V5308 V5309) (reach V5308 () V5309)))
+
+(defun reach (V5312 V5313 V5314) (cond ((= () V5312) V5313) ((and (cons? V5312) (element? (hd V5312) V5313)) (reach (tl V5312) V5313 V5314)) ((cons? V5312) (reach (append (row-calls (hd V5312) V5314) (tl V5312)) (cons (hd V5312) V5313) V5314)) (true (simple-error "partial function reach"))))
+
+(defun row-calls (V5322 V5323) (cond ((and (cons? V5323) (and (cons? (hd V5323)) (= V5322 (hd (hd V5323))))) (tl (hd V5323))) ((cons? V5323) (row-calls V5322 (tl V5323))) ((= () V5323) ()) (true (simple-error "partial function row-calls"))))
+
+(set ygg.*dl-keys* ())
+
+(defun ygg.dl-key (V5324 V5325) (intern (cn "ygg.dl/" (cn (ygg.fact-str V5324) (cn "/" (ygg.fact-str V5325))))))
+
+(defun ygg.dl-get (V5326) (trap-error (get V5326 ygg.dl (value *property-vector*)) (lambda Z5327 ())))
+
+(defun ygg.dl-reset () (do (ygg.mapc (lambda Z5328 (put Z5328 ygg.dl () (value *property-vector*))) (value ygg.*dl-keys*)) (do (set ygg.*dl-keys* ()) done)))
+
+(defun ygg.dl-first (V5331) (cond ((= () V5331) ygg.dl-nullary) ((cons? V5331) (hd V5331)) (true (simple-error "partial function ygg.dl-first"))))
+
+(defun ygg.dl-push (V5332 V5333) (let W5334 (ygg.dl-get V5332) (let W5335 (if (empty? W5334) (set ygg.*dl-keys* (cons V5332 (value ygg.*dl-keys*))) W5334) (put V5332 ygg.dl (cons V5333 W5334) (value *property-vector*)))))
+
+(defun ygg.dl-add (V5336) (cond ((cons? V5336) (let W5337 (ygg.dl-key (hd V5336) (ygg.dl-first (tl V5336))) (if (element? V5336 (ygg.dl-get W5337)) false (do (ygg.dl-push W5337 V5336) (do (ygg.dl-push (ygg.dl-key (hd V5336) ygg.dl-all) V5336) true))))) (true (simple-error "partial function ygg.dl-add"))))
+
+(defun ygg.dl-query (V5338) (ygg.dl-get (ygg.dl-key V5338 ygg.dl-all)))
+
+(defun ygg.dl-col1 (V5339) (map (lambda Z5340 (hd (tl Z5340))) (ygg.dl-query V5339)))
+
+(defun ygg.dl-lvar? (V5345) (cond ((and (cons? V5345) (= ygg.dl-lv (hd V5345))) true) (true false)))
+
+(defun ygg.dl-lookup (V5351 V5352) (cond ((= () V5352) V5351) ((and (cons? V5352) (and (cons? (hd V5352)) (= V5351 (hd (hd V5352))))) (tl (hd V5352))) ((cons? V5352) (ygg.dl-lookup V5351 (tl V5352))) (true (simple-error "partial function ygg.dl-lookup"))))
+
+(defun ygg.dl-walk (V5355 V5356) (cond ((ygg.dl-lvar? V5355) (let W5357 (ygg.dl-lookup V5355 V5356) (if (= V5355 W5357) V5355 (ygg.dl-walk W5357 V5356)))) ((cons? V5355) (cons (ygg.dl-walk (hd V5355) V5356) (ygg.dl-walk (tl V5355) V5356))) (true V5355)))
+
+(defun ygg.dl-unify (V5358 V5359 V5360) (ygg.dl-unify-h (ygg.dl-walk V5358 V5360) (ygg.dl-walk V5359 V5360) V5360))
+
+(defun ygg.dl-unify-h (V5368 V5369 V5370) (cond ((= V5368 V5369) V5370) ((ygg.dl-lvar? V5368) (cons (cons V5368 V5369) V5370)) ((ygg.dl-lvar? V5369) (cons (cons V5369 V5368) V5370)) ((and (cons? V5368) (cons? V5369)) (let W5371 (ygg.dl-unify (hd V5368) (hd V5369) V5370) (if (= W5371 fail) fail (ygg.dl-unify (tl V5368) (tl V5369) W5371)))) (true fail)))
+
+(defun ygg.dl-solve (V5376 V5377 V5378 V5379) (cond ((= () V5376) (cons V5377 ())) ((and (cons? V5376) (and (cons? (hd V5376)) (and (= not (hd (hd V5376))) (and (cons? (tl (hd V5376))) (= () (tl (tl (hd V5376)))))))) (if (empty? (ygg.dl-solve (tl (hd V5376)) V5377 -1 ())) (ygg.dl-solve (tl V5376) V5377 (- V5378 1) V5379) ())) ((and (cons? V5376) (and (cons? (hd V5376)) (and (= ne (hd (hd V5376))) (and (cons? (tl (hd V5376))) (and (cons? (tl (tl (hd V5376)))) (= () (tl (tl (tl (hd V5376)))))))))) (if (= (ygg.dl-walk (hd (tl (hd V5376))) V5377) (ygg.dl-walk (hd (tl (tl (hd V5376)))) V5377)) () (ygg.dl-solve (tl V5376) V5377 (- V5378 1) V5379))) ((and (cons? V5376) (= 0 V5378)) (ygg.dl-extend (tl V5376) V5377 -1 V5379 (ygg.dl-unifiers (hd V5376) (ygg.dl-delta (hd V5376) V5379) V5377))) ((cons? V5376) (ygg.dl-extend (tl V5376) V5377 (- V5378 1) V5379 (ygg.dl-unifiers (hd V5376) (ygg.dl-cands (hd V5376) V5377) V5377))) (true (simple-error "partial function ygg.dl-solve"))))
+
+(defun ygg.dl-extend (V5380 V5381 V5382 V5383 V5384) (mapcan (lambda Z5385 (ygg.dl-solve V5380 Z5385 V5382 V5383)) V5384))
+
+(defun ygg.dl-unifiers (V5386 V5387 V5388) (ygg.filter (lambda Z5389 (not (= Z5389 fail))) (map (lambda Z5390 (ygg.dl-unify V5386 Z5390 V5388)) V5387)))
+
+(defun ygg.dl-cands (V5391 V5392) (cond ((cons? V5391) (let W5393 (ygg.dl-walk (ygg.dl-first (tl V5391)) V5392) (if (ygg.dl-lvar? W5393) (ygg.dl-query (hd V5391)) (ygg.dl-get (ygg.dl-key (hd V5391) W5393))))) (true (simple-error "partial function ygg.dl-cands"))))
+
+(defun ygg.dl-delta (V5396 V5397) (cond ((cons? V5396) (ygg.filter (lambda Z5398 (= (hd Z5398) (hd V5396))) V5397)) (true (simple-error "partial function ygg.dl-delta"))))
+
+(defun ygg.dl-derive (V5399 V5400 V5401) (cond ((cons? V5399) (map (lambda Z5402 (ygg.dl-walk (hd V5399) Z5402)) (ygg.dl-solve (tl V5399) () V5400 V5401))) (true (simple-error "partial function ygg.dl-derive"))))
+
+(defun ygg.dl-new (V5403) (ygg.filter (lambda Z5404 (ygg.dl-add Z5404)) V5403))
+
+(defun ygg.dl-positions (V5418 V5419 V5420) (cond ((= () V5418) ()) ((and (cons? V5418) (and (cons? (hd V5418)) (and (= not (hd (hd V5418))) (and (cons? (tl (hd V5418))) (= () (tl (tl (hd V5418)))))))) (ygg.dl-positions (tl V5418) (+ V5419 1) V5420)) ((and (cons? V5418) (and (cons? (hd V5418)) (and (= ne (hd (hd V5418))) (and (cons? (tl (hd V5418))) (and (cons? (tl (tl (hd V5418)))) (= () (tl (tl (tl (hd V5418)))))))))) (ygg.dl-positions (tl V5418) (+ V5419 1) V5420)) ((and (cons? V5418) (and (cons? (hd V5418)) (element? (hd (hd V5418)) V5420))) (cons V5419 (ygg.dl-positions (tl V5418) (+ V5419 1) V5420))) ((cons? V5418) (ygg.dl-positions (tl V5418) (+ V5419 1) V5420)) (true (simple-error "partial function ygg.dl-positions"))))
+
+(defun ygg.dl-rule-round (V5421 V5422 V5423) (cond ((cons? V5421) (mapcan (lambda Z5424 (ygg.dl-derive V5421 Z5424 V5422)) (ygg.dl-positions (tl V5421) 0 V5423))) (true (simple-error "partial function ygg.dl-rule-round"))))
+
+(defun ygg.dl-round (V5425 V5426 V5427) (ygg.dl-new (mapcan (lambda Z5428 (ygg.dl-rule-round Z5428 V5426 V5427)) V5425)))
+
+(defun ygg.dl-loop (V5433 V5434 V5435) (cond ((= () V5435) done) (true (ygg.dl-loop V5433 V5434 (ygg.dl-round V5433 V5435 V5434)))))
+
+(defun ygg.dl-head-pred (V5440) (cond ((and (cons? V5440) (cons? (hd V5440))) (hd (hd V5440))) (true (simple-error "partial function ygg.dl-head-pred"))))
+
+(defun ygg.dl-check-neg (V5441 V5442) (ygg.mapc (lambda Z5443 (ygg.dl-check-rule Z5443 V5442)) V5441))
+
+(defun ygg.dl-check-rule (V5446 V5447) (cond ((cons? V5446) (ygg.mapc (lambda Z5448 (ygg.dl-check-lit Z5448 V5447)) (tl V5446))) (true (simple-error "partial function ygg.dl-check-rule"))))
+
+(defun ygg.dl-check-lit (V5455 V5456) (cond ((and (cons? V5455) (and (= not (hd V5455)) (and (cons? (tl V5455)) (and (cons? (hd (tl V5455))) (= () (tl (tl V5455))))))) (if (element? (hd (hd (tl V5455))) V5456) done (simple-error (cn "ygg.dl: unstratified negation on " (str (hd (hd (tl V5455)))))))) (true done)))
+
+(defun ygg.dl-stratum (V5457 V5458) (let W5459 (ygg.dl-check-neg V5457 V5458) (let W5460 (map (lambda Z5461 (ygg.dl-head-pred Z5461)) V5457) (let W5462 (ygg.dl-new (mapcan (lambda Z5463 (ygg.dl-derive Z5463 -1 ())) V5457)) (ygg.dl-loop V5457 W5460 W5462)))))
+
+(defun ygg.dl-strata (V5466 V5467) (cond ((= () V5467) done) ((cons? V5467) (do (ygg.dl-stratum (hd V5467) V5466) (ygg.dl-strata (append (map (lambda Z5468 (ygg.dl-head-pred Z5468)) (hd V5467)) V5466) (tl V5467)))) (true (simple-error "partial function ygg.dl-strata"))))
+
+(defun ygg.dl-fact-preds (V5469) (ygg.remove-dups (map (lambda Z5470 (hd Z5470)) V5469)))
+
+(defun ygg.dl-run (V5471 V5472) (do (ygg.dl-reset) (do (ygg.mapc (lambda Z5473 (ygg.dl-add Z5473)) V5471) (do (ygg.dl-strata (ygg.dl-fact-preds V5471) V5472) done))))
+
+(set ygg.*dl-vars* (cons (cons f (cons "F" ())) (cons (cons g (cons "G" ())) (cons (cons c (cons "C" ())) (cons (cons m (cons "M" ())) (cons (cons n (cons "N" ())) (cons (cons s (cons "S" ())) (cons (cons v (cons "V" ())) ()))))))))
+
+(defun ygg.dl-var (V5479 V5480) (cond ((= () V5480) V5479) ((and (cons? V5480) (and (cons? (hd V5480)) (and (cons? (tl (hd V5480))) (and (= () (tl (tl (hd V5480)))) (= V5479 (hd (hd V5480))))))) (cons ygg.dl-lv (cons (intern (hd (tl (hd V5480)))) ()))) ((cons? V5480) (ygg.dl-var V5479 (tl V5480))) (true (simple-error "partial function ygg.dl-var"))))
+
+(defun ygg.dl-varify (V5481) (cond ((cons? V5481) (cons (ygg.dl-varify (hd V5481)) (ygg.dl-varify (tl V5481)))) ((symbol? V5481) (ygg.dl-var V5481 (value ygg.*dl-vars*))) (true V5481)))
+
+(defun ygg.dl-t-errors? (V5482) (trap-error (do (thaw V5482) false) (lambda Z5483 true)))
+
+(defun ygg.dl-t-index () (let W5484 (ygg.dl-run (cons (cons kernel (cons (intern "X") ())) (cons (cons kernel (cons (intern "Y") ())) (cons (cons kernel (cons abc ())) ()))) ()) (and (= 3 (ygg.len (ygg.dl-query kernel))) (= (cons (cons kernel (cons (intern "X") ())) ()) (ygg.dl-cands (cons kernel (cons (intern "X") ())) ())))))
+
+(defun ygg.dl-t-no-unify () (let W5485 (ygg.dl-run (cons (cons kernel (cons abc ())) ()) ()) (and (= fail (ygg.dl-unify (cons kernel (cons (intern "X") ())) (cons kernel (cons abc ())) ())) (= fail (ygg.dl-unify (cons kernel (cons (intern "X") ())) (cons kernel (cons (intern "Y") ())) ())))))
+
+(defun ygg.dl-t-rule-over-data () (let W5486 (ygg.dl-run (cons (cons kernel (cons (intern "X") ())) (cons (cons kernel (cons (intern "Y") ())) ())) (cons (ygg.dl-varify (cons (cons (cons p (cons g ())) (cons (cons kernel (cons g ())) ())) ())) ())) (and (= 2 (ygg.len (ygg.dl-query p))) (and (element? (cons p (cons (intern "X") ())) (ygg.dl-query p)) (element? (cons p (cons (intern "Y") ())) (ygg.dl-query p))))))
+
+(defun ygg.dl-t-no-explosion () (let W5487 (ygg.dl-run (cons (cons tseed (cons (intern "X") ())) (cons (cons tedge (cons c (cons d ()))) (cons (cons tedge (cons e (cons h ()))) ()))) (ygg.dl-varify (cons (cons (cons (cons treach (cons g ())) (cons (cons tseed (cons g ())) ())) (cons (cons (cons treach (cons g ())) (cons (cons treach (cons f ())) (cons (cons tedge (cons f (cons g ()))) ()))) ())) ()))) (= (cons (cons treach (cons (intern "X") ())) ()) (ygg.dl-query treach))))
+
+(defun ygg.dl-t-later-neg () (ygg.dl-t-errors? (freeze (ygg.dl-run (cons (cons tbase (cons 1 ())) ()) (ygg.dl-varify (cons (cons (cons (cons tearly (cons 1 ())) (cons (cons tbase (cons 1 ())) ())) ()) (cons (cons (cons (cons tbad (cons 1 ())) (cons (cons not (cons (cons tlate (cons 1 ())) ())) ())) ()) (cons (cons (cons (cons tlate (cons 1 ())) (cons (cons tbase (cons 1 ())) ())) ()) ()))))))))
+
+(defun ygg.dl-t-same-neg () (ygg.dl-t-errors? (freeze (ygg.dl-run (cons (cons tbase (cons 1 ())) ()) (ygg.dl-varify (cons (cons (cons (cons tq (cons 1 ())) (cons (cons not (cons (cons tq (cons 1 ())) ())) ())) ()) ()))))))
+
+(defun ygg.dl-t-undeclared-neg () (ygg.dl-t-errors? (freeze (ygg.dl-run (cons (cons tbase (cons 1 ())) ()) (ygg.dl-varify (cons (cons (cons (cons tr (cons 1 ())) (cons (cons not (cons (cons tnosuch (cons 1 ())) ())) ())) ()) ()))))))
+
+(defun ygg.dl-t-legal-neg () (let W5488 (ygg.dl-varify (cons (cons (cons (cons evalcapable (cons s ())) (cons (cons rawsym (cons s ())) (cons (cons entry (cons s ())) ()))) (cons (cons (cons anyeval (cons 1 ())) (cons (cons evalcapable (cons s ())) ())) ())) (cons (cons (cons (cons evalfree (cons 1 ())) (cons (cons not (cons (cons anyeval (cons 1 ())) ())) ())) ()) ()))) (let W5489 (do (ygg.dl-run (cons (cons rawsym (cons a ())) ()) W5488) (ygg.dl-query evalfree)) (let W5490 (do (ygg.dl-run (cons (cons rawsym (cons a ())) (cons (cons entry (cons a ())) ())) W5488) (ygg.dl-query evalfree)) (and (= (cons (cons evalfree (cons 1 ())) ()) W5489) (empty? W5490))))))
+
+(defun ygg.dl-t-marker () (and (ygg.dl-lvar? (ygg.dl-varify g)) (and (not (ygg.dl-lvar? (intern "G"))) (not (ygg.dl-lvar? (cons kernel (cons (intern "G") ())))))))
+
+(defun yggdrasil.dl-selftest () (let W5491 (cons (cons ground-keys-the-index (cons (ygg.dl-t-index) ())) (cons (cons ground-does-not-unify (cons (ygg.dl-t-no-unify) ())) (cons (cons rule-over-data-symbols (cons (ygg.dl-t-rule-over-data) ())) (cons (cons no-wildcard-explosion (cons (ygg.dl-t-no-explosion) ())) (cons (cons later-stratum-negation (cons (ygg.dl-t-later-neg) ())) (cons (cons same-stratum-negation (cons (ygg.dl-t-same-neg) ())) (cons (cons undeclared-negation (cons (ygg.dl-t-undeclared-neg) ())) (cons (cons legal-earlier-negation (cons (ygg.dl-t-legal-neg) ())) (cons (cons marker-is-the-variable (cons (ygg.dl-t-marker) ())) ()))))))))) (let W5492 (ygg.filter (lambda Z5493 (not (hd (tl Z5493)))) W5491) (ygg.dl-selftest-report W5492 (ygg.len W5491)))))
+
+(defun ygg.dl-selftest-report (V5500 V5501) (cond ((= () V5500) (do (pr (cn "yggdrasil-dl-selftest: OK cases=" (shen.app V5501 "
+" shen.a)) (stoutput)) done)) ((and (cons? V5500) (and (cons? (hd V5500)) (and (cons? (tl (hd V5500))) (= () (tl (tl (hd V5500))))))) (do (pr (cn "yggdrasil-dl-selftest: FAIL " (shen.app (hd (hd V5500)) "
+" shen.a)) (stoutput)) done)) (true (simple-error "partial function ygg.dl-selftest-report"))))
+
+(set *shake-rules* (ygg.dl-varify (cons (cons (cons (cons evalcapable (cons s ())) (cons (cons rawsym (cons s ())) (cons (cons entry (cons s ())) (cons (cons not (cons (cons readentry (cons s ())) ())) ())))) (cons (cons (cons evalcapable (cons s ())) (cons (cons rawsym (cons s ())) (cons (cons readentry (cons s ())) (cons (cons datadecl (cons 0 ())) ())))) (cons (cons (cons anyeval (cons 1 ())) (cons (cons evalcapable (cons s ())) ())) ()))) (cons (cons (cons (cons evalfree (cons 1 ())) (cons (cons not (cons (cons anyeval (cons 1 ())) ())) ())) ()) (cons (cons (cons (cons readsdata (cons 1 ())) (cons (cons evalfree (cons 1 ())) (cons (cons datadecl (cons 1 ())) (cons (cons rawsym (cons s ())) (cons (cons readentry (cons s ())) ()))))) ()) (cons (cons (cons (cons plainfree (cons 1 ())) (cons (cons evalfree (cons 1 ())) (cons (cons not (cons (cons readsdata (cons 1 ())) ())) ()))) ()) (cons (cons (cons (cons edge (cons f (cons g ()))) (cons (cons callpos (cons f (cons g ()))) (cons (cons kernel (cons g ())) (cons (cons ne (cons f (cons shen.f-error ()))) (cons (cons not (cons (cons datacut (cons f ())) ())) ()))))) (cons (cons (cons edge (cons f (cons g ()))) (cons (cons argpos (cons f (cons g (cons c ())))) (cons (cons kernel (cons g ())) (cons (cons ne (cons f (cons shen.f-error ()))) (cons (cons not (cons (cons datacut (cons f ())) ())) ()))))) (cons (cons (cons edge (cons shen.f-error (cons g ()))) (cons (cons callpos (cons shen.f-error (cons g ()))) (cons (cons kernel (cons g ())) (cons (cons anyeval (cons 1 ())) ())))) (cons (cons (cons edge (cons shen.f-error (cons g ()))) (cons (cons argpos (cons shen.f-error (cons g (cons c ())))) (cons (cons kernel (cons g ())) (cons (cons anyeval (cons 1 ())) ())))) (cons (cons (cons edge (cons f (cons g ()))) (cons (cons callpos (cons f (cons g ()))) (cons (cons kernel (cons g ())) (cons (cons datacut (cons f ())) (cons (cons not (cons (cons readsdata (cons 1 ())) ())) ()))))) (cons (cons (cons edge (cons f (cons g ()))) (cons (cons argpos (cons f (cons g (cons c ())))) (cons (cons kernel (cons g ())) (cons (cons datacut (cons f ())) (cons (cons not (cons (cons readsdata (cons 1 ())) ())) ()))))) ())))))) (cons (cons (cons (cons floorseed (cons g ())) (cons (cons formmentionsef (cons n (cons g ()))) (cons (cons kernel (cons g ())) (cons (cons plainfree (cons 1 ())) ())))) (cons (cons (cons floorseed (cons g ())) (cons (cons formmentionsrd (cons n (cons g ()))) (cons (cons kernel (cons g ())) (cons (cons readsdata (cons 1 ())) ())))) (cons (cons (cons floorseed (cons g ())) (cons (cons formmentions (cons n (cons g ()))) (cons (cons kernel (cons g ())) (cons (cons anyeval (cons 1 ())) ())))) (cons (cons (cons seed (cons g ())) (cons (cons floorseed (cons g ())) ())) (cons (cons (cons seed (cons g ())) (cons (cons usersym (cons g ())) (cons (cons kernel (cons g ())) (cons (cons evalfree (cons 1 ())) ())))) (cons (cons (cons seed (cons g ())) (cons (cons rawsym (cons g ())) (cons (cons kernel (cons g ())) (cons (cons anyeval (cons 1 ())) ())))) ())))))) (cons (cons (cons (cons reach (cons g ())) (cons (cons seed (cons g ())) ())) (cons (cons (cons reach (cons g ())) (cons (cons reach (cons f ())) (cons (cons edge (cons f (cons g ()))) ()))) (cons (cons (cons floor (cons g ())) (cons (cons floorseed (cons g ())) ())) (cons (cons (cons floor (cons g ())) (cons (cons floor (cons f ())) (cons (cons edge (cons f (cons g ()))) ()))) ())))) (cons (cons (cons (cons computedName (cons f ())) (cons (cons userintern (cons f ())) ())) (cons (cons (cons computedName (cons f ())) (cons (cons userglobal (cons f ())) ())) ())) ()))))))))))
+
+(defun ygg.shake-edb (V5502 V5503 V5504 V5505 V5506 V5507) (append (map (lambda Z5508 (cons kernel (cons (row-head Z5508) ()))) V5503) (append (ygg.cls-defuns V5502) (append (map (lambda Z5509 (cons formmentions Z5509)) (ygg.mention-rows V5504 1 false)) (append (map (lambda Z5510 (cons formmentionsef Z5510)) (ygg.mention-rows-observed V5504 1 true V5507 V5506)) (append (map (lambda Z5511 (cons formmentionsrd Z5511)) (ygg.mention-rows-observed V5504 1 data V5507 V5506)) (append (map (lambda Z5512 (cons usersym (cons Z5512 ()))) (ygg.remove-dups (function-calls V5505))) (append (map (lambda Z5513 (cons rawsym (cons Z5513 ()))) (ygg.remove-dups V5506)) (append (map (lambda Z5514 (cons entry (cons Z5514 ()))) (value *eval-entry-points*)) (append (map (lambda Z5515 (cons readentry (cons Z5515 ()))) (value *reader-entry-points*)) (append (cons (cons datadecl (cons (ygg.datadecl V5507) ())) ()) (append (map (lambda Z5516 (cons datacut (cons Z5516 ()))) (ygg.read-data-cut-names)) (ygg.cn-facts V5505)))))))))))))
+
+(defun ygg.datadecl (V5517) (if (ygg.read-data-declared? V5517) 1 0))
+
+(defun ygg.shake-rules-run (V5518 V5519 V5520 V5521 V5522 V5523) (ygg.dl-run (ygg.shake-edb V5518 V5519 V5520 V5521 V5522 V5523) (value *shake-rules*)))
+
+(defun ygg.rule-footprint (V5524 V5525) (let W5526 (ygg.filter (lambda Z5527 (ygg.dl-reach? Z5527)) (map (lambda Z5528 (row-head Z5528)) V5525)) (let W5529 (ygg.filter (lambda Z5530 (not (ygg.dl-reach? Z5530))) (ygg.remove-dups V5524)) (append W5526 W5529))))
+
+(defun ygg.dl-reach? (V5531) (not (empty? (ygg.dl-get (ygg.dl-key reach V5531)))))
+
+(defun ygg.cn-facts (V5532) (mapcan (lambda Z5533 (ygg.cn-file Z5533)) V5532))
+
+(defun ygg.cn-file (V5534) (append (mapcan (lambda Z5535 (ygg.cn-form Z5535)) V5534) (ygg.cn-of top (toplevel-forms V5534))))
+
+(defun ygg.cn-form (V5540) (cond ((and (cons? V5540) (and (= defun (hd V5540)) (and (cons? (tl V5540)) (and (cons? (tl (tl V5540))) (and (cons? (tl (tl (tl V5540)))) (= () (tl (tl (tl (tl V5540)))))))))) (ygg.cn-of (hd (tl V5540)) (hd (tl (tl (tl V5540)))))) (true ())))
+
+(defun ygg.cn-of (V5541 V5542) (append (if (ygg.cn-intern? V5542) (cons (cons userintern (cons V5541 ())) ()) ()) (if (ygg.cn-global? V5542) (cons (cons userglobal (cons V5541 ())) ()) ())))
+
+(defun ygg.cn-intern? (V5545) (cond ((cons? V5545) (or (ygg.cn-intern? (hd V5545)) (ygg.cn-intern? (tl V5545)))) ((= intern V5545) true) (true false)))
+
+(defun ygg.cn-global? (V5549) (cond ((and (cons? V5549) (and (= value (hd V5549)) (and (cons? (tl V5549)) (and (= () (tl (tl V5549))) (not (ygg.cn-literal-sym? (hd (tl V5549)))))))) true) ((and (cons? V5549) (and (= set (hd V5549)) (and (cons? (tl V5549)) (and (cons? (tl (tl V5549))) (and (= () (tl (tl (tl V5549)))) (not (ygg.cn-literal-sym? (hd (tl V5549))))))))) true) ((cons? V5549) (or (ygg.cn-global? (hd V5549)) (ygg.cn-global? (tl V5549)))) (true false)))
+
+(defun ygg.cn-literal-sym? (V5550) (and (symbol? V5550) (not (variable? V5550))))
+
+(defun ygg.computed-names () (reverse (ygg.remove-dups (ygg.dl-col1 computedName))))
+
+(defun ygg.cn-warn (V5551) (ygg.mapc (lambda Z5552 (pr (cn "yggdrasil-shake: WARN computed-name in " (shen.app Z5552 "
+" shen.a)) (stoutput))) V5551))
+
+(defun ygg.cn-report (V5553) (cond ((= () V5553) "none") (true (ygg.cn-commas V5553))))
+
+(defun ygg.cn-commas (V5554) (cond ((and (cons? V5554) (= () (tl V5554))) (str (hd V5554))) ((cons? V5554) (cn (str (hd V5554)) (cn "," (ygg.cn-commas (tl V5554))))) (true (simple-error "partial function ygg.cn-commas"))))
+
+(set ygg.*warshall-limit* 150)
+
+(defun yggdrasil.footprints (V5555) (let W5556 (ygg.pipeline V5555) (let W5557 (ygg.pl-graph W5556) (let W5558 (ygg.pl-strip W5556) (let W5559 (ygg.pl-seeds W5556) (let W5560 (ygg.pl-foot W5556) (let W5561 (ygg.strip-graph W5557 W5558) (let W5562 (reach W5559 () W5561) (let W5563 (ygg.warshall-leg W5559 W5561 W5560) (let W5564 (pr (cn "yggdrasil-footprints: mode=" (shen.app (ygg.mode-name W5558) (cn " rules=" (shen.app (ygg.len W5560) (cn " worklist=" (shen.app (ygg.len W5562) (cn " warshall=" (shen.app (if (= W5563 skipped) "skipped" (ygg.len (ygg.remove-dups W5563))) (cn " agree=" (shen.app (and (ygg.same-set? W5560 W5562) (or (= W5563 skipped) (ygg.same-set? W5560 W5563))) "
+" shen.a)) shen.a)) shen.a)) shen.a)) shen.a)) (stoutput)) (let W5565 (pr (cn "yggdrasil-footprint-order: " (shen.app (ygg.fp-join W5560) "
+" shen.a)) (stoutput)) (let W5566 (pr (cn "yggdrasil-kernel-order: " (shen.app (ygg.fp-join (map (lambda Z5567 (row-head Z5567)) W5557)) "
+" shen.a)) (stoutput)) (let W5568 (ygg.pl-restore W5556) done)))))))))))))
+
+(defun ygg.fp-join (V5569) (cond ((= () V5569) "") ((and (cons? V5569) (= () (tl V5569))) (str (hd V5569))) ((cons? V5569) (cn (str (hd V5569)) (cn " " (ygg.fp-join (tl V5569))))) (true (simple-error "partial function ygg.fp-join"))))
+
+(defun ygg.warshall-leg (V5570 V5571 V5572) (cond ((> (ygg.len V5572) (value ygg.*warshall-limit*)) skipped) (true (warshall-footprint V5570 (ygg.filter (lambda Z5573 (element? (row-head Z5573) V5572)) V5571)))))
+
+(defun ygg.same-set? (V5574 V5575) (and (empty? (ygg.filter (lambda Z5576 (not (element? Z5576 V5575))) V5574)) (empty? (ygg.filter (lambda Z5577 (not (element? Z5577 V5574))) V5575))))
+
+(defun warshall-footprint (V5578 V5579) (let W5580 (map (lambda Z5581 (row-head Z5581)) V5579) (let W5582 (length W5580) (let W5583 (index-rows W5580 1) (let W5584 (zero-matrix W5582) (let W5585 (populate-matrix V5579 W5584) (let W5586 (warshall-iterate W5584 W5582 1) (collect-reachable V5578 W5580 W5584 W5582))))))))
+
+(defun row-head (V5589) (cond ((cons? V5589) (hd V5589)) (true (simple-error "partial function row-head"))))
+
+(defun index-rows (V5592 V5593) (cond ((= () V5592) done) ((cons? V5592) (do (put (hd V5592) ygg.warshall-ix V5593 (value *property-vector*)) (index-rows (tl V5592) (+ V5593 1)))) (true (simple-error "partial function index-rows"))))
+
+(defun node-index (V5594) (trap-error (get V5594 ygg.warshall-ix (value *property-vector*)) (lambda Z5595 0)))
+
+(defun zero-matrix (V5596) (fill-row-vectors (vector V5596) 1 V5596))
+
+(defun fill-row-vectors (V5597 V5598 V5599) (cond ((> V5598 V5599) V5597) (true (do (vector-> V5597 V5598 (false-vector (vector V5599) 1 V5599)) (fill-row-vectors V5597 (+ V5598 1) V5599)))))
+
+(defun false-vector (V5600 V5601 V5602) (cond ((> V5601 V5602) V5600) (true (do (vector-> V5600 V5601 false) (false-vector V5600 (+ V5601 1) V5602)))))
+
+(defun mget (V5603 V5604 V5605) (<-vector (<-vector V5603 V5604) V5605))
+
+(defun mset (V5606 V5607 V5608 V5609) (vector-> (<-vector V5606 V5607) V5608 V5609))
+
+(defun populate-matrix (V5612 V5613) (cond ((= () V5612) done) ((and (cons? V5612) (cons? (hd V5612))) (do (populate-row (node-index (hd (hd V5612))) (tl (hd V5612)) V5613) (populate-matrix (tl V5612) V5613))) (true (simple-error "partial function populate-matrix"))))
+
+(defun populate-row (V5618 V5619 V5620) (cond ((= () V5619) done) ((cons? V5619) (do (set-edge V5618 (node-index (hd V5619)) V5620) (populate-row V5618 (tl V5619) V5620))) (true (simple-error "partial function populate-row"))))
+
+(defun set-edge (V5625 V5626 V5627) (cond ((= 0 V5626) done) (true (mset V5627 V5625 V5626 true))))
+
+(defun warshall-iterate (V5628 V5629 V5630) (cond ((> V5630 V5629) V5628) (true (do (warshall-i V5628 V5629 V5630 1) (warshall-iterate V5628 V5629 (+ V5630 1))))))
+
+(defun warshall-i (V5631 V5632 V5633 V5634) (cond ((> V5634 V5632) done) (true (do (if (mget V5631 V5634 V5633) (warshall-j V5631 V5632 V5633 V5634 1) done) (warshall-i V5631 V5632 V5633 (+ V5634 1))))))
+
+(defun warshall-j (V5635 V5636 V5637 V5638 V5639) (cond ((> V5639 V5636) done) (true (do (if (mget V5635 V5637 V5639) (mset V5635 V5638 V5639 true) done) (warshall-j V5635 V5636 V5637 V5638 (+ V5639 1))))))
+
+(defun collect-reachable (V5646 V5647 V5648 V5649) (cond ((= () V5646) ()) ((cons? V5646) (union (seed-row (hd V5646) V5647 V5648 V5649) (collect-reachable (tl V5646) V5647 V5648 V5649))) (true (simple-error "partial function collect-reachable"))))
+
+(defun seed-row (V5650 V5651 V5652 V5653) (let W5654 (node-index V5650) (if (= W5654 0) (cons V5650 ()) (cons V5650 (row-true W5654 V5651 V5652 1 V5653)))))
+
+(defun row-true (V5658 V5659 V5660 V5661 V5662) (cond ((> V5661 V5662) ()) ((mget V5660 V5658 V5661) (cons (nth V5661 V5659) (row-true V5658 V5659 V5660 (+ V5661 1) V5662))) (true (row-true V5658 V5659 V5660 (+ V5661 1) V5662))))
+
+(defun function-calls (V5665) (cond ((cons? V5665) (union (function-calls (hd V5665)) (function-calls (tl V5665)))) ((variable? V5665) ()) ((symbol? V5665) (cons V5665 ())) (true ())))
+
+(defun footcode (V5666 V5667) (ygg.filter (lambda Z5668 (mentioned? Z5668 V5666)) V5667))
+
+(defun ygg.trim-tops (V5669 V5670 V5671) (ygg.filter (lambda Z5672 (not (= Z5672 ygg.dropped))) (map (lambda Z5673 (trim-top Z5673 V5670 V5671)) V5669)))
+
+(defun trim-top (V5679 V5680 V5681) (cond ((and (cons? V5679) (and (= shen.set-lambda-form-entry (hd V5679)) (and (cons? (tl V5679)) (and (cons? (hd (tl V5679))) (and (= cons (hd (hd (tl V5679)))) (and (cons? (tl (hd (tl V5679)))) (and (cons? (tl (tl (hd (tl V5679))))) (and (= () (tl (tl (tl (hd (tl V5679)))))) (and (= () (tl (tl V5679))) (ygg.lambda-form-entry? (hd (tl V5679)))))))))))) (if (element? (hd (tl (hd (tl V5679)))) V5680) V5679 ygg.dropped)) ((and (cons? V5679) (and (= shen.initialise-arity-table (hd V5679)) (and (cons? (tl V5679)) (and (= () (tl (tl V5679))) (= true V5681))))) (cons shen.initialise-arity-table (cons (trim-arity-pairs (hd (tl V5679)) (keep-set V5680)) ()))) ((and (cons? V5679) (and (= put (hd V5679)) (and (cons? (tl V5679)) (and (cons? (tl (tl V5679))) (and (= shen.external-symbols (hd (tl (tl V5679)))) (and (cons? (tl (tl (tl V5679)))) (and (cons? (tl (tl (tl (tl V5679))))) (and (= () (tl (tl (tl (tl (tl V5679)))))) (= true V5681))))))))) (cons put (cons (hd (tl V5679)) (cons shen.external-symbols (cons (trim-sym-list (hd (tl (tl (tl V5679)))) (keep-set V5680)) (tl (tl (tl (tl V5679))))))))) ((and (cons? V5679) (and (= shen.initialise-arity-table (hd V5679)) (and (cons? (tl V5679)) (and (= () (tl (tl V5679))) (= data V5681))))) (cons shen.initialise-arity-table (cons (ygg.drop-arity-pair eval-kl (hd (tl V5679))) ()))) ((and (cons? V5679) (and (= put (hd V5679)) (and (cons? (tl V5679)) (and (cons? (tl (tl V5679))) (and (= shen.external-symbols (hd (tl (tl V5679)))) (and (cons? (tl (tl (tl V5679)))) (and (cons? (tl (tl (tl (tl V5679))))) (and (= () (tl (tl (tl (tl (tl V5679)))))) (= data V5681))))))))) (cons put (cons (hd (tl V5679)) (cons shen.external-symbols (cons (ygg.drop-sym eval-kl (hd (tl (tl (tl V5679))))) (tl (tl (tl (tl V5679))))))))) (true V5679)))
+
+(defun ygg.lambda-form-entry? (V5686) (cond ((and (cons? V5686) (and (= cons (hd V5686)) (and (cons? (tl V5686)) (and (cons? (tl (tl V5686))) (and (cons? (hd (tl (tl V5686)))) (and (= lambda (hd (hd (tl (tl V5686))))) (= () (tl (tl (tl V5686)))))))))) (symbol? (hd (tl V5686)))) (true false)))
+
+(defun synthesize-initialise (V5687) (cons defun (cons shen.initialise (cons () (cons (nest-do V5687) ())))))
+
+(defun nest-do (V5688) (cond ((= () V5688) ()) ((and (cons? V5688) (= () (tl V5688))) (hd V5688)) ((cons? V5688) (cons do (cons (hd V5688) (cons (nest-do (tl V5688)) ())))) (true (simple-error "partial function nest-do"))))
+
+(defun keep-set (V5689) (ygg.filter (lambda Z5690 (not (element? Z5690 (value *eval-entry-points*)))) (append V5689 (value *primitives*))))
+
+(defun trim-arity-pairs (V5693 V5694) (cond ((and (cons? V5693) (and (= cons (hd V5693)) (and (cons? (tl V5693)) (and (cons? (tl (tl V5693))) (and (cons? (hd (tl (tl V5693)))) (and (= cons (hd (hd (tl (tl V5693))))) (and (cons? (tl (hd (tl (tl V5693))))) (and (cons? (tl (tl (hd (tl (tl V5693)))))) (and (= () (tl (tl (tl (hd (tl (tl V5693))))))) (= () (tl (tl (tl V5693))))))))))))) (if (element? (hd (tl V5693)) V5694) (cons cons (cons (hd (tl V5693)) (cons (cons cons (cons (hd (tl (hd (tl (tl V5693))))) (cons (trim-arity-pairs (hd (tl (tl (hd (tl (tl V5693)))))) V5694) ()))) ()))) (trim-arity-pairs (hd (tl (tl (hd (tl (tl V5693)))))) V5694))) (true V5693)))
+
+(defun ygg.drop-arity-pair (V5700 V5701) (cond ((and (cons? V5701) (and (= cons (hd V5701)) (and (cons? (tl V5701)) (and (cons? (tl (tl V5701))) (and (cons? (hd (tl (tl V5701)))) (and (= cons (hd (hd (tl (tl V5701))))) (and (cons? (tl (hd (tl (tl V5701))))) (and (cons? (tl (tl (hd (tl (tl V5701)))))) (and (= () (tl (tl (tl (hd (tl (tl V5701))))))) (and (= () (tl (tl (tl V5701)))) (= V5700 (hd (tl V5701))))))))))))) (ygg.drop-arity-pair (hd (tl V5701)) (hd (tl (tl (hd (tl (tl V5701)))))))) ((and (cons? V5701) (and (= cons (hd V5701)) (and (cons? (tl V5701)) (and (cons? (tl (tl V5701))) (and (cons? (hd (tl (tl V5701)))) (and (= cons (hd (hd (tl (tl V5701))))) (and (cons? (tl (hd (tl (tl V5701))))) (and (cons? (tl (tl (hd (tl (tl V5701)))))) (and (= () (tl (tl (tl (hd (tl (tl V5701))))))) (= () (tl (tl (tl V5701))))))))))))) (cons cons (cons (hd (tl V5701)) (cons (cons cons (cons (hd (tl (hd (tl (tl V5701))))) (cons (ygg.drop-arity-pair V5700 (hd (tl (tl (hd (tl (tl V5701))))))) ()))) ())))) (true V5701)))
+
+(defun ygg.drop-sym (V5705 V5706) (cond ((and (cons? V5706) (and (= cons (hd V5706)) (and (cons? (tl V5706)) (and (cons? (tl (tl V5706))) (and (= () (tl (tl (tl V5706)))) (= V5705 (hd (tl V5706)))))))) (ygg.drop-sym (hd (tl V5706)) (hd (tl (tl V5706))))) ((and (cons? V5706) (and (= cons (hd V5706)) (and (cons? (tl V5706)) (and (cons? (tl (tl V5706))) (= () (tl (tl (tl V5706)))))))) (cons cons (cons (hd (tl V5706)) (cons (ygg.drop-sym V5705 (hd (tl (tl V5706)))) ())))) (true V5706)))
+
+(defun trim-sym-list (V5709 V5710) (cond ((and (cons? V5709) (and (= cons (hd V5709)) (and (cons? (tl V5709)) (and (cons? (tl (tl V5709))) (= () (tl (tl (tl V5709)))))))) (if (element? (hd (tl V5709)) V5710) (cons cons (cons (hd (tl V5709)) (cons (trim-sym-list (hd (tl (tl V5709))) V5710) ()))) (trim-sym-list (hd (tl (tl V5709))) V5710))) (true V5709)))
+
+(defun mentioned? (V5717 V5718) (cond ((and (cons? V5717) (and (= defun (hd V5717)) (cons? (tl V5717)))) (element? (hd (tl V5717)) V5718)) (true false)))
+
+(defun find-primitives (V5721) (cond ((primitive? V5721) (cons V5721 ())) ((cons? V5721) (union (find-primitives (hd V5721)) (find-primitives (tl V5721)))) (true ())))
+
+(defun primitive? (V5722) (element? V5722 (value *primitives*)))
+
+(set *capabilities* (cons (cons eval (cons eval-kl ())) (cons (cons read (cons read-byte ())) (cons (cons write (cons write-byte ())) (cons (cons file (cons open (cons close ()))) (cons (cons clock (cons get-time ())) ()))))))
+
+(defun cap-label (V5725) (cond ((cons? V5725) (hd V5725)) (true (simple-error "partial function cap-label"))))
+
+(defun cap-reached? (V5728 V5729) (cond ((cons? V5728) (intersect? (tl V5728) V5729)) (true (simple-error "partial function cap-reached?"))))
+
+(defun reaches-caps (V5730) (map (lambda Z5731 (cap-label Z5731)) (ygg.filter (lambda Z5732 (cap-reached? Z5732 V5730)) (value *capabilities*))))
+
+(defun cannot-reach-caps (V5733) (map (lambda Z5734 (cap-label Z5734)) (ygg.filter (lambda Z5735 (not (cap-reached? Z5735 V5733))) (value *capabilities*))))
+
+(defun primfiles (V5736 V5737) (ygg.remove-dups (mapcan (lambda Z5738 (get Z5738 V5737 (value *property-vector*))) V5736)))
+
+(defun copy-primitive-files (V5739 V5740) (map (lambda Z5741 (copy-primitive-file Z5741 V5740)) V5739))
+
+(defun copy-primitive-file (V5742 V5743) (let W5744 (truncate-filename V5742 "") (let W5745 (ygg.copy-file V5742 (@s V5743 (@s "/" W5744))) W5744)))
+
+(defun truncate-filename (V5747 V5748) (cond ((= "" V5747) V5748) ((and (shen.+string? V5747) (ygg.separator? (hdstr V5747))) (truncate-filename (tlstr V5747) "")) ((shen.+string? V5747) (truncate-filename (tlstr V5747) (cn V5748 (hdstr V5747)))) (true (simple-error "partial function truncate-filename"))))
+
+(defun write-kl-file (V5749 V5750) (let W5751 (open V5749 out) (let W5752 (ygg.mapc (lambda Z5753 (do (pr-kl Z5753 W5751) (pr "
+
+" W5751))) V5750) (let W5754 (close W5751) V5749))))
+
+(defun pr-kl (V5755 V5756) (cond ((= () V5755) (pr "()" V5756)) ((cons? V5755) (do (pr "(" V5756) (do (pr-kl (hd V5755) V5756) (pr-kl-body (tl V5755) V5756)))) ((= V5755 (fail)) (pr "shen.fail!" V5756)) (true (pr (shen.app V5755 "" shen.s) V5756))))
+
+(defun pr-kl-body (V5757 V5758) (cond ((= () V5757) (pr ")" V5758)) ((cons? V5757) (do (pr " " V5758) (do (pr-kl (hd V5757) V5758) (pr-kl-body (tl V5757) V5758)))) (true (simple-error "partial function pr-kl-body"))))
+
+(defun pr-kl-line (V5759 V5760) (do (pr-kl V5759 V5760) (pr "
+" V5760)))
+
+(defun write-user-files (V5763 V5764 V5765) (cond ((and (= () V5763) (= () V5764)) ()) ((and (cons? V5763) (cons? V5764)) (let W5766 (truncate-filename (hd V5763) "") (let W5767 (write-kl-file (@s V5765 (@s "/" W5766)) (hd V5764)) (cons W5766 (write-user-files (tl V5763) (tl V5764) V5765))))) (true (simple-error "partial function write-user-files"))))
+
+(set *optional-primitives* (cons write-string (cons read-unit-string ())))
+
+(set *global-primitives* (cons *stinput* (cons *stoutput* ())))
+
+(defun write-manifest (V5768 V5769 V5770 V5771 V5772 V5773 V5774 V5775) (let W5776 (element? eval-kl V5771) (let W5777 (ygg.cn-report V5772) (let W5778 (user-arities V5770) (let W5779 (ygg.filter (lambda Z5780 (element? Z5780 (value *global-primitives*))) V5771) (let W5781 (ygg.filter (lambda Z5782 (element? Z5782 (value *optional-primitives*))) V5771) (let W5783 (ygg.filter (lambda Z5784 (not (or (element? Z5784 W5779) (element? Z5784 W5781)))) V5771) (let W5785 (reaches-caps V5771) (let W5786 (cannot-reach-caps V5771) (let W5787 (write-manifest-sexp V5768 V5769 W5778 W5783 W5781 W5779 W5776 W5777 V5773 W5785 W5786 V5774 V5775) (let W5788 (write-manifest-txt V5768 V5769 W5778 W5783 W5781 W5779 W5776 W5777 V5773 W5785 W5786 V5774 V5775) done)))))))))))
+
+(defun user-arities (V5793) (cond ((= () V5793) ()) ((and (cons? V5793) (and (cons? (hd V5793)) (and (cons? (hd (hd V5793))) (and (= defun (hd (hd (hd V5793)))) (and (cons? (tl (hd (hd V5793)))) (cons? (tl (tl (hd (hd V5793)))))))))) (cons (cons (hd (tl (hd (hd V5793)))) (cons (ygg.len (hd (tl (tl (hd (hd V5793)))))) ())) (user-arities (cons (tl (hd V5793)) (tl V5793))))) ((and (cons? V5793) (cons? (hd V5793))) (user-arities (cons (tl (hd V5793)) (tl V5793)))) ((and (cons? V5793) (= () (hd V5793))) (user-arities (tl V5793))) (true (simple-error "partial function user-arities"))))
+
+(defun ygg.len (V5796) (cond ((= () V5796) 0) ((cons? V5796) (+ 1 (ygg.len (tl V5796)))) (true (simple-error "partial function ygg.len"))))
+
+(set ygg.*checked* ())
+
+(defun ygg.write-check (V5801 V5802 V5803) (cond ((= () V5803) done) ((and (= sexp V5802) (and (cons? V5803) (and (cons? (tl V5803)) (= () (tl (tl V5803)))))) (do (pr-kl-line (cons "typechecked" (cons true ())) V5801) (do (pr-kl-line (cons "typecheck-host" (cons (hd V5803) ())) V5801) (pr-kl-line (cons "typecheck-kernel" (tl V5803)) V5801)))) ((and (= txt V5802) (and (cons? V5803) (and (cons? (tl V5803)) (= () (tl (tl V5803)))))) (pr (cn "typechecked=true
+typecheck-host=" (shen.app (hd V5803) (cn "
+typecheck-kernel=" (shen.app (hd (tl V5803)) "
+" shen.a)) shen.a)) V5801)) (true (simple-error "partial function ygg.write-check"))))
+
+(defun write-manifest-sexp (V5804 V5805 V5806 V5807 V5808 V5809 V5810 V5811 V5812 V5813 V5814 V5815 V5816) (let W5817 (open (@s V5804 "/yggdrasil.manifest") out) (let W5818 (pr-kl-line (cons "yggdrasil-manifest" (cons 4 ())) W5817) (let W5819 (pr-kl-line (cons "kernel-version" (cons (value *kernel-version*) ())) W5817) (let W5820 (pr-kl-line (cons "kernel" (cons "kernel.kl" ())) W5817) (let W5821 (pr-kl-line (cons "init" (cons shen.initialise ())) W5817) (let W5822 (pr-kl-line (cons "user" V5805) W5817) (let W5823 (ygg.mapc (lambda Z5824 (pr-kl-line (cons "fn" Z5824) W5817)) V5806) (let W5825 (pr-kl-line (cons "primitives" V5807) W5817) (let W5826 (pr-kl-line (cons "primitives-optional" V5808) W5817) (let W5827 (pr-kl-line (cons "globals" V5809) W5817) (let W5828 (pr-kl-line (cons "needs-eval" (cons V5810 ())) W5817) (let W5829 (pr-kl-line (cons "init-order" (cons V5815 ())) W5817) (let W5830 (pr-kl-line (cons "computed-names" (cons V5811 ())) W5817) (let W5831 (pr-kl-line (cons "pruned-init" (cons V5812 ())) W5817) (let W5832 (if (= V5816 data) (pr-kl-line (cons "read-data" (cons true ())) W5817) done) (let W5833 (pr-kl-line (cons "reaches" V5813) W5817) (let W5834 (pr-kl-line (cons "cannot-reach" V5814) W5817) (let W5835 (ygg.shaken-line-sexp W5817) (let W5836 (ygg.trace-manifest-sexp W5817) (let W5837 (ygg.write-check W5817 sexp (value ygg.*checked*)) (close W5817))))))))))))))))))))))
+
+(defun write-manifest-txt (V5838 V5839 V5840 V5841 V5842 V5843 V5844 V5845 V5846 V5847 V5848 V5849 V5850) (let W5851 (open (@s V5838 "/yggdrasil.manifest.txt") out) (let W5852 (pr "manifest-version=4
+" W5851) (let W5853 (pr (cn "kernel-version=" (shen.app (value *kernel-version*) "
+" shen.a)) W5851) (let W5854 (pr "kernel=kernel.kl
+" W5851) (let W5855 (pr "init=shen.initialise
+" W5851) (let W5856 (ygg.mapc (lambda Z5857 (pr (cn "user=" (shen.app Z5857 "
+" shen.a)) W5851)) V5839) (let W5858 (ygg.mapc (lambda Z5859 (pr (cn "fn=" (shen.app (hd Z5859) (cn " " (shen.app (hd (tl Z5859)) "
+" shen.a)) shen.a)) W5851)) V5840) (let W5860 (ygg.mapc (lambda Z5861 (pr (cn "primitive=" (shen.app Z5861 "
+" shen.a)) W5851)) V5841) (let W5862 (ygg.mapc (lambda Z5863 (pr (cn "primitive-optional=" (shen.app Z5863 "
+" shen.a)) W5851)) V5842) (let W5864 (ygg.mapc (lambda Z5865 (pr (cn "global=" (shen.app Z5865 "
+" shen.a)) W5851)) V5843) (let W5866 (pr (cn "needs-eval=" (shen.app V5844 "
+" shen.a)) W5851) (let W5867 (pr (cn "init-order=" (shen.app V5849 "
+" shen.a)) W5851) (let W5868 (pr (cn "computed-names=" (shen.app V5845 "
+" shen.a)) W5851) (let W5869 (pr (cn "pruned-init=" (shen.app V5846 "
+" shen.a)) W5851) (let W5870 (if (= V5850 data) (pr "read-data=true
+" W5851) done) (let W5871 (ygg.mapc (lambda Z5872 (pr (cn "reaches=" (shen.app Z5872 "
+" shen.a)) W5851)) V5847) (let W5873 (ygg.mapc (lambda Z5874 (pr (cn "cannot-reach=" (shen.app Z5874 "
+" shen.a)) W5851)) V5848) (let W5875 (ygg.shaken-line-txt W5851) (let W5876 (ygg.trace-manifest-txt W5851) (let W5877 (ygg.write-check W5851 txt (value ygg.*checked*)) (close W5851))))))))))))))))))))))
+
+(defun ygg.init-order-check (V5878 V5879) (let W5880 (append V5878 (ygg.user-tops V5879)) (let W5881 (ygg.io-rows W5880) (let W5882 (ygg.io-defuns V5879) (let W5883 (ygg.dl-run (ygg.io-edb W5880 W5881 W5882) (value ygg.*init-order-rules*)) (let W5884 (ygg.io-least (ygg.dl-query readBeforeWrite) ()) (let W5885 (ygg.io-report W5884) (ygg.io-status))))))))
+
+(defun ygg.init-order-recheck (V5891 V5892 V5893 V5894) (cond ((= V5891 V5892) V5894) (true (ygg.init-order-check V5892 V5893))))
+
+(defun ygg.user-tops (V5895) (cond ((= () V5895) ()) ((cons? V5895) (append (toplevel-forms (hd V5895)) (ygg.user-tops (tl V5895)))) (true (simple-error "partial function ygg.user-tops"))))
+
+(defun ygg.io-least (V5902 V5903) (cond ((= () V5902) V5903) ((and (cons? V5902) (and (cons? (hd V5902)) (and (cons? (tl (hd V5902))) (and (cons? (tl (tl (hd V5902)))) (and (= () (tl (tl (tl (hd V5902))))) (= () V5903)))))) (ygg.io-least (tl V5902) (tl (hd V5902)))) ((and (cons? V5902) (and (cons? (hd V5902)) (and (cons? (tl (hd V5902))) (and (cons? (tl (tl (hd V5902)))) (and (= () (tl (tl (tl (hd V5902))))) (and (cons? V5903) (and (cons? (tl V5903)) (and (= () (tl (tl V5903))) (< (hd (tl (hd V5902))) (hd V5903)))))))))) (ygg.io-least (tl V5902) (tl (hd V5902)))) ((cons? V5902) (ygg.io-least (tl V5902) V5903)) (true (simple-error "partial function ygg.io-least"))))
+
+(defun ygg.io-report (V5904) (cond ((= () V5904) done) ((and (cons? V5904) (and (cons? (tl V5904)) (= () (tl (tl V5904))))) (do (pr (cn "yggdrasil-shake: FAIL init-order form=" (shen.app (hd V5904) (cn " reads=" (shen.app (hd (tl V5904)) "
+" shen.a)) shen.a)) (stoutput)) (simple-error (cn "init-order: form " (shen.app (hd V5904) (cn " reads " (shen.app (hd (tl V5904)) " before any form sets it" shen.a)) shen.a))))) (true (simple-error "partial function ygg.io-report"))))
+
+(defun ygg.io-status () (if (empty? (ygg.dl-query weakRead)) checked checked-weak))
+
+(defun ygg.io-edb (V5905 V5906 V5907) (let W5908 (map (lambda Z5909 (ygg.io-defun-name Z5909)) V5907) (append V5906 (append (map (lambda Z5910 (cons defwrite Z5910)) (ygg.io-defwrite-rows V5907)) (append (map (lambda Z5911 (cons fcall Z5911)) (ygg.io-fcall-rows V5907 W5908)) (append (map (lambda Z5912 (cons formcalls Z5912)) (ygg.io-formcall-rows V5905 1 W5908)) (append (map (lambda Z5913 (cons formwrite Z5913)) (ygg.io-formwrite-rows V5905 1)) (append (map (lambda Z5914 (cons succ Z5914)) (ygg.io-succ-rows (ygg.len V5905))) (map (lambda Z5915 (cons portGlobal (cons Z5915 ()))) (value *global-primitives*))))))))))
+
+(defun ygg.io-defuns (V5916) (cond ((= () V5916) ()) ((cons? V5916) (append (ygg.io-file-defuns (hd V5916)) (ygg.io-defuns (tl V5916)))) (true (simple-error "partial function ygg.io-defuns"))))
+
+(defun ygg.io-file-defuns (V5921) (cond ((= () V5921) ()) ((and (cons? V5921) (and (cons? (hd V5921)) (and (= defun (hd (hd V5921))) (and (cons? (tl (hd V5921))) (and (cons? (tl (tl (hd V5921)))) (and (cons? (tl (tl (tl (hd V5921))))) (= () (tl (tl (tl (tl (hd V5921)))))))))))) (cons (cons (hd (tl (hd V5921))) (tl (tl (tl (hd V5921))))) (ygg.io-file-defuns (tl V5921)))) ((cons? V5921) (ygg.io-file-defuns (tl V5921))) (true (simple-error "partial function ygg.io-file-defuns"))))
+
+(defun ygg.io-defun-name (V5924) (cond ((and (cons? V5924) (and (cons? (tl V5924)) (= () (tl (tl V5924))))) (hd V5924)) (true (simple-error "partial function ygg.io-defun-name"))))
+
+(defun ygg.io-defun-writes (V5927) (cond ((and (cons? V5927) (and (= set (hd V5927)) (and (cons? (tl V5927)) (and (cons? (tl (tl V5927))) (and (= () (tl (tl (tl V5927)))) (ygg.cn-literal-sym? (hd (tl V5927)))))))) (cons (hd (tl V5927)) (ygg.io-defun-writes (hd (tl (tl V5927)))))) ((cons? V5927) (append (ygg.io-defun-writes (hd V5927)) (ygg.io-defun-writes (tl V5927)))) (true ())))
+
+(defun ygg.io-defwrite-rows (V5928) (cond ((= () V5928) ()) ((and (cons? V5928) (and (cons? (hd V5928)) (and (cons? (tl (hd V5928))) (= () (tl (tl (hd V5928))))))) (append (map (lambda Z5929 (cons (hd (hd V5928)) (cons Z5929 ()))) (ygg.remove-dups (ygg.io-defun-writes (hd (tl (hd V5928)))))) (ygg.io-defwrite-rows (tl V5928)))) (true (simple-error "partial function ygg.io-defwrite-rows"))))
+
+(defun ygg.io-fcall-rows (V5932 V5933) (cond ((= () V5932) ()) ((and (cons? V5932) (and (cons? (hd V5932)) (and (cons? (tl (hd V5932))) (= () (tl (tl (hd V5932))))))) (append (map (lambda Z5934 (cons (hd (hd V5932)) (cons Z5934 ()))) (ygg.filter (lambda Z5935 (element? Z5935 V5933)) (ygg.remove-dups (function-calls (hd (tl (hd V5932))))))) (ygg.io-fcall-rows (tl V5932) V5933))) (true (simple-error "partial function ygg.io-fcall-rows"))))
+
+(defun ygg.io-formcall-rows (V5940 V5941 V5942) (cond ((= () V5940) ()) ((cons? V5940) (append (map (lambda Z5943 (cons V5941 (cons Z5943 ()))) (ygg.filter (lambda Z5944 (element? Z5944 V5942)) (ygg.remove-dups (function-calls (hd V5940))))) (ygg.io-formcall-rows (tl V5940) (+ V5941 1) V5942))) (true (simple-error "partial function ygg.io-formcall-rows"))))
+
+(defun ygg.io-form-writes (V5953) (cond ((and (cons? V5953) (and (= defun (hd V5953)) (and (cons? (tl V5953)) (and (cons? (tl (tl V5953))) (and (cons? (tl (tl (tl V5953)))) (= () (tl (tl (tl (tl V5953)))))))))) ()) ((and (cons? V5953) (and (= set (hd V5953)) (and (cons? (tl V5953)) (and (cons? (tl (tl V5953))) (and (= () (tl (tl (tl V5953)))) (ygg.cn-literal-sym? (hd (tl V5953)))))))) (cons (hd (tl V5953)) (ygg.io-form-writes (hd (tl (tl V5953)))))) ((cons? V5953) (append (ygg.io-form-writes (hd V5953)) (ygg.io-form-writes (tl V5953)))) (true ())))
+
+(defun ygg.io-formwrite-rows (V5956 V5957) (cond ((= () V5956) ()) ((cons? V5956) (append (map (lambda Z5958 (cons V5957 (cons Z5958 ()))) (ygg.remove-dups (ygg.io-form-writes (hd V5956)))) (ygg.io-formwrite-rows (tl V5956) (+ V5957 1)))) (true (simple-error "partial function ygg.io-formwrite-rows"))))
+
+(defun ygg.io-succ-rows (V5959) (ygg.io-succ-h 1 V5959))
+
+(defun ygg.io-succ-h (V5960 V5961) (cond ((>= V5960 V5961) ()) (true (cons (cons V5960 (cons (+ V5960 1) ())) (ygg.io-succ-h (+ V5960 1) V5961)))))
+
+(defun ygg.io-facts (V5962 V5963 V5964) (let W5965 (ygg.io-defuns V5964) (let W5966 (map (lambda Z5967 (ygg.io-defun-name Z5967)) W5965) (let W5968 (ygg.facts-file V5962 "defwrite" (ygg.io-defwrite-rows W5965)) (let W5969 (ygg.facts-file V5962 "fcall" (ygg.io-fcall-rows W5965 W5966)) (let W5970 (ygg.facts-file V5962 "formcalls" (ygg.io-formcall-rows V5963 1 W5966)) (let W5971 (ygg.facts-file V5962 "formwrite" (ygg.io-formwrite-rows V5963 1)) (let W5972 (ygg.facts-file V5962 "succ" (ygg.io-succ-rows (ygg.len V5963))) done))))))))
+
+(set ygg.*init-order-rules* (ygg.dl-varify (cons (cons (cons (cons wantedGlobal (cons v ())) (cons (cons reads (cons n (cons v ()))) ())) (cons (cons (cons writesVia (cons f (cons v ()))) (cons (cons defwrite (cons f (cons v ()))) ())) (cons (cons (cons writesVia (cons f (cons v ()))) (cons (cons fcall (cons f (cons g ()))) (cons (cons writesVia (cons g (cons v ()))) ()))) ()))) (cons (cons (cons (cons topWrites (cons n (cons v ()))) (cons (cons formwrite (cons n (cons v ()))) ())) (cons (cons (cons topWrites (cons n (cons v ()))) (cons (cons formcalls (cons n (cons g ()))) (cons (cons writesVia (cons g (cons v ()))) ()))) ())) (cons (cons (cons (cons writtenBefore (cons n (cons v ()))) (cons (cons topWrites (cons m (cons v ()))) (cons (cons succ (cons m (cons n ()))) (cons (cons wantedGlobal (cons v ())) ())))) (cons (cons (cons writtenBefore (cons n (cons v ()))) (cons (cons writtenBefore (cons m (cons v ()))) (cons (cons succ (cons m (cons n ()))) ()))) (cons (cons (cons directWrittenBefore (cons n (cons v ()))) (cons (cons writes (cons m (cons v ()))) (cons (cons succ (cons m (cons n ()))) (cons (cons wantedGlobal (cons v ())) ())))) (cons (cons (cons directWrittenBefore (cons n (cons v ()))) (cons (cons directWrittenBefore (cons m (cons v ()))) (cons (cons succ (cons m (cons n ()))) ()))) (cons (cons (cons covered (cons n (cons v ()))) (cons (cons topWrites (cons n (cons v ()))) (cons (cons wantedGlobal (cons v ())) ()))) (cons (cons (cons covered (cons n (cons v ()))) (cons (cons writtenBefore (cons n (cons v ()))) ())) ())))))) (cons (cons (cons (cons readBeforeWrite (cons n (cons v ()))) (cons (cons reads (cons n (cons v ()))) (cons (cons not (cons (cons covered (cons n (cons v ()))) ())) (cons (cons not (cons (cons portGlobal (cons v ())) ())) ())))) (cons (cons (cons weakRead (cons n (cons v ()))) (cons (cons reads (cons n (cons v ()))) (cons (cons covered (cons n (cons v ()))) (cons (cons not (cons (cons directWrittenBefore (cons n (cons v ()))) ())) (cons (cons not (cons (cons portGlobal (cons v ())) ())) ()))))) ())) ()))))))
+
+(defun ygg.io-reads (V5981) (cond ((and (cons? V5981) (= defun (hd V5981))) ()) ((and (cons? V5981) (= lambda (hd V5981))) ()) ((and (cons? V5981) (= freeze (hd V5981))) ()) ((and (cons? V5981) (and (= value (hd V5981)) (and (cons? (tl V5981)) (and (= () (tl (tl V5981))) (ygg.cn-literal-sym? (hd (tl V5981))))))) (tl V5981)) ((cons? V5981) (append (ygg.io-reads (hd V5981)) (ygg.io-reads (tl V5981)))) (true ())))
+
+(defun ygg.io-writes (V5990) (cond ((and (cons? V5990) (= defun (hd V5990))) ()) ((and (cons? V5990) (= lambda (hd V5990))) ()) ((and (cons? V5990) (= freeze (hd V5990))) ()) ((and (cons? V5990) (and (= set (hd V5990)) (and (cons? (tl V5990)) (and (cons? (tl (tl V5990))) (and (= () (tl (tl (tl V5990)))) (ygg.cn-literal-sym? (hd (tl V5990)))))))) (cons (hd (tl V5990)) (ygg.io-writes (hd (tl (tl V5990)))))) ((cons? V5990) (append (ygg.io-writes (hd V5990)) (ygg.io-writes (tl V5990)))) (true ())))
+
+(set ygg.*prune-init* false)
+
+(set ygg.*port-reads* (cons *argv* (cons *fresh* (cons *home-directory* (cons *hush* (cons *property-vector* (cons *sterror* (cons *stinput* (cons *stoutput* (cons shen-jit.*around-typecheck* (cons shen-jit.*at-end* (cons shen-jit.*before-save* (cons shen-jit.*checked* (cons shen-jit.*entry* (cons shen-jit.*free-prolog-vectors* (cons shen-jit.*guards-dead* (cons shen-jit.*input-mark* (cons shen-jit.*isolate* (cons shen-jit.*module-roots* (cons shen-jit.*representations* (cons shen-jit.*startup-datatypes* (cons shen-jit.defined (cons shen-jit.lower.*fixed* (cons shen-jit.lower.*fresh* (cons shen-jit.lower.*inline-depth* (cons shen-jit.module.*library* (cons shen.*datatypes* (cons shen.*gensym* (cons shen.*package* (cons shen.*prolog-memory* (cons shen.*residue* (cons shen.*tc* (cons shen.*userdefs* ())))))))))))))))))))))))))))))))))
+
+(defun ygg.value-reads (V5993) (cond ((and (cons? V5993) (and (= value (hd V5993)) (and (cons? (tl V5993)) (and (= () (tl (tl V5993))) (and (symbol? (hd (tl V5993))) (not (variable? (hd (tl V5993))))))))) (tl V5993)) ((cons? V5993) (append (ygg.value-reads (hd V5993)) (ygg.value-reads (tl V5993)))) (true ())))
+
+(defun ygg.readsin-rows (V5998) (cond ((= () V5998) ()) ((and (cons? V5998) (and (cons? (hd V5998)) (and (= defun (hd (hd V5998))) (and (cons? (tl (hd V5998))) (and (cons? (tl (tl (hd V5998)))) (and (cons? (tl (tl (tl (hd V5998))))) (= () (tl (tl (tl (tl (hd V5998)))))))))))) (append (map (lambda Z5999 (cons (hd (tl (hd V5998))) (cons Z5999 ()))) (ygg.value-reads (hd (tl (tl (tl (hd V5998))))))) (ygg.readsin-rows (tl V5998)))) ((cons? V5998) (ygg.readsin-rows (tl V5998))) (true (simple-error "partial function ygg.readsin-rows"))))
+
+(defun ygg.io-rows (V6000) (ygg.io-rows-h V6000 1))
+
+(defun ygg.io-rows-h (V6003 V6004) (cond ((= () V6003) ()) ((cons? V6003) (append (append (map (lambda Z6005 (cons reads (cons V6004 (cons Z6005 ())))) (ygg.io-reads (hd V6003))) (map (lambda Z6006 (cons writes (cons V6004 (cons Z6006 ())))) (ygg.io-writes (hd V6003)))) (ygg.io-rows-h (tl V6003) (+ V6004 1)))) (true (simple-error "partial function ygg.io-rows-h"))))
+
+(defun ygg.init-edb (V6007 V6008 V6009 V6010) (append (map (lambda Z6011 (cons reach (cons Z6011 ()))) V6008) (append (map (lambda Z6012 (cons readsIn Z6012)) (ygg.readsin-rows V6007)) (append (ygg.io-rows V6009) (append (map (lambda Z6013 (cons portReads (cons Z6013 ()))) (value ygg.*port-reads*)) (map (lambda Z6014 (cons rawsym (cons Z6014 ()))) (ygg.remove-dups V6010)))))))
+
+(set ygg.*init-rules* (ygg.dl-varify (cons (cons (cons (cons liveGlobal (cons v ())) (cons (cons readsIn (cons f (cons v ()))) (cons (cons reach (cons f ())) ()))) (cons (cons (cons liveGlobal (cons v ())) (cons (cons reads (cons n (cons v ()))) ())) (cons (cons (cons liveGlobal (cons v ())) (cons (cons portReads (cons v ())) ())) (cons (cons (cons liveGlobal (cons v ())) (cons (cons writes (cons n (cons v ()))) (cons (cons rawsym (cons v ())) ()))) ())))) (cons (cons (cons (cons deadInit (cons n (cons v ()))) (cons (cons writes (cons n (cons v ()))) (cons (cons not (cons (cons liveGlobal (cons v ())) ())) ()))) ()) ()))))
+
+(defun ygg.dead-init (V6020 V6021 V6022 V6023 V6024) (cond ((not (value ygg.*prune-init*)) ()) (true (let W6025 (append V6022 (ygg.user-tops V6023)) (let W6026 (ygg.dl-run (ygg.init-edb V6020 V6021 W6025 V6024) (value ygg.*init-rules*)) (ygg.remove-dups (map (lambda Z6027 (hd (tl Z6027))) (ygg.dl-query deadInit))))))))
+
+(defun ygg.prune-init (V6029 V6030) (cond ((not (value ygg.*prune-init*)) V6029) (true (ygg.prune-h V6029 1 V6030))))
+
+(defun ygg.prune-h (V6035 V6036 V6037) (cond ((= () V6035) ()) ((and (cons? V6035) (ygg.prunable? (hd V6035) V6036 V6037)) (ygg.prune-h (tl V6035) (+ V6036 1) V6037)) ((cons? V6035) (cons (hd V6035) (ygg.prune-h (tl V6035) (+ V6036 1) V6037))) (true (simple-error "partial function ygg.prune-h"))))
+
+(defun ygg.prunable? (V6044 V6045 V6046) (cond ((and (cons? V6044) (and (= set (hd V6044)) (and (cons? (tl V6044)) (and (cons? (tl (tl V6044))) (and (= () (tl (tl (tl V6044)))) (symbol? (hd (tl V6044)))))))) (and (element? V6045 V6046) (ygg.init-literal? (hd (tl (tl V6044)))))) (true false)))
+
+(defun ygg.init-literal? (V6053) (cond ((= () V6053) true) ((cons? V6053) false) (true true)))
+
+(defun yggdrasil.why (V6054) (ygg.why-h V6054 ()))
+
+(defun yggdrasil.why-trace (V6055 V6056) (ygg.why-h V6055 (cons V6056 ())))
+
+(defun ygg.why-h (V6057 V6058) (let W6059 (value *maximum-print-sequence-size*) (let W6060 (set *maximum-print-sequence-size* 1000000000) (let W6061 (kernel-code) (let W6062 (call-graph W6061) (let W6063 (ygg.bootstrap-files V6057) (let W6064 (ygg.read-user-kl W6063) (let W6065 (function-calls W6064) (let W6066 (ygg.strip-mode W6064 W6065) (let W6067 (not (= W6066 false)) (let W6068 (ygg.filter (lambda Z6069 (element? Z6069 (value *eval-entry-points*))) W6065) (let W6070 (strip-user-declares W6064 W6066) (let W6071 (prepare-tops (toplevel-forms W6061) W6066 (ygg.observes-signatures? W6064) (ygg.observes-macros? W6065)) (let W6072 (ygg.strip-graph W6062 W6066) (let W6073 (ygg.remove-dups (mapcan (lambda Z6074 (called-fns Z6074)) W6071)) (let W6075 (ygg.kernel-seeds (function-calls W6070)) (let W6076 (footprint W6073 W6072) (let W6077 (footprint (append W6073 W6075) W6072) (let W6078 (ygg.why-rows W6070 W6073 W6075 W6076 W6077 W6072) (let W6079 (pr (cn "yggdrasil-why: mode=" (shen.app (ygg.mode-name W6066) (cn " floor=" (shen.app (ygg.len W6076) (cn " total=" (shen.app (ygg.len W6077) (cn " kernel=" (shen.app (ygg.len W6062) "
+" shen.a)) shen.a)) shen.a)) shen.a)) (stoutput)) (let W6080 (if W6067 done (pr (cn "eval-capable because the program mentions:" (shen.app (ygg.chain-sp W6068) "
+" shen.a)) (stoutput))) (let W6081 (ygg.mapc (lambda Z6082 (ygg.pr-why-row Z6082)) (ygg.sort-desc W6078)) (let W6083 (ygg.mapc (lambda Z6084 (ygg.pr-trace Z6084 W6075 W6073 W6072)) V6058) (let W6085 (set *maximum-print-sequence-size* W6059) done))))))))))))))))))))))))
+
+(defun ygg.kernel-seeds (V6086) (ygg.filter (lambda Z6087 (kernel-defun? Z6087)) (ygg.remove-dups V6086)))
+
+(defun ygg.why-rows (V6088 V6089 V6090 V6091 V6092 V6093) (append (ygg.user-rows V6088 V6089 V6090 V6091 V6092 V6093) (map (lambda Z6094 (ygg.why-row seed Z6094 (cons Z6094 ()) V6089 V6090 V6091 V6092 V6093)) V6090)))
+
+(defun ygg.user-rows (V6105 V6106 V6107 V6108 V6109 V6110) (cond ((= () V6105) ()) ((cons? V6105) (append (ygg.form-rows (hd V6105) () V6106 V6107 V6108 V6109 V6110) (ygg.user-rows (tl V6105) V6106 V6107 V6108 V6109 V6110))) (true (simple-error "partial function ygg.user-rows"))))
+
+(defun ygg.form-rows (V6123 V6124 V6125 V6126 V6127 V6128 V6129) (cond ((and (= () V6123) (= () V6124)) ()) ((= () V6123) (cons (ygg.why-row top toplevel (ygg.kernel-seeds (function-calls V6124)) V6125 V6126 V6127 V6128 V6129) ())) ((and (cons? V6123) (and (cons? (hd V6123)) (and (= defun (hd (hd V6123))) (and (cons? (tl (hd V6123))) (and (cons? (tl (tl (hd V6123)))) (and (cons? (tl (tl (tl (hd V6123))))) (= () (tl (tl (tl (tl (hd V6123)))))))))))) (cons (ygg.why-row defun (hd (tl (hd V6123))) (ygg.kernel-seeds (function-calls (hd (tl (tl (tl (hd V6123))))))) V6125 V6126 V6127 V6128 V6129) (ygg.form-rows (tl V6123) V6124 V6125 V6126 V6127 V6128 V6129))) ((cons? V6123) (ygg.form-rows (tl V6123) (cons (hd V6123) V6124) V6125 V6126 V6127 V6128 V6129)) (true (simple-error "partial function ygg.form-rows"))))
+
+(defun ygg.why-row (V6130 V6131 V6132 V6133 V6134 V6135 V6136 V6137) (let W6138 (footprint (append V6133 V6132) V6137) (let W6139 (ygg.filter (lambda Z6140 (not (element? Z6140 V6132))) V6134) (let W6141 (footprint (append V6133 W6139) V6137) (cons V6130 (cons V6131 (cons (- (ygg.len W6138) (ygg.len V6135)) (cons (- (ygg.len V6136) (ygg.len W6141)) ()))))))))
+
+(defun ygg.pr-why-row (V6142) (cond ((and (cons? V6142) (and (cons? (tl V6142)) (and (cons? (tl (tl V6142))) (and (cons? (tl (tl (tl V6142)))) (= () (tl (tl (tl (tl V6142))))))))) (pr (shen.app (hd V6142) (cn " " (shen.app (hd (tl V6142)) (cn " adds=" (shen.app (hd (tl (tl V6142))) (cn " exclusive=" (shen.app (hd (tl (tl (tl V6142)))) "
+" shen.a)) shen.a)) shen.a)) shen.a) (stoutput))) (true (simple-error "partial function ygg.pr-why-row"))))
+
+(defun ygg.sort-desc (V6143) (cond ((= () V6143) ()) ((cons? V6143) (ygg.insert-desc (hd V6143) (ygg.sort-desc (tl V6143)))) (true (simple-error "partial function ygg.sort-desc"))))
+
+(defun ygg.insert-desc (V6144 V6145) (cond ((= () V6145) (cons V6144 ())) ((and (cons? V6145) (>= (ygg.row-adds V6144) (ygg.row-adds (hd V6145)))) (cons V6144 V6145)) ((cons? V6145) (cons (hd V6145) (ygg.insert-desc V6144 (tl V6145)))) (true (simple-error "partial function ygg.insert-desc"))))
+
+(defun ygg.row-adds (V6152) (cond ((and (cons? V6152) (and (cons? (tl V6152)) (and (cons? (tl (tl V6152))) (and (cons? (tl (tl (tl V6152)))) (= () (tl (tl (tl (tl V6152))))))))) (hd (tl (tl V6152)))) (true (simple-error "partial function ygg.row-adds"))))
+
+(defun ygg.pr-trace (V6153 V6154 V6155 V6156) (let W6157 (ygg.first-path V6153 (cons V6154 (cons V6155 ())) V6156) (pr (if (empty? W6157) (cn "trace " (shen.app V6153 ": not in footprint
+" shen.a)) (cn "trace " (shen.app V6153 (cn ": " (shen.app (ygg.chain W6157) "
+" shen.a)) shen.a))) (stoutput))))
+
+(defun ygg.first-path (V6162 V6163 V6164) (cond ((= () V6163) ()) ((cons? V6163) (let W6165 (ygg.path V6162 (map (lambda Z6166 (cons Z6166 ())) (hd V6163)) () V6164) (if (empty? W6165) (ygg.first-path V6162 (tl V6163) V6164) W6165))) (true (simple-error "partial function ygg.first-path"))))
+
+(defun ygg.path (V6181 V6182 V6183 V6184) (cond ((= () V6182) ()) ((and (cons? V6182) (and (cons? (hd V6182)) (= V6181 (hd (hd V6182))))) (reverse (hd V6182))) ((and (cons? V6182) (and (cons? (hd V6182)) (element? (hd (hd V6182)) V6183))) (ygg.path V6181 (tl V6182) V6183 V6184)) ((and (cons? V6182) (cons? (hd V6182))) (ygg.path V6181 (append (tl V6182) (map (lambda Z6185 (cons Z6185 (hd V6182))) (row-calls (hd (hd V6182)) V6184))) (cons (hd (hd V6182)) V6183) V6184)) (true (simple-error "partial function ygg.path"))))
+
+(defun ygg.chain (V6186) (cond ((and (cons? V6186) (= () (tl V6186))) (str (hd V6186))) ((cons? V6186) (cn (str (hd V6186)) (cn " -> " (ygg.chain (tl V6186))))) (true (simple-error "partial function ygg.chain"))))
+
+(defun ygg.chain-sp (V6187) (cond ((= () V6187) "") ((cons? V6187) (cn " " (cn (str (hd V6187)) (ygg.chain-sp (tl V6187))))) (true (simple-error "partial function ygg.chain-sp"))))
+
+(defun yggdrasil.facts (V6188 V6189) (let W6190 (ygg.pipeline V6188) (let W6191 (ygg.pl-kernel W6190) (let W6192 (ygg.pl-graph W6190) (let W6193 (ygg.pl-rawfs W6190) (let W6194 (ygg.pl-strip W6190) (let W6195 (ygg.pl-rawkl W6190) (let W6196 (ygg.pl-kl W6190) (let W6197 (ygg.pl-alltops W6190) (let W6198 (ygg.pl-tops W6190) (let W6199 (ygg.pl-foot W6190) (let W6200 (ygg.trim-tops W6198 W6199 W6194) (let W6201 (ygg.cls-defuns W6191) (let W6202 (ygg.facts-file V6189 "kernel" (map (lambda Z6203 (cons (row-head Z6203) ())) W6192)) (let W6204 (ygg.facts-file V6189 "callpos" (ygg.rows-of callpos W6201)) (let W6205 (ygg.facts-file V6189 "argpos" (ygg.rows-of argpos W6201)) (let W6206 (ygg.facts-file V6189 "datasym" (ygg.rows-of datasym W6201)) (let W6207 (ygg.facts-file V6189 "mentionsprim" (ygg.prim-rows W6191)) (let W6208 (ygg.facts-file V6189 "top" (ygg.top-rows W6197 1)) (let W6209 (ygg.facts-file V6189 "formmentions" (ygg.mention-rows W6197 1 false)) (let W6210 (ygg.facts-file V6189 "formmentionsef" (ygg.mention-rows-observed W6197 1 true W6195 W6193)) (let W6211 (ygg.facts-file V6189 "rawsym" (map (lambda Z6212 (cons Z6212 ())) (ygg.remove-dups W6193))) (let W6213 (ygg.facts-file V6189 "usersym" (map (lambda Z6214 (cons Z6214 ())) (ygg.remove-dups (function-calls W6196)))) (let W6215 (ygg.facts-file V6189 "entry" (map (lambda Z6216 (cons Z6216 ())) (value *eval-entry-points*))) (let W6217 (ygg.facts-file V6189 "prim" (map (lambda Z6218 (cons Z6218 ())) (value *primitives*))) (let W6219 (ygg.facts-file V6189 "cap" (mapcan (lambda Z6220 (ygg.cap-rows Z6220)) (value *capabilities*))) (let W6221 (ygg.facts-file V6189 "portGlobal" (map (lambda Z6222 (cons Z6222 ())) (value *global-primitives*))) (let W6223 (ygg.facts-file V6189 "initprim" (map (lambda Z6224 (cons Z6224 ())) (find-primitives W6200))) (let W6225 (ygg.facts-file V6189 "userintern" (ygg.rows-of userintern (ygg.cn-facts W6196))) (let W6226 (ygg.facts-file V6189 "userglobal" (ygg.rows-of userglobal (ygg.cn-facts W6196))) (let W6227 (append W6200 (ygg.user-tops W6196)) (let W6228 (ygg.facts-file V6189 "readsIn" (ygg.readsin-rows W6191)) (let W6229 (ygg.facts-file V6189 "reads" (ygg.rows-of reads (ygg.io-rows W6227))) (let W6230 (ygg.facts-file V6189 "writes" (ygg.rows-of writes (ygg.io-rows W6227))) (let W6231 (ygg.facts-file V6189 "portReads" (map (lambda Z6232 (cons Z6232 ())) (value ygg.*port-reads*))) (let W6233 (ygg.io-facts V6189 W6227 W6196) (let W6234 (ygg.facts-file V6189 "defunwrite" (map (lambda Z6235 (cons Z6235 ())) (ygg.trace-defunwrites W6199 W6191 W6196))) (let W6236 (ygg.facts-file V6189 "called" ()) (let W6237 (ygg.facts-file V6189 "readglobal" ()) (let W6238 (ygg.facts-file V6189 "readentry" (map (lambda Z6239 (cons Z6239 ())) (value *reader-entry-points*))) (let W6240 (ygg.facts-file V6189 "datadecl" (cons (cons (ygg.datadecl W6195) ()) ())) (let W6241 (ygg.facts-file V6189 "datacut" (map (lambda Z6242 (cons Z6242 ())) (ygg.read-data-cut-names))) (let W6243 (ygg.facts-file V6189 "datacutprim" (mapcan (lambda Z6244 (map (lambda Z6245 (cons (hd Z6244) (cons Z6245 ()))) (ygg.prim-rows-body (hd (tl Z6244))))) (value *read-data-cuts*))) (let W6246 (ygg.facts-file V6189 "formmentionsrd" (ygg.mention-rows-observed W6197 1 data W6195 W6193)) (let W6247 (ygg.pl-restore W6190) (let W6248 (pr (cn "yggdrasil-facts: mode=" (shen.app (ygg.mode-name W6194) (cn " dir=" (shen.app V6189 (cn " kernel=" (shen.app (ygg.len W6192) "
+" shen.a)) shen.a)) shen.a)) (stoutput)) done))))))))))))))))))))))))))))))))))))))))))))))
+
+(defun ygg.cap-rows (V6249) (cond ((cons? V6249) (map (lambda Z6250 (cons (hd V6249) (cons Z6250 ()))) (tl V6249))) (true (simple-error "partial function ygg.cap-rows"))))
+
+(defun ygg.cls (V6282 V6283 V6284) (cond ((and (cons? V6282) (and (= shen.initialise-arity-table (hd V6282)) (and (cons? (tl V6282)) (= () (tl (tl V6282)))))) (cons (cons callpos (cons shen.initialise-arity-table ())) (ygg.data (hd (tl V6282))))) ((and (cons? V6282) (and (= shen.set-lambda-form-entry (hd V6282)) (and (cons? (tl V6282)) (and (= () (tl (tl V6282))) (ygg.lambda-form-entry? (hd (tl V6282))))))) (append (ygg.cls-sym shen.set-lambda-form-entry) (ygg.data (hd (tl V6282))))) ((and (cons? V6282) (and (= declare (hd V6282)) (and (cons? (tl V6282)) (and (cons? (tl (tl V6282))) (and (= () (tl (tl (tl V6282)))) (symbol? (hd (tl V6282)))))))) (append (ygg.cls-sym declare) (ygg.data (tl V6282)))) ((and (cons? V6282) (and (= put (hd V6282)) (and (cons? (tl V6282)) (and (cons? (tl (tl V6282))) (and (= shen.external-symbols (hd (tl (tl V6282)))) (and (cons? (tl (tl (tl V6282)))) (symbol? (hd (tl V6282))))))))) (append (ygg.cls-sym put) (append (ygg.data (cons (hd (tl V6282)) (cons shen.external-symbols (cons (hd (tl (tl (tl V6282)))) ())))) (ygg.cls (tl (tl (tl (tl V6282)))) form put)))) ((and (cons? V6282) (and (= set (hd V6282)) (and (cons? (tl V6282)) (and (= shen.*special* (hd (tl V6282))) (and (cons? (tl (tl V6282))) (= () (tl (tl (tl V6282))))))))) (append (ygg.cls-sym set) (ygg.data (tl V6282)))) ((and (cons? V6282) (and (= set (hd V6282)) (and (cons? (tl V6282)) (and (= shen.*extraspecial* (hd (tl V6282))) (and (cons? (tl (tl V6282))) (= () (tl (tl (tl V6282))))))))) (append (ygg.cls-sym set) (ygg.data (tl V6282)))) ((and (cons? V6282) (and (= shen.assoc-> (hd V6282)) (and (cons? (tl V6282)) (symbol? (hd (tl V6282)))))) (append (ygg.cls-sym shen.assoc->) (append (ygg.data (cons (hd (tl V6282)) ())) (ygg.cls (tl (tl V6282)) form shen.assoc->)))) ((and (cons? V6282) (= form V6283)) (append (ygg.cls (hd V6282) call (ygg.caller (hd V6282))) (ygg.cls (tl V6282) args (ygg.caller (hd V6282))))) ((and (cons? V6282) (= args V6283)) (append (ygg.cls (hd V6282) arg V6284) (ygg.cls (tl V6282) args V6284))) ((and (cons? V6282) (= arg V6283)) (ygg.cls V6282 form V6284)) ((and (cons? V6282) (= call V6283)) (ygg.cls V6282 form V6284)) ((and (= call V6283) (and (symbol? V6282) (kernel-defun? V6282))) (cons (cons callpos (cons V6282 ())) ())) ((and (= form V6283) (and (symbol? V6282) (kernel-defun? V6282))) (cons (cons callpos (cons V6282 ())) ())) ((and (symbol? V6282) (kernel-defun? V6282)) (cons (cons argpos (cons V6282 (cons V6284 ()))) ())) (true ())))
+
+(defun ygg.caller (V6287) (cond ((symbol? V6287) V6287) (true ygg.nonsymbolic-head)))
+
+(defun ygg.cls-sym (V6290) (cond ((and (symbol? V6290) (kernel-defun? V6290)) (cons (cons callpos (cons V6290 ())) ())) (true ())))
+
+(defun ygg.data (V6293) (cond ((cons? V6293) (append (ygg.data (hd V6293)) (ygg.data (tl V6293)))) ((and (symbol? V6293) (kernel-defun? V6293)) (cons (cons datasym (cons V6293 ())) ())) (true ())))
+
+(defun ygg.cls-defuns (V6298) (cond ((= () V6298) ()) ((and (cons? V6298) (and (cons? (hd V6298)) (and (= defun (hd (hd V6298))) (and (cons? (tl (hd V6298))) (and (cons? (tl (tl (hd V6298)))) (and (cons? (tl (tl (tl (hd V6298))))) (= () (tl (tl (tl (tl (hd V6298)))))))))))) (append (ygg.tag-with (hd (tl (hd V6298))) (ygg.cls (hd (tl (tl (tl (hd V6298))))) form (hd (tl (hd V6298))))) (ygg.cls-defuns (tl V6298)))) ((cons? V6298) (ygg.cls-defuns (tl V6298))) (true (simple-error "partial function ygg.cls-defuns"))))
+
+(defun ygg.tag-with (V6301 V6302) (cond ((= () V6302) ()) ((and (cons? V6302) (cons? (hd V6302))) (cons (cons (hd (hd V6302)) (cons V6301 (tl (hd V6302)))) (ygg.tag-with V6301 (tl V6302)))) (true (simple-error "partial function ygg.tag-with"))))
+
+(defun ygg.rows-of (V6308 V6309) (cond ((= () V6309) ()) ((and (cons? V6309) (and (cons? (hd V6309)) (= V6308 (hd (hd V6309))))) (cons (tl (hd V6309)) (ygg.rows-of (hd (hd V6309)) (tl V6309)))) ((cons? V6309) (ygg.rows-of V6308 (tl V6309))) (true (simple-error "partial function ygg.rows-of"))))
+
+(defun ygg.prim-rows-body (V6314) (cond ((and (cons? V6314) (and (= defun (hd V6314)) (and (cons? (tl V6314)) (and (cons? (tl (tl V6314))) (and (cons? (tl (tl (tl V6314)))) (= () (tl (tl (tl (tl V6314)))))))))) (find-primitives (hd (tl (tl (tl V6314)))))) (true (simple-error "partial function ygg.prim-rows-body"))))
+
+(defun ygg.prim-rows (V6319) (cond ((= () V6319) ()) ((and (cons? V6319) (and (cons? (hd V6319)) (and (= defun (hd (hd V6319))) (and (cons? (tl (hd V6319))) (and (cons? (tl (tl (hd V6319)))) (and (cons? (tl (tl (tl (hd V6319))))) (= () (tl (tl (tl (tl (hd V6319)))))))))))) (append (map (lambda Z6320 (cons (hd (tl (hd V6319))) (cons Z6320 ()))) (find-primitives (hd (tl (tl (tl (hd V6319))))))) (ygg.prim-rows (tl V6319)))) ((cons? V6319) (ygg.prim-rows (tl V6319))) (true (simple-error "partial function ygg.prim-rows"))))
+
+(defun ygg.top-rows (V6323 V6324) (cond ((= () V6323) ()) ((cons? V6323) (cons (cons V6324 (cons (ygg.top-name (hd V6323)) ())) (ygg.top-rows (tl V6323) (+ V6324 1)))) (true (simple-error "partial function ygg.top-rows"))))
+
+(defun ygg.top-name (V6328) (cond ((and (cons? V6328) (symbol? (hd V6328))) (hd V6328)) (true top)))
+
+(defun ygg.mention-rows-observed (V6329 V6330 V6331 V6332 V6333) (ygg.mention-rows-observed-h V6329 V6330 V6331 (ygg.observes-signatures? V6332) (ygg.observes-macros? V6333)))
+
+(defun ygg.mention-rows-observed-h (V6342 V6343 V6344 V6345 V6346) (cond ((= () V6342) ()) ((and (cons? V6342) (and (ygg.signature-form? (hd V6342)) (not V6345))) (ygg.mention-rows-observed-h (tl V6342) (+ V6343 1) V6344 V6345 V6346)) ((cons? V6342) (append (map (lambda Z6347 (cons V6343 (cons Z6347 ()))) (called-fns (strip-eval-top (hd V6342) V6344 V6346))) (ygg.mention-rows-observed-h (tl V6342) (+ V6343 1) V6344 V6345 V6346))) (true (simple-error "partial function ygg.mention-rows-observed-h"))))
+
+(defun ygg.mention-rows (V6352 V6353 V6354) (cond ((= () V6352) ()) ((and (cons? V6352) (= false V6354)) (append (map (lambda Z6355 (cons V6353 (cons Z6355 ()))) (called-fns (hd V6352))) (ygg.mention-rows (tl V6352) (+ V6353 1) false))) ((and (cons? V6352) (ygg.signature-form? (hd V6352))) (ygg.mention-rows (tl V6352) (+ V6353 1) V6354)) ((cons? V6352) (append (map (lambda Z6356 (cons V6353 (cons Z6356 ()))) (called-fns (strip-eval-top-legacy (hd V6352) V6354))) (ygg.mention-rows (tl V6352) (+ V6353 1) V6354))) (true (simple-error "partial function ygg.mention-rows"))))
+
+(defun ygg.facts-file (V6357 V6358 V6359) (let W6360 (open (cn (cn V6357 "/") (cn V6358 ".facts")) out) (let W6361 (ygg.mapc (lambda Z6362 (ygg.pr-fact Z6362 W6360)) V6359) (let W6363 (close W6360) done))))
+
+(defun ygg.pr-fact (V6364 V6365) (do (ygg.pr-cols V6364 V6365 true) (pr (n->string 10) V6365)))
+
+(defun ygg.pr-cols (V6370 V6371 V6372) (cond ((= () V6370) done) ((and (cons? V6370) (= true V6372)) (do (pr (ygg.fact-str (hd V6370)) V6371) (ygg.pr-cols (tl V6370) V6371 false))) ((and (cons? V6370) (= false V6372)) (do (pr (cn (n->string 9) (ygg.fact-str (hd V6370))) V6371) (ygg.pr-cols (tl V6370) V6371 false))) (true (simple-error "partial function ygg.pr-cols"))))
+
+(defun ygg.fact-str (V6373) (cond ((string? V6373) V6373) (true (str V6373))))
+
+(set ygg.*trace* false)
+
+(set ygg.*trace-file* "yggdrasil.trace")
+
+(defun yggdrasil.shake-traced (V6374 V6375) (let W6376 (set ygg.*trace* true) (let W6377 (trap-error (yggdrasil.shake V6374 V6375) (lambda Z6378 (ygg.trace-off-then Z6378))) (let W6379 (set ygg.*trace* false) W6377))))
+
+(defun ygg.trace-off-then (V6380) (do (set ygg.*trace* false) (simple-error (error-to-string V6380))))
+
+(defun ygg.trace-kernel (V6381) (cond ((not (value ygg.*trace*)) V6381) (true (append (map (lambda Z6382 (ygg.trace-defun Z6382)) V6381) (ygg.trace-helpers)))))
+
+(defun ygg.trace-user (V6383) (cond ((not (value ygg.*trace*)) V6383) (true (ygg.trace-end-last (ygg.trace-phase-flip (map (lambda Z6384 (map (lambda Z6385 (ygg.trace-defun Z6385)) Z6384)) V6383))))))
+
+(defun ygg.trace-end-last (V6386) (cond ((= () V6386) ()) ((and (cons? V6386) (= () (tl V6386))) (cons (append (hd V6386) (cons (cons ygg.trace-end ()) ())) ())) ((cons? V6386) (cons (hd V6386) (ygg.trace-end-last (tl V6386)))) (true (simple-error "partial function ygg.trace-end-last"))))
+
+(defun ygg.trace-phase-flip (V6387) (let W6388 (ygg.tpf-files V6387) (if (hd W6388) (tl W6388) (ygg.tpf-append-last (tl W6388)))))
+
+(defun ygg.tpf-files (V6389) (cond ((= () V6389) (cons false ())) ((cons? V6389) (let W6390 (ygg.tpf-forms (hd V6389)) (if (hd W6390) (cons true (cons (tl W6390) (tl V6389))) (let W6391 (ygg.tpf-files (tl V6389)) (cons (hd W6391) (cons (tl W6390) (tl W6391))))))) (true (simple-error "partial function ygg.tpf-files"))))
+
+(defun ygg.tpf-forms (V6392) (cond ((= () V6392) (cons false ())) ((and (cons? V6392) (and (cons? (hd V6392)) (= defun (hd (hd V6392))))) (let W6393 (ygg.tpf-forms (tl V6392)) (cons (hd W6393) (cons (hd V6392) (tl W6393))))) ((cons? V6392) (cons true (cons (cons set (cons ygg.*trace-phase* (cons 112 ()))) V6392))) (true (simple-error "partial function ygg.tpf-forms"))))
+
+(defun ygg.tpf-append-last (V6394) (cond ((= () V6394) ()) ((and (cons? V6394) (= () (tl V6394))) (cons (append (hd V6394) (cons (cons set (cons ygg.*trace-phase* (cons 112 ()))) ())) ())) ((cons? V6394) (cons (hd V6394) (ygg.tpf-append-last (tl V6394)))) (true (simple-error "partial function ygg.tpf-append-last"))))
+
+(defun ygg.trace-defun (V6395) (cond ((and (cons? V6395) (and (= defun (hd V6395)) (and (cons? (tl V6395)) (and (= shen.initialise (hd (tl V6395))) (and (cons? (tl (tl V6395))) (and (cons? (tl (tl (tl V6395)))) (= () (tl (tl (tl (tl V6395))))))))))) (cons defun (cons shen.initialise (cons (hd (tl (tl V6395))) (cons (cons do (cons (cons ygg.trace-open ()) (cons (cons do (cons (cons ygg.traced (cons shen.initialise ())) (cons (ygg.trace-values (hd (tl (tl (tl V6395))))) ()))) ()))) ()))))) ((and (cons? V6395) (and (= defun (hd V6395)) (and (cons? (tl V6395)) (and (cons? (tl (tl V6395))) (and (cons? (tl (tl (tl V6395)))) (= () (tl (tl (tl (tl V6395)))))))))) (cons defun (cons (hd (tl V6395)) (cons (hd (tl (tl V6395))) (cons (cons do (cons (cons ygg.traced (cons (hd (tl V6395)) ())) (cons (ygg.trace-values (hd (tl (tl (tl V6395))))) ()))) ()))))) (true (ygg.trace-values V6395))))
+
+(defun ygg.trace-values (V6396) (cond ((and (cons? V6396) (and (= value (hd V6396)) (and (cons? (tl V6396)) (and (= () (tl (tl V6396))) (ygg.cn-literal-sym? (hd (tl V6396))))))) (cons ygg.traced-value (tl V6396))) ((and (cons? V6396) (and (= value (hd V6396)) (and (cons? (tl V6396)) (= () (tl (tl V6396)))))) (cons ygg.traced-value (cons (ygg.trace-values (hd (tl V6396))) ()))) ((cons? V6396) (cons (ygg.trace-values (hd V6396)) (ygg.trace-values (tl V6396)))) (true V6396)))
+
+(defun ygg.trace-helpers () (let W6397 (intern "S") (let W6398 (intern "Stm") (let W6399 (intern "Tag") (let W6400 (intern "F") (let W6401 (intern "V") (cons (cons defun (cons ygg.trace-open (cons () (cons (cons do (cons (cons set (cons ygg.*trace-phase* (cons 98 ()))) (cons (cons set (cons ygg.*trace-stream* (cons (cons open (cons (value ygg.*trace-file*) (cons out ()))) ()))) ()))) ())))) (cons (cons defun (cons ygg.trace-str (cons (cons W6397 (cons W6398 ())) (cons (cons if (cons (cons = (cons W6397 (cons "" ()))) (cons W6398 (cons (cons do (cons (cons write-byte (cons (cons string->n (cons (cons pos (cons W6397 (cons 0 ()))) ())) (cons W6398 ()))) (cons (cons ygg.trace-str (cons (cons tlstr (cons W6397 ())) (cons W6398 ()))) ()))) ())))) ())))) (cons (cons defun (cons ygg.trace-line (cons (cons W6399 (cons W6397 ())) (cons (cons let (cons W6398 (cons (cons value (cons ygg.*trace-stream* ())) (cons (cons do (cons (cons write-byte (cons W6399 (cons W6398 ()))) (cons (cons do (cons (cons write-byte (cons 9 (cons W6398 ()))) (cons (cons do (cons (cons ygg.trace-str (cons W6397 (cons W6398 ()))) (cons (cons do (cons (cons write-byte (cons 9 (cons W6398 ()))) (cons (cons do (cons (cons write-byte (cons (cons value (cons ygg.*trace-phase* ())) (cons W6398 ()))) (cons (cons write-byte (cons 10 (cons W6398 ()))) ()))) ()))) ()))) ()))) ()))) ())))) ())))) (cons (cons defun (cons ygg.trace-end (cons () (cons (cons let (cons W6398 (cons (cons value (cons ygg.*trace-stream* ())) (cons (cons do (cons (cons write-byte (cons 101 (cons W6398 ()))) (cons (cons do (cons (cons write-byte (cons 9 (cons W6398 ()))) (cons (cons do (cons (cons ygg.trace-str (cons "end" (cons W6398 ()))) (cons (cons do (cons (cons write-byte (cons 10 (cons W6398 ()))) (cons (cons close (cons W6398 ())) ()))) ()))) ()))) ()))) ())))) ())))) (cons (cons defun (cons ygg.traced (cons (cons W6400 ()) (cons (cons do (cons (cons ygg.trace-line (cons 102 (cons (cons str (cons W6400 ())) ()))) (cons W6400 ()))) ())))) (cons (cons defun (cons ygg.traced-value (cons (cons W6401 ()) (cons (cons do (cons (cons ygg.trace-line (cons 118 (cons (cons str (cons W6401 ())) ()))) (cons (cons value (cons W6401 ())) ()))) ())))) ()))))))))))))
+
+(defun ygg.trace-manifest-sexp (V6402) (cond ((not (value ygg.*trace*)) done) (true (do (pr-kl-line (cons "traced" (cons true ())) V6402) (pr-kl-line (cons "trace-file" (cons (value ygg.*trace-file*) ())) V6402)))))
+
+(defun ygg.trace-manifest-txt (V6403) (cond ((not (value ygg.*trace*)) done) (true (do (pr "traced=true
+" V6403) (pr (cn "trace-file=" (shen.app (value ygg.*trace-file*) "
+" shen.a)) V6403)))))
+
+(set *trace-rules* (ygg.dl-varify (cons (cons (cons (cons uncoveredCall (cons f ())) (cons (cons called (cons f ())) (cons (cons kernel (cons f ())) (cons (cons not (cons (cons reach (cons f ())) ())) ())))) ()) (cons (cons (cons (cons uncoveredRead (cons g ())) (cons (cons readGlobal (cons g ())) (cons (cons not (cons (cons initwrite (cons g ())) ())) (cons (cons not (cons (cons defunwrite (cons g ())) ())) (cons (cons not (cons (cons portGlobal (cons g ())) ())) ()))))) ()) ()))))
+
+(defun ygg.trace-initwrites (V6404 V6405) (ygg.remove-dups (mapcan (lambda Z6406 (ygg.io-writes Z6406)) (append V6404 (ygg.user-tops V6405)))))
+
+(defun ygg.trace-defunwrites (V6407 V6408 V6409) (ygg.remove-dups (append (mapcan (lambda Z6410 (ygg.trace-body-writes Z6410)) (footcode V6407 V6408)) (mapcan (lambda Z6411 (mapcan (lambda Z6412 (ygg.trace-body-writes Z6412)) Z6411)) V6409))))
+
+(defun ygg.trace-body-writes (V6419) (cond ((and (cons? V6419) (and (= defun (hd V6419)) (and (cons? (tl V6419)) (and (cons? (tl (tl V6419))) (and (cons? (tl (tl (tl V6419)))) (= () (tl (tl (tl (tl V6419)))))))))) (ygg.trace-sets (hd (tl (tl (tl V6419)))))) (true ())))
+
+(defun ygg.trace-sets (V6422) (cond ((and (cons? V6422) (and (= set (hd V6422)) (and (cons? (tl V6422)) (and (cons? (tl (tl V6422))) (and (= () (tl (tl (tl V6422)))) (ygg.cn-literal-sym? (hd (tl V6422)))))))) (cons (hd (tl V6422)) (ygg.trace-sets (hd (tl (tl V6422)))))) ((cons? V6422) (append (ygg.trace-sets (hd V6422)) (ygg.trace-sets (tl V6422)))) (true ())))
+
+(defun yggdrasil.trace-check (V6423 V6424) (let W6425 (ygg.pipeline V6423) (let W6426 (ygg.pl-kernel W6425) (let W6427 (ygg.pl-strip W6425) (let W6428 (ygg.pl-kl W6425) (let W6429 (ygg.pl-tops W6425) (let W6430 (ygg.pl-foot W6425) (let W6431 (ygg.trim-tops W6429 W6430 W6427) (let W6432 (ygg.trace-read (@s V6424 "/called.facts")) (let W6433 (ygg.trace-read (@s V6424 "/readglobal.facts")) (let W6434 (ygg.trace-read (@s V6424 "/trace.meta")) (let W6435 (ygg.mapc (lambda Z6436 (ygg.dl-add Z6436)) (append (map (lambda Z6437 (cons called (cons Z6437 ()))) W6432) (append (map (lambda Z6438 (cons readGlobal (cons Z6438 ()))) W6433) (append (map (lambda Z6439 (cons initwrite (cons Z6439 ()))) (ygg.trace-initwrites W6431 W6428)) (append (map (lambda Z6440 (cons defunwrite (cons Z6440 ()))) (ygg.trace-defunwrites W6430 W6426 W6428)) (map (lambda Z6441 (cons portGlobal (cons Z6441 ()))) (value *global-primitives*))))))) (let W6442 (ygg.dl-strata (cons called (cons readGlobal (cons initwrite (cons defunwrite (cons portGlobal (cons reach (cons kernel ()))))))) (value *trace-rules*)) (let W6443 (append (ygg.dl-col1 uncoveredCall) (ygg.dl-col1 uncoveredRead)) (let W6444 (ygg.pl-restore W6425) (let W6445 (ygg.trace-report (ygg.trace-provenance W6434 W6432) W6443 (ygg.len W6432) (ygg.len (ygg.dl-col1 reach))) done))))))))))))))))
+
+(defun ygg.trace-provenance (V6447 V6448) (cond ((not (ygg.trace-entered? V6448)) (cons fail (cons "shen.initialise-not-entered" ()))) (true (ygg.trace-counts (ygg.trace-meta-get complete V6447) (ygg.trace-meta-get called V6447) (ygg.len V6448)))))
+
+(defun ygg.trace-entered? (V6449) (element? shen.initialise V6449))
+
+(defun ygg.trace-counts (V6463 V6464 V6465) (cond ((= () V6463) (cons ok (cons "unverified" ()))) ((= () V6464) (cons ok (cons "unverified" ()))) ((not (= V6463 true)) (cons fail (cons "no-end-record" ()))) ((= (str V6464) (str V6465)) (cons ok (cons "verified" ()))) (true (cons fail (cons (@s "c" (@s "a" (@s "l" (@s "l" (@s "e" (@s "d" (@s "-" (@s "c" (@s "o" (@s "u" (@s "n" (@s "t" (@s " " (@s "r" (@s "e" (@s "a" (@s "d" (@s "=" (@s (str V6465) (@s " " (@s "d" (@s "e" (@s "c" (@s "l" (@s "a" (@s "r" (@s "e" (@s "d" (@s "=" (str V6464)))))))))))))))))))))))))))))) ())))))
+
+(defun ygg.trace-meta-get (V6471 V6472) (cond ((= () V6472) ()) ((and (cons? V6472) (and (cons? (tl V6472)) (= V6471 (hd V6472)))) (hd (tl V6472))) ((cons? V6472) (ygg.trace-meta-get V6471 (tl V6472))) (true (simple-error "partial function ygg.trace-meta-get"))))
+
+(defun ygg.trace-report (V6485 V6486 V6487 V6488) (cond ((and (cons? V6485) (and (= fail (hd V6485)) (and (cons? (tl V6485)) (= () (tl (tl V6485)))))) (pr (cn "yggdrasil-trace-check: FAIL truncated=" (shen.app (hd (tl V6485)) "
+" shen.a)) (stoutput))) ((and (cons? V6485) (and (= ok (hd V6485)) (and (cons? (tl V6485)) (and (= () (tl (tl V6485))) (= () V6486))))) (pr (cn "yggdrasil-trace-check: OK called=" (shen.app V6487 (cn " reach=" (shen.app V6488 (cn " counts=" (shen.app (hd (tl V6485)) "
+" shen.a)) shen.a)) shen.a)) (stoutput))) (true (pr (cn "yggdrasil-trace-check: FAIL uncovered=" (shen.app (ygg.cn-commas (ygg.remove-dups V6486)) "
+" shen.a)) (stoutput)))))
+
+(defun ygg.trace-read (V6489) (trap-error (ygg.trace-lines (read-file-as-bytelist V6489) "" ()) (lambda Z6490 ())))
+
+(defun ygg.trace-lines (V6491 V6492 V6493) (cond ((= () V6491) (reverse (close-token V6492 V6493))) ((and (cons? V6491) (= 10 (hd V6491))) (ygg.trace-lines (tl V6491) "" (close-token V6492 V6493))) ((and (cons? V6491) (= 13 (hd V6491))) (ygg.trace-lines (tl V6491) V6492 V6493)) ((and (cons? V6491) (= 9 (hd V6491))) (ygg.trace-lines (tl V6491) "" (close-token V6492 V6493))) ((cons? V6491) (ygg.trace-lines (tl V6491) (cn V6492 (n->string (hd V6491))) V6493)) (true (simple-error "partial function ygg.trace-lines"))))
+
+(set ygg.*shake-full* false)
+
+(defun yggdrasil.shake-full (V6494 V6495) (let W6496 (set ygg.*shake-full* true) (let W6497 (trap-error (ygg.shake-full-h V6494 V6495) (lambda Z6498 (ygg.shake-full-fail Z6498))) (let W6499 (set ygg.*shake-full* false) W6497))))
+
+(defun yggdrasil.shake-full-traced (V6500 V6501) (let W6502 (set ygg.*trace* true) (let W6503 (trap-error (yggdrasil.shake-full V6500 V6501) (lambda Z6504 (ygg.trace-off-then Z6504))) (let W6505 (set ygg.*trace* false) W6503))))
+
+(defun ygg.shake-full-fail (V6506) (let W6507 (set ygg.*shake-full* false) (simple-error (error-to-string V6506))))
+
+(defun ygg.shake-full-h (V6508 V6509) (let W6510 (value *maximum-print-sequence-size*) (let W6511 (set *maximum-print-sequence-size* 1000000000) (let W6512 (kernel-code) (let W6513 (ygg.bootstrap-files V6508) (let W6514 (ygg.read-user-kl W6513) (let W6515 (toplevel-forms W6512) (let W6516 (defun-names W6512) (let W6517 (footcode W6516 W6512) (let W6518 (ygg.cn-direct W6514) (let W6519 (ygg.cn-warn W6518) (let W6520 (ygg.init-order-check W6515 W6514) (let W6521 (synthesize-initialise W6515) (let W6522 (ygg.trace-kernel (append W6517 (cons W6521 ()))) (let W6523 (ygg.trace-user W6514) (let W6524 (find-primitives (append W6522 W6523)) (let W6525 (write-kl-file (@s V6509 "/kernel.kl") W6522) (let W6526 (write-user-files (map (lambda Z6527 (hd Z6527)) W6513) W6523 V6509) (let W6528 (write-manifest V6509 W6526 W6523 W6524 W6518 0 W6520 false) (let W6529 (set *maximum-print-sequence-size* W6510) (let W6530 (pr (cn "yggdrasil-shake: shaken=false defuns=" (shen.app (ygg.len W6517) "
+" shen.a)) (stoutput)) done)))))))))))))))))))))
+
+(defun ygg.cn-direct (V6531) (ygg.remove-dups (map (lambda Z6532 (ygg.cn-row-name Z6532)) (ygg.cn-facts V6531))))
+
+(defun ygg.cn-row-name (V6535) (cond ((and (cons? V6535) (and (cons? (tl V6535)) (= () (tl (tl V6535))))) (hd (tl V6535))) (true (simple-error "partial function ygg.cn-row-name"))))
+
+(defun ygg.shaken-line-sexp (V6536) (if (value ygg.*shake-full*) (pr-kl-line (cons "shaken" (cons false ())) V6536) done))
+
+(defun ygg.shaken-line-txt (V6537) (if (value ygg.*shake-full*) (pr "shaken=false
+" V6537) done))
+
+(set *hush* false)
+
+(defun yggdrasil.dispatch (V6562) (cond ((and (cons? V6562) (and (= shake (hd V6562)) (and (cons? (tl V6562)) (and (cons? (tl (tl V6562))) (and (cons? (tl (tl (tl V6562)))) (and (cons? (tl (tl (tl (tl V6562))))) (and (cons? (tl (tl (tl (tl (tl V6562)))))) (and (cons? (tl (tl (tl (tl (tl (tl V6562))))))) (and (cons? (tl (tl (tl (tl (tl (tl (tl V6562)))))))) (= () (tl (tl (tl (tl (tl (tl (tl (tl V6562)))))))))))))))))) (let W6563 (value ygg.*checked*) (let W6564 (set ygg.*checked* (tl (tl (tl (tl (tl (tl V6562))))))) (let W6565 (trap-error (yggdrasil.dispatch (cons shake (cons (hd (tl V6562)) (cons (hd (tl (tl V6562))) (cons (hd (tl (tl (tl V6562)))) (cons (hd (tl (tl (tl (tl V6562))))) (cons (hd (tl (tl (tl (tl (tl V6562)))))) ()))))))) (lambda Z6566 (do (set ygg.*checked* W6563) (simple-error (error-to-string Z6566))))) (let W6567 (set ygg.*checked* W6563) W6565))))) ((and (cons? V6562) (and (= shake (hd V6562)) (and (cons? (tl V6562)) (and (cons? (tl (tl V6562))) (and (cons? (tl (tl (tl V6562)))) (and (cons? (tl (tl (tl (tl V6562))))) (and (cons? (tl (tl (tl (tl (tl V6562)))))) (= () (tl (tl (tl (tl (tl (tl V6562)))))))))))))) (let W6568 (value ygg.*prune-init*) (let W6569 (value ygg.*port-reads*) (let W6570 (set ygg.*prune-init* (hd (tl (tl (tl (tl V6562)))))) (let W6571 (set ygg.*port-reads* (hd (tl (tl (tl (tl (tl V6562))))))) (let W6572 (if (hd (tl (tl (tl V6562)))) (yggdrasil.shake-full (hd (tl V6562)) (hd (tl (tl V6562)))) (yggdrasil.shake (hd (tl V6562)) (hd (tl (tl V6562))))) (let W6573 (set ygg.*port-reads* W6569) (let W6574 (set ygg.*prune-init* W6568) W6572)))))))) ((and (cons? V6562) (and (= check (hd V6562)) (and (cons? (tl V6562)) (and (cons? (tl (tl V6562))) (and (cons? (tl (tl (tl V6562)))) (and (cons? (tl (tl (tl (tl V6562))))) (and (cons? (tl (tl (tl (tl (tl V6562)))))) (= () (tl (tl (tl (tl (tl (tl V6562)))))))))))))) (yggdrasil.check (hd (tl V6562)))) ((and (cons? V6562) (and (= why (hd V6562)) (and (cons? (tl V6562)) (and (cons? (tl (tl V6562))) (and (cons? (tl (tl (tl V6562)))) (and (cons? (tl (tl (tl (tl V6562))))) (and (cons? (tl (tl (tl (tl (tl V6562)))))) (= () (tl (tl (tl (tl (tl (tl V6562)))))))))))))) (yggdrasil.why (hd (tl V6562)))) ((and (cons? V6562) (and (= why-trace (hd V6562)) (and (cons? (tl V6562)) (and (cons? (tl (tl V6562))) (and (cons? (tl (tl (tl V6562)))) (and (cons? (tl (tl (tl (tl V6562))))) (and (cons? (tl (tl (tl (tl (tl V6562)))))) (= () (tl (tl (tl (tl (tl (tl V6562)))))))))))))) (yggdrasil.why-trace (hd (tl V6562)) (hd (tl (tl V6562))))) ((and (cons? V6562) (and (= facts (hd V6562)) (and (cons? (tl V6562)) (and (cons? (tl (tl V6562))) (and (cons? (tl (tl (tl V6562)))) (and (cons? (tl (tl (tl (tl V6562))))) (and (cons? (tl (tl (tl (tl (tl V6562)))))) (= () (tl (tl (tl (tl (tl (tl V6562)))))))))))))) (let W6575 (value ygg.*prune-init*) (let W6576 (value ygg.*port-reads*) (let W6577 (set ygg.*prune-init* (hd (tl (tl (tl (tl V6562)))))) (let W6578 (set ygg.*port-reads* (hd (tl (tl (tl (tl (tl V6562))))))) (let W6579 (yggdrasil.facts (hd (tl V6562)) (hd (tl (tl V6562)))) (let W6580 (set ygg.*port-reads* W6576) (let W6581 (set ygg.*prune-init* W6575) W6579)))))))) (true (simple-error "partial function yggdrasil.dispatch"))))
+

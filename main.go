@@ -22,13 +22,13 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
-	"flag"
 	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -42,7 +42,7 @@ import (
 // the extracted root), and into every root.
 //
 //go:generate sh scripts/compose.sh
-//go:embed yggdrasil.shen versions.json compose/generated/yggdrasil.shen
+//go:embed generated/yggdrasil.shen versions.json compose/generated/yggdrasil.shen
 //go:embed KLambda/*/*.kl KLambda/*/LICENSE KLambda/PROVENANCE.md
 //go:embed Primitives
 var embedded embed.FS
@@ -68,12 +68,12 @@ func pathext() []string {
 func findExecutablePath(path string) string { return findExecutableFor(path, isWindows(), pathext()) }
 
 func findExecutableFor(path string, windows bool, exts []string) string {
-	if f, err := os.Stat(path); err == nil && f.Mode().IsRegular() {
+	if _, err := os.Stat(path); err == nil {
 		return path
 	}
 	if windows {
 		for _, ext := range exts {
-			if f, err := os.Stat(path + ext); err == nil && f.Mode().IsRegular() {
+			if _, err := os.Stat(path + ext); err == nil {
 				return path + ext
 			}
 		}
@@ -149,13 +149,13 @@ func cleanupTmp(dir string) {
 //
 // A directory or a write that fails is returned as an error; the caller
 // reports it before the host is ever started.
-func driverFile(name, expr string) (string, func(), error) {
+func driverFile(name, content string) (string, func(), error) {
 	dir, err := os.MkdirTemp("", "yggdrasil_driver_")
 	if err != nil {
 		return "", func() {}, fmt.Errorf("writing the host driver: %w", err)
 	}
 	drv := filepath.Join(dir, name)
-	if err := os.WriteFile(drv, []byte("(load \"yggdrasil.shen\")\n"+expr+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(drv, []byte(content), 0o644); err != nil {
 		cleanupTmp(dir)
 		return "", func() {}, fmt.Errorf("writing the host driver: %w", err)
 	}
@@ -193,6 +193,9 @@ func yggRoot() (string, error) {
 			return nil
 		}
 		dst := filepath.Join(root, p)
+		if p == "generated/yggdrasil.shen" {
+			dst = filepath.Join(root, "yggdrasil.shen")
+		}
 		if d.IsDir() {
 			return os.MkdirAll(dst, 0o755)
 		}
@@ -215,79 +218,74 @@ func yggRoot() (string, error) {
 
 // ---- host (stage 1) ----
 
-// Resolve before moving into the kernel cache. An existing path, including
-// spaces, takes precedence over the legacy "command args" form.
-func hostArgs(raw string) []string {
-	if raw == "" {
-		return nil
-	}
-	if hit := findExecutablePath(raw); hit != "" {
-		abs, _ := filepath.Abs(hit)
-		if filepath.Base(abs) == "shen-wasm-cli.mjs" {
-			tsx := filepath.Join(filepath.Dir(abs), "..", "node_modules", ".bin", "tsx")
-			if hit := findExecutablePath(tsx); hit != "" {
-				return []string{hit, abs}
-			}
-			if hit, err := exec.LookPath("tsx"); err == nil {
-				return []string{hit, abs}
-			}
-		}
-		return []string{abs}
-	}
-	args := strings.Fields(raw)
-	if len(args) == 0 {
-		return []string{raw}
-	}
-	for i, arg := range args {
-		if hit := findExecutablePath(arg); hit != "" && (i == 0 || strings.HasSuffix(arg, ".mjs")) {
-			args[i], _ = filepath.Abs(hit)
-		}
-	}
-	return args
-}
-
-func defaultHost() []string {
-	for _, env := range []string{"YGGDRASIL_HOST", "BIFROST_SHEN_JIT", "BIFROST_SHEN_SCHEME", "BIFROST_SHEN_WASM"} {
-		if v := os.Getenv(env); v != "" {
-			return hostArgs(v)
-		}
-	}
-	cwd, _ := os.Getwd()
-	for _, rel := range []string{
-		filepath.Join("..", "shen-jit", "build", "shen-jit"),
-		filepath.Join("..", "shen-scheme", "_build", "bin", "shen-scheme"),
-	} {
-		cand, _ := filepath.Abs(filepath.Join(cwd, rel))
-		if hit := findExecutablePath(cand); hit != "" {
+// probeHost exposes filesystem and environment operations to ygg.select-host.
+func probeHost(op, name string) []string {
+	switch op {
+	case "env":
+		return []string{os.Getenv(name)}
+	case "fields":
+		return strings.Fields(name)
+	case "exists":
+		if hit := findExecutablePath(name); hit != "" {
 			return []string{hit}
 		}
-	}
-	if wasmCLI, err := filepath.Abs(filepath.Join(cwd, "..", "shen-wasm", "scripts", "shen-wasm-cli.mjs")); err == nil {
-		if _, err := os.Stat(wasmCLI); err == nil {
-			return hostArgs(wasmCLI)
+	case "resolve":
+		if hit := findExecutablePath(name); hit != "" {
+			if filepath.Base(hit) == hit {
+				return []string{hit}
+			}
+			if abs, err := filepath.Abs(hit); err == nil {
+				return []string{abs}
+			}
 		}
-	}
-	for _, bin := range []string{"shen-jit", "shen-wasm", "shen-scheme"} {
-		if hit, err := exec.LookPath(bin); err == nil {
+	case "path":
+		if hit, err := exec.LookPath(name); err == nil {
 			return []string{hit}
 		}
+	case "file", "file-exact", "regular":
+		abs, err := filepath.Abs(filepath.FromSlash(name))
+		if err != nil {
+			return nil
+		}
+		if op == "file" {
+			if hit := findExecutablePath(abs); hit != "" {
+				return []string{hit}
+			}
+		} else if info, err := os.Stat(abs); err == nil && (op != "regular" || info.Mode().IsRegular()) {
+			return []string{abs}
+		}
+	default:
+		panic("unknown host probe")
 	}
 	return nil
 }
 
+func defaultHost() []string { return selectHost("", nil) }
+
 // shakeOpts is everything the command line can say about WHICH shake to run.
 type shakeOpts struct {
+	kernel    string
+	checked   []string
 	full      bool     // --no-shake: emit the full program, not the slice
 	pruneInit bool     // --prune-init: stage-4 dead-initialisation pruning
 	portReads []string // --port-reads: globals a downstream runtime reads natively
 }
 
-func shakeExpr(prog, outdir string, o shakeOpts) (string, error) {
-	fn := "yggdrasil.shake"
-	if o.full {
-		fn = "yggdrasil.shake-full"
+// parsePortReads accepts only Shen symbol names before they enter the Shen
+// dispatcher request. This keeps command-line data out of source syntax.
+func parsePortReads(raw string) ([]string, error) {
+	result := launcherCall("ygg.port-reads", []string{raw})
+	switch result[0] {
+	case "ok":
+		if len(result) == 1 {
+			return nil, nil
+		}
+		return result[1:], nil
+	case "bad":
+		return nil, fmt.Errorf("invalid --port-reads symbol %q", result[1])
+	default:
+		return nil, fmt.Errorf("invalid --port-reads symbol list")
 	}
-	return fmt.Sprintf(`(%s [%s] %s)`, fn, shenString(prog), shenString(outdir)), nil
 }
 
 // only collapses a variadic shakeOpts to the single value it is allowed to
@@ -321,10 +319,17 @@ func shake(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 // host launcher, the driver file, the failure contract -- is shared, so the
 // two artifacts differ by the shake and by nothing else.
 func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool, o shakeOpts) (string, error) {
+	return exportFiles("shake", prog, outdir, host, evalStyle, quiet, o)
+}
+
+func exportFiles(action, prog, outdir string, host []string, evalStyle string, quiet bool, o shakeOpts) (string, error) {
 	if host == nil {
 		host = defaultHost()
 	}
 	if host == nil {
+		if action == "facts" {
+			return "", errors.New(noHost(action))
+		}
 		// Exit 3: nothing is wrong with the program, this machine just cannot check it.
 		return "", capabilityError{message: noHost("shake")}
 	}
@@ -340,39 +345,70 @@ func shakeMode(prog, outdir string, host []string, evalStyle string, quiet bool,
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	// shakeExpr (trace.go) chooses the Shen entry point from the two modes
-	// that pick one -- yggdrasil.shake, .shake-full (--no-shake) or
-	// .shake-traced (--trace) -- and wrapShakeExpr (prune.go) then wraps
-	// whichever it chose with --prune-init's globals. The default path is
-	// byte-for-byte the expression this function has always sent.
-	expr, err := shakeExpr(prog, outdir, o)
+	stage, err := os.MkdirTemp(outdir, ".ygg-export-")
 	if err != nil {
 		return "", err
 	}
-	expr, err = wrapShakeExpr(expr, o)
+	defer os.RemoveAll(stage)
+	out, runErr := (request{action, prog, stage, o.full, o.pruneInit, o.portReads, o.checked}).invoke(root, host, evalStyle)
+	out = strings.ReplaceAll(out, stage, outdir)
+	if action == "shake" {
+		if sentinel, ok := shakeFailReport(out); ok {
+			os.Stderr.WriteString(out)
+			return "", fmt.Errorf("%s\n  %s", sentinel, shakeFailHint(sentinel))
+		}
+	}
+	if runErr != nil {
+		os.Stderr.WriteString(out)
+		return "", runErr
+	}
+	var files []string
+	if action == "shake" {
+		files, err = shakeFiles(stage, host, o.kernel)
+	} else {
+		files, err = factFiles(stage, out, host)
+	}
+	if err != nil || !quiet {
+		os.Stderr.WriteString(out)
+	}
 	if err != nil {
 		return "", err
 	}
-
-	// Require evidence of this invocation, even when OUTDIR already exists.
-	expr = "(do " + expr + " (output \"yggdrasil-export: OK~%\") done)"
-	out, hostErr := invokeHost(host, root, evalStyle, "shake", expr)
-	if sentinel, ok := shakeFailReport(out); ok {
-		os.Stderr.WriteString(out)
-		return "", fmt.Errorf("%s\n  %s", sentinel, shakeFailHint(sentinel))
-	}
-	if hostErr != nil {
-		return "", hostErr
-	}
-	kernel := filepath.Join(outdir, "kernel.kl")
-	if fi, err := os.Stat(kernel); err != nil || !fi.Mode().IsRegular() || fi.Size() == 0 || !strings.Contains(out, "yggdrasil-export: OK") {
-		os.Stderr.WriteString(out)
-		return "", fmt.Errorf("shake produced no kernel.kl (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
-	}
-	if !quiet {
-		os.Stderr.WriteString(strings.Replace(out, "yggdrasil-export: OK\n", "", 1))
+	if err := publishExport(stage, outdir, files, os.Rename); err != nil {
+		return "", err
 	}
 	return outdir, nil
+}
+
+func shakeFiles(stage string, host []string, kernel string) ([]string, error) {
+	for _, name := range launcherCall("ygg.shake-files", nil) {
+		if fi, err := os.Lstat(filepath.Join(stage, name)); err != nil || !fi.Mode().IsRegular() || fi.Size() == 0 {
+			return nil, fmt.Errorf("shake produced no %s (host=%s)\n  did the program load cleanly on the host?", name, strings.Join(host, " "))
+		}
+	}
+	report, err := os.ReadFile(filepath.Join(stage, "yggdrasil.manifest.txt"))
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' })
+	if versions := launcherCall("ygg.export-version", lines); len(versions) != 1 {
+		return nil, errors.New("shake manifest requires one kernel version")
+	} else if kernel != "" && versions[0] != kernel {
+		return nil, fmt.Errorf("--kernel %s: the stage-1 host runs a different kernel; set $YGGDRASIL_HOST or --host to a host on %s", kernel, kernel)
+	}
+	users := launcherCall("ygg.export-users", lines)
+	if len(users) == 0 {
+		return nil, errors.New("shake manifest has no user entries")
+	}
+	for _, name := range users {
+		if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "kernel.kl" || filepath.Ext(name) != ".kl" {
+			return nil, fmt.Errorf("invalid user artifact %q", name)
+		}
+		if info, err := os.Lstat(filepath.Join(stage, name)); err != nil || !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("missing user artifact %q", name)
+		}
+	}
+	return launcherCall("ygg.shake-files", users), nil
 }
 
 // shakeFailReport picks the shake's own FAIL sentinel out of the host
@@ -405,7 +441,7 @@ func shakeFailHint(sentinel string) string {
 // check runs the build-time typecheck gate: a separate host process loads
 // yggdrasil.shen and evaluates (yggdrasil.check ["prog"]), which loads the
 // program's forms under (tc +) with per-form blame. Success is detected by
-// the sentinel line, never the exit code (same trust model as shake). The
+// a complete success record and a successful process exit. The
 // separate process is deliberate: the check evaluates the user program into
 // the host image, and sharing that image with a shake would let user macros
 // leak into bootstrap — two processes make "check passes ⇒ shake output
@@ -457,88 +493,32 @@ func runCheck(prog string, host []string, evalStyle string) (out, ver string, ok
 	if err != nil {
 		return "", "", false, fmt.Errorf("materialising shaker: %w", err)
 	}
-	expr := fmt.Sprintf(`(yggdrasil.check [%s])`, shenString(prog))
-
-	out, err = invokeHost(host, root, evalStyle, "check", expr)
-	if err != nil {
-		return out, "", false, fmt.Errorf("typecheck failed: %w", err)
+	out, err = (request{Action: "check", Program: prog}).invoke(root, host, evalStyle)
+	// Preserve the existing missing-launcher diagnostic from check.
+	var launch *os.PathError
+	if err != nil && out == "" && !errors.As(err, &launch) && !errors.Is(err, exec.ErrNotFound) {
+		return "", "", false, err
 	}
 	ver, ok = parseCheckOK(out)
+	if err != nil {
+		return out, "", false, nil
+	}
 	return out, ver, ok, nil
 }
 
-// parseCheckOK scans combined host output for the check sentinel and pulls
-// the kernel version out of it. ok is false when no OK sentinel is present
-// (a FAIL sentinel, a host crash, or garbage all land here).
-func parseCheckOK(out string) (version string, ok bool) {
-	for line := range strings.SplitSeq(out, "\n") {
+func parseCheckOK(out string) (string, bool) {
+	var records []string
+	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "yggdrasil-check:") {
-			continue
+		if strings.HasPrefix(line, "yggdrasil-check:") {
+			records = append(records, line)
 		}
-		count, found := strings.CutPrefix(line, "yggdrasil-check: OK files=1 inferences=")
-		n, v, sep := strings.Cut(count, " version=")
-		if ok || !found || !sep || v == "" || n == "" || (n != "?" && strings.Trim(n, "0123456789") != "") {
-			return "", false
-		}
-		version, ok = v, true
 	}
-	return version, ok
-}
-
-// appendTypecheckManifest records a passing check in both manifest files.
-// Appended from Go rather than threaded into write-manifest because the
-// shake host cannot know the check happened (separate process); builders
-// must ignore keys they do not recognise, so appending is contract-safe.
-// The recorded kernel version is the CHECK host's, which may differ from
-// the vendored slice's kernel-version= line — recording both is honest.
-func appendTypecheckManifest(outdir string, host []string, kernelVer string) error {
-	if host == nil {
-		host = defaultHost()
+	version := launcherCall("ygg.check-evidence", records)
+	if len(version) != 1 {
+		return "", false
 	}
-	hostStr := strings.Join(host, " ")
-	if kernelVer == "" {
-		kernelVer = "?"
-	}
-	txt := fmt.Sprintf("typechecked=true\ntypecheck-host=%s\ntypecheck-kernel=%s\n", hostStr, kernelVer)
-	if err := appendFile(filepath.Join(outdir, "yggdrasil.manifest.txt"), txt); err != nil {
-		return err
-	}
-	sexp := fmt.Sprintf("(\"typechecked\" true)\n(\"typecheck-host\" %q)\n(\"typecheck-kernel\" %q)\n", hostStr, kernelVer)
-	return appendFile(filepath.Join(outdir, "yggdrasil.manifest"), sexp)
-}
-
-func appendFile(path, s string) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.WriteString(s)
-	return err
-}
-
-// All commands use the same host argument and error handling.
-func invokeHost(host []string, root, style, action, expr string) (string, error) {
-	argv := append([]string{}, host...)
-	switch style {
-	case "positional":
-		driver, done, err := driverFile("_"+action+"_driver.shen", expr)
-		if err != nil {
-			return "", err
-		}
-		defer done()
-		argv = append(argv, driver)
-	case "sub":
-		argv = append(argv, "eval", "-q", "-l", "yggdrasil.shen", "-e", expr)
-	default:
-		return "", fmt.Errorf("unknown eval style %q", style)
-	}
-	out, err := runAt(wrapExecutable(argv), root)
-	if err != nil {
-		return out, fmt.Errorf("%s: %w\n%s", host[0], err, out)
-	}
-	return out, nil
+	return version[0], true
 }
 
 func runAt(argv []string, cwd string) (string, error) {
@@ -564,166 +544,109 @@ func shakeExitCode(err error) int {
 	return 1
 }
 
-// manifestUserFiles reads the user= lines of the txt manifest, in order.
-func manifestUserFiles(outdir string) ([]string, error) {
-	b, err := os.ReadFile(filepath.Join(outdir, "yggdrasil.manifest.txt"))
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, line := range strings.Split(string(b), "\n") {
-		if v, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), "user="); ok && v != "" {
-			out = append(out, v)
-		}
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("no user= line in %s/yggdrasil.manifest.txt", outdir)
-	}
-	return out, nil
-}
-
-// manifestPairs reads the shake manifest as a set of "key=value" lines.  Only
-// membership is needed (does the manifest say needs-eval=true?), and repeated
-// keys like fn= are common, so a set of whole lines is the honest shape --
-// a map[key]value would silently drop all but the last fn=.
-func manifestPairs(outdir string) map[string]bool {
-	b, err := os.ReadFile(filepath.Join(outdir, "yggdrasil.manifest.txt"))
-	if err != nil {
-		return nil // no manifest: callers treat this as "cannot tell"
-	}
-	pairs := map[string]bool{}
-	for _, ln := range strings.Split(string(b), "\n") {
-		if ln = strings.TrimSpace(ln); ln != "" {
-			pairs[ln] = true
-		}
-	}
-	return pairs
-}
-
 // ---- CLI ----
 
-func main() { os.Exit(run(os.Args[1:])) }
+func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--shen-worker" {
+		if err := worker(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(run(os.Args[1:]))
+}
 
 func run(args []string) int {
-	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil <source|shake|check|why|facts|kernels> ...")
-		return 2
+	if len(args) > 0 && args[0] == "source" {
+		return cmdSource(args[1:])
 	}
-	cmd, rest := args[0], args[1:]
-	switch cmd {
+	plan := launcherCall("ygg.command-plan", args)
+	switch plan[0] {
 	case "kernels":
 		return cmdKernels()
-	case "source":
-		return cmdSource(rest)
-	case "shake":
-		return cmdShake(rest)
-	case "check":
-		return cmdCheck(rest)
-	case "why":
-		return cmdWhy(rest)
-	case "facts":
-		return cmdFacts(rest)
+	case "error":
+		fmt.Fprint(os.Stderr, plan[1])
+		return 2
+	case "quote":
+		fmt.Fprintf(os.Stderr, "%s%q%s", plan[1], plan[2], plan[3])
+		return 2
+	case "ok":
 	default:
-		fmt.Fprintf(os.Stderr, "yggdrasil: unknown subcommand %q\n", cmd)
+		panic("invalid Shen command plan")
+	}
+	cmd, usage := plan[1], plan[2]
+	plan = plan[3:]
+	hostName, style, kernel, trace := plan[0], plan[1], plan[2], plan[3]
+	checked, prune, full, globals := plan[4], plan[5], plan[6], plan[7]
+	files := plan[8:]
+	reads, err := parsePortReads(globals)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
 		return 2
 	}
-}
-
-func cmdShake(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil shake", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the shake expr (sub | positional)")
-	kernel := fs.String("kernel", "", "require the slice to be on this kernel (see yggdrasil kernels); the stage-1 host decides it")
-	typecheck := fs.Bool("typecheck", false, "typecheck PROG under (tc +) on the host before shaking; failure aborts with no artifacts, success is recorded as typechecked= in the manifest")
-	pruneFlag := fs.Bool("prune-init", false, "stage 4: drop toplevel (set V Lit) forms whose global nothing reads; recorded as pruned-init= in the manifest")
-	portReadsFlag := fs.String("port-reads", "", "space- or comma-separated list of globals read natively by the downstream runtime (for --prune-init)")
-	noShake := fs.Bool("no-shake", false, "emit the FULL program (every kernel defun, the eval-capable initialiser, no trimming) instead of the shaken slice; the manifest records shaken=false")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "kernel", "port-reads")); err != nil {
+	if usage != "" {
+		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	var portReads []string
-	if *portReadsFlag != "" {
-		portReads = strings.Fields(strings.ReplaceAll(*portReadsFlag, ",", " "))
+	prog, dest := files[0], ""
+	if len(files) > 1 {
+		dest = files[1]
 	}
-	opts := shakeOpts{
-		full:      *noShake,
-		pruneInit: *pruneFlag,
-		portReads: portReads,
-	}
-	if fs.NArg() < 2 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil shake PROG OUTDIR")
-		return 2
-	}
-	prog, outdir := fs.Arg(0), fs.Arg(1)
-	host := hostArgs(*hostFlag)
-	var checkedKernel string
-	if *typecheck {
-		ver, err := check(prog, host, *evalStyle)
+	host := cliHost(hostName)
+	opts := shakeOpts{kernel: kernel, full: full == "true", pruneInit: prune == "true", portReads: reads}
+	for _, step := range launcherCall("ygg.command-steps", []string{cmd, checked}) {
+		var out string
+		switch step {
+		case "check":
+			out, err = check(prog, host, style)
+			if err == nil {
+				if out == "" {
+					out = "?"
+				}
+				opts.checked = []string{strings.Join(host, " "), out}
+				if cmd == "check" {
+					fmt.Printf("typechecked %s (kernel %s)\n", prog, out)
+				}
+			}
+		case "why":
+			out, err = runWhy(prog, trace, host, style)
+			if err == nil {
+				os.Stdout.WriteString(out)
+			}
+		case "facts":
+			_, err = facts(prog, dest, host, style, false, opts)
+		case "shake":
+			out, err = shakeMode(prog, dest, host, style, false, opts)
+			if err == nil {
+				fmt.Println("shaken ->", out)
+				entries, _ := os.ReadDir(out)
+				for _, e := range entries {
+					fmt.Println("  " + e.Name())
+				}
+			}
+		default:
+			panic("invalid Shen command step")
+		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+			if step == "shake" {
+				return shakeExitCode(err)
+			}
 			return 1
 		}
-		checkedKernel = ver
-	}
-
-	out, err := shakeMode(prog, outdir, host, *evalStyle, false, opts)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return shakeExitCode(err)
-	}
-	if err := requireKernel(out, *kernel); err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
-	}
-	if *typecheck {
-		if err := appendTypecheckManifest(out, host, checkedKernel); err != nil {
-			fmt.Fprintln(os.Stderr, "yggdrasil: recording typecheck in manifest:", err)
-			return 1
-		}
-	}
-	fmt.Println("shaken ->", out)
-	entries, _ := os.ReadDir(out)
-	for _, e := range entries {
-		fmt.Println("  " + e.Name())
 	}
 	return 0
 }
 
-// cmdCheck is the standalone form of the typecheck gate: no outdir, no
-// shake, no manifest — fast feedback for iterating on typed sources.
-func cmdCheck(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil check", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (e.g. "node /p/shen.js"); default: shen-jit`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the check expr (sub | positional)")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style")); err != nil {
-		return 2
-	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil check PROG [--host ...] [--eval-style ...]")
-		return 2
-	}
-	prog := fs.Arg(0)
-	host := hostArgs(*hostFlag)
-	ver, err := check(prog, host, *evalStyle)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
-	}
-	if ver == "" {
-		ver = "?"
-	}
-	fmt.Printf("typechecked %s (kernel %s)\n", prog, ver)
-	return 0
-}
+func cliHost(option string) []string { return selectHost(option, []string{"builtin"}) }
 
 // ---- footprint attribution (why) ----
 
 // runWhy drives the host through (yggdrasil.why ["prog"]) - or why-trace
 // when target is non-empty - and returns the report: host output from the
 // first sentinel line on. Like check it runs in its own host process, and
-// like check the sentinel, not the exit code, decides whether it worked.
+// requires both a report and a successful process exit.
 func runWhy(prog string, target string, host []string, evalStyle string) (string, error) {
 	if host == nil {
 		host = defaultHost()
@@ -739,14 +662,15 @@ func runWhy(prog string, target string, host []string, evalStyle string) (string
 	if err != nil {
 		return "", fmt.Errorf("materialising shaker: %w", err)
 	}
-	expr := fmt.Sprintf(`(yggdrasil.why [%s])`, shenString(prog))
+	req := request{Action: "why", Program: prog}
 	if target != "" {
-		expr = fmt.Sprintf(`(yggdrasil.why-trace [%s] %s)`, shenString(prog), target)
+		req.Action = "why-trace"
+		req.Destination = target
 	}
-
-	out, hostErr := invokeHost(host, root, evalStyle, "why", expr)
-	if hostErr != nil {
-		return "", hostErr
+	out, err := req.invoke(root, host, evalStyle)
+	if err != nil {
+		os.Stderr.WriteString(out)
+		return "", err
 	}
 	report, ok := whyReport(out)
 	if !ok {
@@ -770,30 +694,6 @@ func whyReport(out string) (string, bool) {
 	return strings.Join(lines, "\n") + "\n", true
 }
 
-func cmdWhy(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil why", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (e.g. "node /p/shen.js"); default: shen-jit`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the why expr (sub | positional)")
-	trace := fs.String("trace", "", "also print the shortest call chain from the program to this kernel function")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "trace")); err != nil {
-		return 2
-	}
-	if fs.NArg() < 1 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil why PROG [--trace FN] [--host ...] [--eval-style ...]")
-		return 2
-	}
-	prog := fs.Arg(0)
-	host := hostArgs(*hostFlag)
-	report, err := runWhy(prog, *trace, host, *evalStyle)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
-	}
-	os.Stdout.WriteString(report)
-	return 0
-}
-
 // ---- facts: the Datalog oracle's input ----
 //
 // `yggdrasil facts PROG OUTDIR` runs (yggdrasil.facts ...) on the host,
@@ -806,125 +706,104 @@ func cmdWhy(rest []string) int {
 // docs/analysis-rules.md.
 //
 // Same trust model as shake and why: success is the sentinel line plus the
-// fact files existing on disk, never the host's exit code.
+// fact files existing on disk and a successful host exit.
 func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opts ...shakeOpts) (string, error) {
 	o, oerr := only(opts)
 	if oerr != nil {
 		return "", oerr
 	}
-	if host == nil {
-		host = defaultHost()
-	}
-	if host == nil {
-		return "", errors.New(noHost("facts"))
-	}
-	prog, _ = filepath.Abs(prog)
-	outdir, _ = filepath.Abs(outdir)
-	if _, err := os.Stat(prog); err != nil {
-		return "", fmt.Errorf("program not found: %s", prog)
-	}
-	if err := os.MkdirAll(outdir, 0o755); err != nil {
-		return "", err
-	}
-	root, err := yggRoot()
-	if err != nil {
-		return "", fmt.Errorf("materialising shaker: %w", err)
-	}
-	expr := fmt.Sprintf(`(yggdrasil.facts [%s] %s)`, shenString(prog), shenString(outdir))
-	expr, err = wrapShakeExpr(expr, o)
-	if err != nil {
-		return "", err
-	}
+	o.full = false
+	return exportFiles("facts", prog, outdir, host, evalStyle, quiet, o)
+}
 
-	out, hostErr := invokeHost(host, root, evalStyle, "facts", expr)
-	if hostErr != nil {
-		return "", hostErr
-	}
+func factFiles(stage, out string, host []string) ([]string, error) {
 	if !strings.Contains(out, "yggdrasil-facts:") {
-		os.Stderr.WriteString(out)
-		return "", fmt.Errorf("facts produced no dump (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
+		return nil, fmt.Errorf("facts produced no dump (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
 	}
 	// Every relation analysis.dl declares .input for must exist, even when
 	// empty: Souffle errors on a missing fact file, and a silently absent
 	// relation would quietly shrink reach.
-	for _, rel := range factRelations {
-		if _, err := os.Stat(filepath.Join(outdir, rel+".facts")); err != nil {
-			os.Stderr.WriteString(out)
-			return "", fmt.Errorf("facts dump is missing %s.facts", rel)
+	relations := launcherCall("ygg.fact-relations", nil)
+	for _, rel := range relations {
+		if fi, err := os.Lstat(filepath.Join(stage, rel+".facts")); err != nil || !fi.Mode().IsRegular() {
+			return nil, fmt.Errorf("facts dump is missing %s.facts", rel)
 		}
 	}
-	if !quiet {
-		os.Stderr.WriteString(out)
-	}
-	return outdir, nil
+	return launcherCall("ygg.fact-files", relations), nil
 }
 
-// factRelations is the .input set of analysis/analysis.dl, in declaration
-// order. Keep the two in step.
-var factRelations = []string{
-	"kernel", "callpos", "argpos", "datasym", "mentionsprim",
-	"top", "formmentions", "formmentionsef",
-	"rawsym", "usersym", "entry", "prim", "cap", "portGlobal", "initprim",
-	"userintern", "userglobal",
-	"readsIn", "reads", "writes", "portReads",
-	"defwrite", "fcall", "formcalls", "formwrite", "succ",
-	"defunwrite", "called", "readglobal",
-	"readentry", "datadecl", "datacut", "datacutprim", "formmentionsrd",
-}
-
-func cmdFacts(rest []string) int {
-	fs := flag.NewFlagSet("yggdrasil facts", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	hostFlag := fs.String("host", "", `stage-1 host launcher (shen-jit, shen-wasm, or shen-scheme); default: auto-detected`)
-	evalStyle := fs.String("eval-style", "sub", "how the host evaluates the facts expr (sub | positional)")
-	portReadsFlag := fs.String("port-reads", "", "space- or comma-separated list of globals read natively by the downstream runtime")
-	if err := fs.Parse(reorderArgs(rest, "host", "eval-style", "port-reads")); err != nil {
-		return 2
+// Publish only files created by this request. Leave an existing output
+// intact on a failed host invocation, including when it exits zero.
+func publishExport(stage, dest string, expected []string, move func(string, string) error) error {
+	entries, err := os.ReadDir(stage)
+	if err != nil {
+		return err
 	}
-	var portReads []string
-	if *portReadsFlag != "" {
-		portReads = strings.Fields(strings.ReplaceAll(*portReadsFlag, ",", " "))
+	names := make([]string, len(entries))
+	for i, entry := range entries {
+		names[i] = entry.Name()
 	}
-	opts := shakeOpts{portReads: portReads}
-	if fs.NArg() < 2 {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil facts PROG OUTDIR [--host ...] [--eval-style ...] [--port-reads ...]")
-		return 2
+	if problem := launcherLists("ygg.check-inventory", expected, names); len(problem) > 0 {
+		return errors.New(problem[0])
 	}
-	prog, outdir := fs.Arg(0), fs.Arg(1)
-	host := hostArgs(*hostFlag)
-	if _, err := facts(prog, outdir, host, *evalStyle, false, opts); err != nil {
-		fmt.Fprintln(os.Stderr, "yggdrasil:", err)
-		return 1
-	}
-	return 0
-}
-
-// reorderArgs moves flags (and the values of named value-flags) ahead of
-// positionals so flags may appear after PROG/OUTDIR. Mirrors bifrost's helper.
-func reorderArgs(args []string, valueFlags ...string) []string {
-	vf := map[string]bool{}
-	for _, f := range valueFlags {
-		vf[f] = true
-	}
-	var flags, pos []string
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "--" {
-			pos = append(pos, args[i+1:]...)
-			break
+	var existing []string
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			return fmt.Errorf("unexpected export entry %s", e.Name())
 		}
-		if strings.HasPrefix(a, "-") && a != "-" {
-			flags = append(flags, a)
-			name := strings.TrimLeft(a, "-")
-			if eq := strings.IndexByte(name, '='); eq >= 0 {
-				name = name[:eq]
-			} else if vf[name] && i+1 < len(args) {
-				i++
-				flags = append(flags, args[i])
+		info, err := os.Lstat(filepath.Join(dest, e.Name()))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("unsafe export destination %s", e.Name())
+		}
+		existing = append(existing, e.Name())
+	}
+	// A previous report is user-controlled. Never use it to delete files.
+	if slices.Contains(existing, "yggdrasil.manifest.txt") {
+		report, err := os.ReadFile(filepath.Join(dest, "yggdrasil.manifest.txt"))
+		if err != nil {
+			return err
+		}
+		lines := strings.FieldsFunc(string(report), func(r rune) bool { return r == '\n' || r == '\r' })
+		plan := launcherLists("ygg.previous-only", lines, names)
+		if plan[0] != "ok" {
+			return errors.New(plan[0])
+		}
+		for _, old := range plan[1:] {
+			if !filepath.IsLocal(old) || filepath.Base(old) != old {
+				return errors.New("invalid previous export path")
 			}
-		} else {
-			pos = append(pos, a)
+			if _, err := os.Lstat(filepath.Join(dest, old)); !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("previous export contains %q, use a fresh directory", old)
+			}
 		}
 	}
-	return append(flags, pos...)
+	backup, err := os.MkdirTemp(dest, ".ygg-backup-")
+	if err != nil {
+		return err
+	}
+	return replaceExport(existing, names, func(op, name string) error {
+		target, saved := filepath.Join(dest, name), filepath.Join(backup, name)
+		switch op {
+		case "save":
+			return os.Rename(target, saved)
+		case "place":
+			return move(filepath.Join(stage, name), target)
+		case "remove":
+			return os.Remove(target)
+		case "restore":
+			return os.Rename(saved, target)
+		case "discard":
+			return os.Remove(saved)
+		case "close":
+			return os.Remove(backup) // Never recursively delete unrecovered originals.
+		default:
+			panic("unknown export operation")
+		}
+	})
 }

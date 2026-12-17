@@ -12,21 +12,16 @@ Three things are versioned, and they move separately.
 `scripts/sync-kernel.sh` and `flake.nix` read it, and `versions_test.go` checks the
 kernel directories and host rows against it. `yggdrasil kernels` prints it.
 
-## The kernel is pinned, not vendored
+## Kernel snapshots
 
-Yggdrasil supports ShenOSKernel **43.7** (default) and **43.9**. Its `.kl` files are not in git.
-`versions.json` pins the release by tag, commit and archive SHA-256, and the binary
-embeds both kernel directories at build time:
-
-```bash
-nix build                    # fetchurl by that SHA-256, unpacked into KLambda/ in preBuild
-nix develop                  # shellHook writes both kernel directories (a no-op once it is there)
-sh scripts/sync-kernel.sh    # without Nix: curl, verify the SHA-256, extract
-```
-
-`go build` and `go test` need both kernel directories first; `go:embed` fails without it, so
-`go install github.com/pyrex41/yggdrasil@…` does not work. CI runs
-`scripts/sync-kernel.sh` after checkout.
+The repository includes ShenOSKernel **43.7** KLambda and its license.
+Kernel **43.9** is pinned in `versions.json` and fetched by
+`scripts/sync-kernel.sh` or Nix when building the full compatibility suite.
+The default 43.7 installation can build offline with Go 1.27 and cached Go
+dependencies. CI syncs all pinned kernels before running the complete tests.
+After changing a kernel pin, run `sh scripts/sync-kernel.sh` and review the
+result under `KLambda/`; the Nix package fetches and verifies the archive
+independently.
 
 ## Choosing a host
 
@@ -38,12 +33,12 @@ after `npm run bootstrap:shen` in that checkout).
 
 ## Support policy
 
-43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. We keep 43.7
-for the existing Scheme, WASM and JIT hosts, and 43.9 for the optional
-THORN prover on [Shen/JIT PR 28](https://github.com/tizoc/shen-jit/pull/28).
-Select the latter with `--host /path/to/build/shen-jit-thorn --kernel 43.9`
-when shaking a THORN problem. The [example](../examples/thorn/README.md)
-pins the tested fork commit and compares stock and compiled searches.
+43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. Kernel
+43.7 remains the default for the Scheme, WASM and standard JIT hosts. Kernel
+43.9 is supported for the optional THORN prover on [Shen/JIT PR 28](https://github.com/tizoc/shen-jit/pull/28).
+Select it with `--host /path/to/build/shen-jit-thorn --kernel 43.9` when shaking
+a THORN problem. The [example](../examples/thorn/README.md) records the tested
+fork commit and compares stock and compiled searches.
 
 Only the stage-1 host must run the slice's kernel. A target whose runtime is on
 another kernel is a combination to verify, and an unverified one can be wrong

@@ -6,7 +6,7 @@ package main
 //	                       filename= override) -- what Souffle reads
 //	analysis/refeval.py    INPUTS (name -> arity) + FILENAMES -- what the
 //	                       Python reference evaluator reads
-//	main.go                factRelations -- the files `yggdrasil facts`
+//	shen/cli.shen          ygg.fact-relations -- the files `yggdrasil facts`
 //	                       insists the dump produced
 //
 // main.go's comment said "keep the two in step". There are three, and until
@@ -142,7 +142,7 @@ func sliceBetween(src, open, shut string) (string, bool) {
 // that ships.
 //
 // analysis.dl is the authority: it is the file the rules live in, and the
-// other two exist to follow it. factFiles is main.go's factRelations, which is
+// other two exist to follow it. factFiles is the launcher's factRelations, which is
 // a list of FILE bases (it stats <entry>.facts after a dump), not of relation
 // names -- the two differ for `readGlobal`, and carrying both halves is how
 // this checks the mapping instead of reporting it as drift.
@@ -237,6 +237,7 @@ func TestRelationListsAgree(t *testing.T) {
 	dl := readRelationsFromDL(t)
 	py := dl
 
+	factRelations := launcherCall("ygg.fact-relations", nil)
 	problems := compareRelations(dl, py, factRelations)
 	for _, p := range problems {
 		t.Error(p)
@@ -259,6 +260,7 @@ func TestRelationListsDriftIsDetected(t *testing.T) {
 	if len(dl) < 2 {
 		t.Fatalf("analysis.dl parsed as %d relations; the parser is broken", len(dl))
 	}
+	factRelations := launcherCall("ygg.fact-relations", nil)
 	if problems := compareRelations(dl, py, factRelations); len(problems) != 0 {
 		t.Skipf("the lists already disagree; TestRelationListsAgree is the test that "+
 			"reports that, and this control cannot inject drift into a broken baseline: %v",
@@ -284,7 +286,7 @@ func TestRelationListsDriftIsDetected(t *testing.T) {
 			"name the missing relation and the list it is missing from", drop.name, problems)
 	}
 
-	// Case 2: the same relation missing from main.go's factRelations.
+	// Case 2: the same relation missing from the launcher's factRelations.
 	shortFacts := make([]string, 0, len(factRelations))
 	for _, f := range factRelations {
 		if f != drop.file {

@@ -1,0 +1,5 @@
+(source ".")
+(files "yggdrasil.shen")
+(layer "compose/layers/memory")
+(layer "compose/layers/image")
+(output "compose/image-reference-generated")

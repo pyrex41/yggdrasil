@@ -1,0 +1,88 @@
+name: Release archive qualification
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - run: |
+          git diff --exit-code -- go.mod go.sum
+          cd dist
+          sha256sum -c checksums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          retention-days: 7
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+  smoke:
+    needs: package
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, target: linux_amd64.tar.gz}
+          - {runner: ubuntu-24.04-arm, target: linux_arm64.tar.gz}
+          - {runner: macos-15-intel, target: darwin_amd64.tar.gz}
+          - {runner: macos-15, target: darwin_arm64.tar.gz}
+          - {runner: windows-2022, target: windows_amd64.zip}
+          - {runner: windows-11-arm, target: windows_arm64.zip}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+      - name: Verify and execute without a checkout
+        shell: bash
+        env:
+          ARCHIVE: yggdrasil_${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          expected=$(awk -v file="$ARCHIVE" '$2 == file {print $1}' checksums.txt)
+          if command -v sha256sum >/dev/null; then
+            actual=$(sha256sum "$ARCHIVE")
+          else
+            actual=$(shasum -a 256 "$ARCHIVE")
+          fi
+          test "${actual%% *}" = "$expected"
+          mkdir unpacked
+          case "$ARCHIVE" in
+            *.zip) powershell.exe -NoProfile -NonInteractive -Command 'Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath unpacked -ErrorAction Stop' ;;
+            *) tar -xzf "$ARCHIVE" -C unpacked ;;
+          esac
+          cd unpacked
+          test -s LICENSE
+          test -s generated/LICENSE-shen-go
+          test -s KLambda/43.7/LICENSE
+          echo '(define twice X -> (+ X X))' >sample.shen
+          ./yggdrasil shake sample.shen out --host builtin
+          grep '(defun twice ' out/sample.kl
+          test -s out/kernel.kl
+          grep '^kernel-version=43.7' out/yggdrasil.manifest.txt
+          # A failed rewrite must not count old output as a fresh shake.
+          rm out/sample.kl
+          mkdir out/sample.kl
+          if ./yggdrasil shake sample.shen out --host builtin; then
+            echo 'partial shake reported success' >&2
+            exit 1
+          fi
