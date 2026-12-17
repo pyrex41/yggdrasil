@@ -43,6 +43,21 @@ must run kernel 43.7. For shen-wasm, use
 `YGGDRASIL_HOST="tsx /path/to/shen-wasm/scripts/shen-wasm-cli.mjs"`, since its CLI
 needs `tsx`.
 
+## Portable Shen output
+
+```sh
+yggdrasil source app.shen standalone.shen --host /path/to/shen-jit
+bifrost run standalone.shen --impl shen-scheme
+# Or select a configured Bifrost adapter as the host
+yggdrasil source app.shen wasm-output.shen --host 'bifrost exec shen-wasm'
+```
+
+Use a new output name in an existing directory. The source command follows
+leading literal `(load "relative.shen")` forms in dependency order and copies
+the remaining source bytes with newlines between files. It checks cycles,
+duplicate loads, and conflicting basenames. Later and computed loads remain
+runtime dependencies. Bundling does not prune functions or embed a runtime.
+
 ## Usage
 
 ```sh
@@ -72,6 +87,13 @@ The module includes the pinned ShenOSKernel 43.7 inputs and license.
 Run `go install .` with Go 1.27 from a source checkout. Once Go dependencies
 are cached, no additional downloads are needed. See
 [docs/versions.md](docs/versions.md).
+
+The source bundler is defined in
+[`compose/layers/source`](compose/layers/source) and generated with
+[shen-compose 0.4.0](https://github.com/tizoc/shen-compose/releases/tag/v0.4.0).
+The generated Shen layer is embedded and used only by `yggdrasil source`; normal
+builds, tests, and execution do not need shen-compose installed. To regenerate
+or check it, run `go generate .` or `sh scripts/compose.sh --check`.
 
 ```sh
 nix develop          # optional

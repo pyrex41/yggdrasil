@@ -24,6 +24,10 @@ if [ -n "$sha256" ]; then
     rm "$1/$name"
 else
     git clone https://github.com/tizoc/shen-jit.git "$1"
+    # The pinned THORN commit lives on a pull request outside upstream branches.
+    if ! git -C "$1" cat-file -e "$commit^{commit}" 2>/dev/null; then
+        git -C "$1" fetch --depth=1 https://github.com/pyrex41/shen-jit.git "$commit"
+    fi
     git -C "$1" checkout --detach "$commit"
     make -C "$1" deps
 fi

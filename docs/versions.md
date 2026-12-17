@@ -12,14 +12,16 @@ Three things are versioned, and they move separately.
 `scripts/sync-kernel.sh` and `flake.nix` read it, and `versions_test.go` checks the
 kernel directories and host rows against it. `yggdrasil kernels` prints it.
 
-## Kernel snapshot
+## Kernel snapshots
 
-The Go module includes ShenOSKernel **43.7** KLambda and its license.
-With Go 1.27 and cached dependencies, `GOPROXY=off go install .` works
-offline. Earlier tags without the snapshot still require a source checkout
-and a kernel sync. To refresh after a pin change, run
-`sh scripts/sync-kernel.sh` and review the diff under `KLambda/`.
-The Nix package fetches and verifies the upstream archive independently.
+The repository includes ShenOSKernel **43.7** KLambda and its license.
+Kernel **43.9** is pinned in `versions.json` and fetched by
+`scripts/sync-kernel.sh` or Nix when building the full compatibility suite.
+The default 43.7 installation can build offline with Go 1.27 and cached Go
+dependencies. CI syncs all pinned kernels before running the complete tests.
+After changing a kernel pin, run `sh scripts/sync-kernel.sh` and review the
+result under `KLambda/`; the Nix package fetches and verifies the archive
+independently.
 
 ## Choosing a host
 
@@ -31,9 +33,12 @@ after `npm run bootstrap:shen` in that checkout).
 
 ## Support policy
 
-43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. A new kernel
-replaces 43.7 by adding it to `versions.json`, moving the hosts, and removing the old
-row, unless a reason to carry two is written down here.
+43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. Kernel
+43.7 remains the default for the Scheme, WASM and standard JIT hosts. Kernel
+43.9 is supported for the optional THORN prover on [Shen/JIT PR 28](https://github.com/tizoc/shen-jit/pull/28).
+Select it with `--host /path/to/build/shen-jit-thorn --kernel 43.9` when shaking
+a THORN problem. The [example](../examples/thorn/README.md) records the tested
+fork commit and compares stock and compiled searches.
 
 Only the stage-1 host must run the slice's kernel. A target whose runtime is on
 another kernel is a combination to verify, and an unverified one can be wrong

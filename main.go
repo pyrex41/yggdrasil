@@ -10,6 +10,7 @@
 // Subcommands:
 //
 //	shake    PROG OUTDIR  emit kernel.kl + <prog>.kl + manifest
+//	source   PROG OUT.shen  inline leading literal loads in dependency order
 //	check    PROG         typecheck PROG under (tc +) on a live host
 //	why      PROG FN      explain why FN is in the shaken slice
 //	facts    PROG OUTDIR  dump Datalog EDB facts for PROG
@@ -40,7 +41,8 @@ import (
 // to land there, so it rode into the binary, into embeddedHash() (which names
 // the extracted root), and into every root.
 //
-//go:embed generated/yggdrasil.shen versions.json
+//go:generate sh scripts/compose.sh
+//go:embed generated/yggdrasil.shen versions.json compose/generated/yggdrasil.shen
 //go:embed KLambda/*/*.kl KLambda/*/LICENSE KLambda/PROVENANCE.md
 //go:embed Primitives
 var embedded embed.FS
@@ -556,6 +558,9 @@ func main() {
 }
 
 func run(args []string) int {
+	if len(args) > 0 && args[0] == "source" {
+		return cmdSource(args[1:])
+	}
 	plan := launcherCall("ygg.command-plan", args)
 	switch plan[0] {
 	case "kernels":

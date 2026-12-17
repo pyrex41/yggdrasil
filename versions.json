@@ -10,12 +10,21 @@
       "tag": "shen-43.7",
       "commit": "7b1d1305a4acab575cffda344c6048b14b0e37c7",
       "sha256": "55911dd95b719aa0eaeff8fbd926fcbbb9cfafab04dc01f6e283750b9461e487"
+    },
+    "43.9": {
+      "tag": "shen-43.9",
+      "commit": "27b73d288dfc82e198173b6d7b6689a1cfcb0011",
+      "sha256": "c1f15da146c3b32e901925eacfba957dc7a2ba9908e1a4cc258a4d9e7374f63d"
     }
   },
   "hosts": {
     "shen-jit": {
       "repo": "tizoc/shen-jit",
       "releases": {
+        "0.20-thorn-pr28": {
+          "kernel": "43.9",
+          "commit": "89245d7c142a5aafe8936a26a09f31a190b32760"
+        },
         "0.16": {
           "kernel": "43.7",
           "commit": "c25f594870b85b09373ed5e88691a86ad61db041",
