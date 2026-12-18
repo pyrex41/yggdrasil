@@ -409,13 +409,16 @@ func shakeFiles(stage string, host []string, kernel string) ([]string, error) {
 	return launcherCall("ygg.shake-files", users), nil
 }
 
+// Scan raw host bytes locally. Only matching records cross the VM boundary.
+func reportMarker(action string) string { return launcherCall("ygg.marker", []string{action})[0] }
+
 // shakeFailReport picks the shake's own FAIL sentinel out of the host
 // output, the way failReport does for the typecheck gate. The shaker
 // prints "yggdrasil-shake: FAIL <what> ..." and then aborts before writing
 // kernel.kl, so a refused shake reads as a named analysis failure rather
 // than as "the program did not load".
 func shakeFailReport(out string) (string, bool) {
-	i := strings.Index(out, "yggdrasil-shake: FAIL")
+	i := strings.Index(out, reportMarker("shake"))
 	if i < 0 {
 		return "", false
 	}
@@ -430,10 +433,14 @@ func shakeFailReport(out string) (string, bool) {
 // generic line, so a new check in the shaker needs no Go change to be
 // reported usefully.
 func shakeFailHint(sentinel string) string {
-	if strings.Contains(sentinel, "init-order") {
-		return "a toplevel form reads a global before any earlier form sets it; reorder the program (see docs/analysis-rules.md)"
+	hints := launcherCall("ygg.shake-hints", nil)
+	for len(hints) >= 2 {
+		if strings.Contains(sentinel, hints[0]) {
+			return hints[1]
+		}
+		hints = hints[2:]
 	}
-	return "the shaker refused this program; no artifacts were written"
+	return ""
 }
 
 // check runs the build-time typecheck gate: a separate host process loads
@@ -465,7 +472,7 @@ func check(prog string, host []string, evalStyle string) (string, error) {
 // then the FAIL). Without a sentinel (host crash), the whole output is
 // the report.
 func failReport(out string) string {
-	if i := strings.Index(out, "yggdrasil-check:"); i >= 0 {
+	if i := strings.Index(out, reportMarker("check")); i >= 0 {
 		if j := strings.LastIndex(out[:i], "\n"); j >= 0 {
 			return out[j+1:]
 		}
@@ -505,11 +512,14 @@ func runCheck(prog string, host []string, evalStyle string) (out, ver string, ok
 }
 
 func parseCheckOK(out string) (string, bool) {
+	prefix := reportMarker("check")
 	var records []string
-	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "yggdrasil-check:") {
+	for line := range strings.SplitSeq(out, "\n") {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, prefix) {
 			records = append(records, line)
+			if len(records) == 2 {
+				break // already ambiguous
+			}
 		}
 	}
 	version := launcherCall("ygg.check-evidence", records)
@@ -678,7 +688,7 @@ func runWhy(prog string, target string, host []string, evalStyle string) (string
 // whyReport cuts host output down to the report: the sentinel line and
 // every line after it, minus the host's trailing "done" echo.
 func whyReport(out string) (string, bool) {
-	i := strings.Index(out, "yggdrasil-why:")
+	i := strings.Index(out, reportMarker("why"))
 	if i < 0 {
 		return "", false
 	}
@@ -712,7 +722,7 @@ func facts(prog, outdir string, host []string, evalStyle string, quiet bool, opt
 }
 
 func factFiles(stage, out string, host []string) ([]string, error) {
-	if !strings.Contains(out, "yggdrasil-facts:") {
+	if !strings.Contains(out, reportMarker("facts")) {
 		return nil, fmt.Errorf("facts produced no dump (host=%s)\n  did the program load cleanly on the host?", strings.Join(host, " "))
 	}
 	// Every relation analysis.dl declares .input for must exist, even when

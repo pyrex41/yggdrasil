@@ -151,6 +151,19 @@ test ! -e crashed/kernel.kl
 
 if [ "${VERIFY_POSIX:-0}" = 1 ]; then
   app="$work/relocated app/yggdrasil"
+  # Mixed stdout and stderr, CRLF, long progress and an incomplete second record.
+  cat >crlf-host <<'HOST'
+#!/bin/sh
+printf '%65536s\r\n' x
+printf '\tyggdrasil-check: OK files=1 inferences=42 version=43.7 \r\n'
+if [ "${EXTRA_RECORD:-}" = yes ]; then printf ' yggdrasil-check:\r\n' >&2; fi
+HOST
+  chmod +x crlf-host
+  for cli in "$app" ./reference; do
+    "$cli" check typed-ok.shen --host "$work/crlf-host" >checked.log
+    if EXTRA_RECORD=yes "$cli" check typed-ok.shen --host "$work/crlf-host" >extra.log 2>&1; then exit 1; fi
+    grep -q 'typecheck failed' extra.log
+  done
   "$app" shake typed-ok.shen 'nested/checked output' --kernel=43.7 --typecheck --host builtin
   YGGDRASIL_HOST=builtin "$app" shake typed-ok.shen nested/plain
   for f in kernel.kl typed-ok.kl; do

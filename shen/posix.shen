@@ -34,21 +34,24 @@
     [(if (element? "/" (explode Bin)) (ygg.absolute Caller Bin) Bin) | Prefix])
 
 (define ygg.records
-  "" Line Acc -> (ygg.record Line Acc)
-  (@s C Rest) Line Acc -> (ygg.records Rest "" (ygg.record Line Acc)) where (= C (n->string 10))
-  (@s C Rest) Line Acc -> (ygg.records Rest (cn Line C) Acc))
+  Text Acc -> (ygg.scan-records Text 0 (shen-jit.bytes-length Text) (bytes.class [9 11 12 13 32]) (hd (ygg.marker ["check"])) Acc))
 
-(define ygg.record
-  (@s C Rest) Acc -> (ygg.record Rest Acc) where (element? C [" " (n->string 9) (n->string 13)])
-  (@s "yggdrasil-check:" Rest) Acc -> [(cn "yggdrasil-check:" Rest) | Acc]
-  _ Acc -> Acc)
+(define ygg.scan-records
+  _ At End _ _ Acc -> Acc where (>= At End)
+  Text At End Spaces Marker Acc ->
+    (let Stop (bytes.find Text At End 10)
+         Start (bytes.span Text At Stop Spaces)
+         Limit (bytes.span-back Text Start Stop Spaces)
+         Line (shen-jit.bytes->string Text Start (- Limit Start))
+         (ygg.scan-records Text (+ Stop 1) End Spaces Marker
+           (if (or (= Line Marker) (not (= "" (ygg.suffix Marker Line)))) [Line | Acc] Acc))))
 
 (define ygg.confirm
   (:result.err E) -> (error "typecheck process failed ~A" E)
   (:result.ok R) ->
     (let Text (buffer.string (process.output-bytes R))
          Errors (buffer.string (process.error-bytes R))
-         Evidence (ygg.check-evidence (ygg.records Text "" (ygg.records Errors "" [])))
+         Evidence (ygg.check-evidence (ygg.records Text (ygg.records Errors [])))
          (if (and (process.success? R) (= Evidence [(value *kernel-version*)]))
              [(value *ygg-host*) (value *kernel-version*)]
              (do (pr Text (sterror)) (pr Errors (sterror))

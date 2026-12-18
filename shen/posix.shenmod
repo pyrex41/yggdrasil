@@ -2,5 +2,5 @@
   (version 1)
   (name ygg)
   (main ygg.posix-main)
-  (requires process/io fs)
+  (requires process/io fs bytes)
   (sources tc- "yggdrasil.shen" "cli.shen" "image.shen" "posix.shen"))

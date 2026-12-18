@@ -213,8 +213,17 @@
   [X | Xs] -> (ygg.invalid-global Xs) where (ygg.symbol-tail X)
   [X | _] -> [X])
 
-\\ A check runs on one entry file. Only one complete success record may
-\\ authorize a shake. A second record (including a refusal) is ambiguous.
+(define ygg.marker
+  ["check"] -> ["yggdrasil-check:"]
+  ["shake"] -> ["yggdrasil-shake: FAIL"]
+  ["why"] -> ["yggdrasil-why:"]
+  ["facts"] -> ["yggdrasil-facts:"])
+
+(define ygg.shake-hints
+  [] -> ["init-order" "a toplevel form reads a global before any earlier form sets it; reorder the program (see docs/analysis-rules.md)"
+         "" "the shaker refused this program; no artifacts were written"])
+
+\\ Only one complete success record can authorize a shake.
 (define ygg.check-evidence
   [Line] -> (ygg.inference-count
                (ygg.suffix "yggdrasil-check: OK files=1 inferences=" Line) false)
