@@ -33,6 +33,11 @@
         "0.18": {
           "kernel": "43.7",
           "commit": "7a33824e4aacdc95889ac234cf9242adbb3da524"
+        },
+        "0.21": {
+          "kernel": "43.7",
+          "commit": "264d552e81bbd81e7005620435379cd84c62cadd",
+          "sha256": "35fd002b8aeae2f6b8f783a3c27652f08d32bf6947cbfaf99e649b74e3196ec2"
         }
       }
     },
