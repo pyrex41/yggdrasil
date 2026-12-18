@@ -56,6 +56,7 @@ env:
   #   multifile_test.go  TestMultiFileRefusals
   #   prune_test.go  TestPruneInitIsSubset
   #   readdata_test.go  TestReadDataModeIsDecidedByDeclarationAndEntryPoints
+  #   source_test.go  TestSourceBundle
   #   why_test.go  TestWhyPartialFixtures
   # This is an EXACT count on ubuntu-latest, not a ceiling: a ceiling only
   # catches a test that becomes host-gated, and lets a test that stops being
@@ -65,7 +66,7 @@ env:
   # each add a host-gated test therefore needs the count re-measured and the
   # enumeration above re-written; that is the intended cost, and it is what
   # this integration paid.)
-  NO_HOST_EXPECTED_SKIPS: "27"
+  NO_HOST_EXPECTED_SKIPS: "28"
   # macos-latest and windows-latest may skip MORE than that, for reasons that
   # have nothing to do with a host: portable_test.go:138 skips without python3
   # and portable_test.go:382 skips without node.  Both are present on the
@@ -98,6 +99,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
+      - name: Check the generated Shen source layer
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=shen-compose-0.4.0-linux-x86_64-static
+          curl -fsSL --max-time 90 --retry 2 "https://github.com/tizoc/shen-compose/releases/download/v0.4.0/$file.tar.gz" -o "$RUNNER_TEMP/$file.tar.gz"
+          echo "6ddfd5da8b1f85eb0be7afea961d8cd45c3eef349fc5bd942ab9ba3d22405199  $RUNNER_TEMP/$file.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$file.tar.gz"
+          COMPOSE="$RUNNER_TEMP/$file/shen-compose" sh scripts/compose.sh --check
       - run: go build -o yggdrasil_bin ./...
       - run: go vet ./...
       - name: go test, and assert the skip count
