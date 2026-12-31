@@ -22,6 +22,10 @@ if [ -n "$sha256" ]; then
     echo "$sha256  $1/$name" | { command -v sha256sum > /dev/null && sha256sum -c - || shasum -a 256 -c -; }
     tar -C "$1" --strip-components=1 -xzf "$1/$name"
     rm "$1/$name"
+    # v0.24 ships generated code, but still needs its pinned compiler seed.
+    if [ "$version" = 0.24 ]; then
+        make -C "$1" deps-seed
+    fi
 else
     git clone https://github.com/tizoc/shen-jit.git "$1"
     # The pinned THORN commit lives on a pull request outside upstream branches.

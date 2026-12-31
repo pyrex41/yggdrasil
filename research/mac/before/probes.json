@@ -1,0 +1,164 @@
+[
+  {
+    "case": "reflected",
+    "stock": {
+      "exit": 0,
+      "stdout": "6\n",
+      "stderr": ""
+    },
+    "full": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 339680
+    },
+    "slice": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 297100
+    },
+    "strict": {
+      "exit": 1,
+      "diagnostic": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+      "published": false
+    }
+  },
+  {
+    "case": "published",
+    "stock": {
+      "exit": 0,
+      "stdout": "true 1 6\n",
+      "stderr": ""
+    },
+    "full": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 339680
+    },
+    "slice": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 296998
+    },
+    "strict": {
+      "exit": 1,
+      "diagnostic": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+      "published": false
+    }
+  },
+  {
+    "case": "control",
+    "stock": {
+      "exit": 0,
+      "stdout": "true 1 6\n",
+      "stderr": ""
+    },
+    "full": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 339680
+    },
+    "slice": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 297214
+    },
+    "strict": {
+      "exit": 1,
+      "diagnostic": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+      "published": false
+    }
+  },
+  {
+    "case": "arity",
+    "stock": {
+      "exit": 0,
+      "stdout": "1\n",
+      "stderr": ""
+    },
+    "full": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 339680
+    },
+    "slice": {
+      "kernel-version": "43.9",
+      "needs-eval": "false",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 19488
+    },
+    "strict": {
+      "exit": 1,
+      "diagnostic": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+      "published": false
+    }
+  },
+  {
+    "case": "shallow",
+    "stock": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "shen-jit: uncaught error: *cfg* has no value\n  in fetch\n"
+    },
+    "full": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked-weak",
+      "computed-names": "none",
+      "bytes": 339680
+    },
+    "slice": {
+      "kernel-version": "43.9",
+      "needs-eval": "false",
+      "init-order": "checked-weak",
+      "computed-names": "none",
+      "bytes": 19348
+    },
+    "strict": {
+      "exit": 1,
+      "diagnostic": "yggdrasil: unsupported contract: requires init-order=checked",
+      "published": false
+    }
+  },
+  {
+    "case": "deep",
+    "stock": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "shen-jit: uncaught error: *cfg* has no value\n  in fetch\n  in outer\n"
+    },
+    "full": {
+      "kernel-version": "43.9",
+      "needs-eval": "true",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 339680
+    },
+    "slice": {
+      "kernel-version": "43.9",
+      "needs-eval": "false",
+      "init-order": "checked",
+      "computed-names": "none",
+      "bytes": 19348
+    },
+    "strict": {
+      "exit": 1,
+      "diagnostic": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+      "published": false
+    }
+  }
+]

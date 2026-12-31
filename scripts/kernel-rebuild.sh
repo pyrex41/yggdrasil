@@ -10,7 +10,7 @@ set -eu
 export LC_ALL=C
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-VERSION=43.7
+VERSION=
 HOST=${SHEN_HOST:-}
 COMPOSE=${SHEN_COMPOSE:-}
 LAYER=
@@ -45,6 +45,7 @@ else
   HASH_CMD="shasum -a 256"
 fi
 
+[ -n "$VERSION" ] || VERSION=$(jq -er .default_kernel "$ROOT/versions.json")
 PIN=$(jq -r --arg v "$VERSION" '.kernels[$v].sha256 // empty' "$ROOT/versions.json")
 TAG=$(jq -r --arg v "$VERSION" '.kernels[$v].tag // empty' "$ROOT/versions.json")
 [ -n "$PIN" ] && [ -n "$TAG" ] || { echo "kernel-rebuild: version $VERSION is not pinned" >&2; exit 1; }

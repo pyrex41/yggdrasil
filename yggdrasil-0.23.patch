@@ -1,0 +1,144 @@
+diff --git a/.github/build-shen-jit.sh b/.github/build-shen-jit.sh
+index 1f0a983..eeb1763 100755
+--- a/.github/build-shen-jit.sh
++++ b/.github/build-shen-jit.sh
+@@ -22,6 +22,10 @@ if [ -n "$sha256" ]; then
+     echo "$sha256  $1/$name" | { command -v sha256sum > /dev/null && sha256sum -c - || shasum -a 256 -c -; }
+     tar -C "$1" --strip-components=1 -xzf "$1/$name"
+     rm "$1/$name"
++    # v0.23 ships generated code, but still needs its pinned compiler seed.
++    if [ "$version" = 0.23 ]; then
++        make -C "$1" deps-seed
++    fi
+ else
+     git clone https://github.com/tizoc/shen-jit.git "$1"
+     # The pinned THORN commit lives on a pull request outside upstream branches.
+diff --git a/.github/workflows/shen-jit-compat.yml b/.github/workflows/shen-jit-compat.yml
+index 351ff95..63e04de 100644
+--- a/.github/workflows/shen-jit-compat.yml
++++ b/.github/workflows/shen-jit-compat.yml
+@@ -32,6 +32,9 @@ jobs:
+           go-version: "1.27.x"
+       - name: Build host and target sources
+         run: sh .github/build-shen-jit.sh "$RUNNER_TEMP/shen-jit" "${{ matrix.version }}"
++      - name: Check stock output and both 43.9 exports
++        if: matrix.version == '0.23'
++        run: sh scripts/smoke-jit-023.sh "$RUNNER_TEMP/shen-jit/build/shen-jit"
+       - name: Test with Shen/JIT host
+         env:
+           YGGDRASIL_HOST: ${{ runner.temp }}/shen-jit/build/shen-jit
+diff --git a/docs/versions.md b/docs/versions.md
+index 0c7cc64..5ddf35d 100644
+--- a/docs/versions.md
++++ b/docs/versions.md
+@@ -31,6 +31,27 @@ on `shake`, `build` and `run` asserts it. Hosts on 43.7: Shen/JIT 0.16 and 0.18,
+ and shen-wasm (`YGGDRASIL_HOST="tsx /path/to/shen-wasm/scripts/shen-wasm-cli.mjs"`,
+ after `npm run bootstrap:shen` in that checkout).
+ 
++## Reproducing the 43.9 reference exports
++
++Use upstream [Shen/JIT 0.23](https://github.com/tizoc/shen-jit/releases/tag/v0.23)
++as the reference host for research on kernel 43.9. Keep its distribution
++together so that the host can find the JSON module. From the checkout run
++
++```sh
++sh scripts/sync-kernel.sh
++sh scripts/smoke-jit-023.sh /path/to/shen-jit
++```
++
++The smoke test checks the rendered catalog, runs three source programs on the
++stock host against their golden output, and exports each with the full and
++shaken kernel. It checks the manifests, compares user KL byte for byte, and
++requires a strict subset of kernel definition names. Execution of the emitted
++KL needs a separate target. The stock host has a sealed kernel.
++
++The compatibility matrix builds 0.23 from the source release pinned in
++`versions.json` with its own checksummed bootstrap seed. The packaged default
++remains 43.7. The optional THORN fork keeps its independent pin.
++
+ ## Support policy
+ 
+ 43.4 was dropped on 2026-12-11; v0.2.2 and earlier tags remain for it. Kernel
+diff --git a/generated/kernels.txt b/generated/kernels.txt
+index c91f3f9..2f85807 100644
+--- a/generated/kernels.txt
++++ b/generated/kernels.txt
+@@ -1,2 +1,2 @@
+ 43.7 (default)  hosts: shen-jit 0.16 (tizoc/shen-jit), shen-jit 0.18 (tizoc/shen-jit), shen-scheme main (tizoc/shen-scheme), shen-wasm main (pyrex41/shen-wasm)
+-43.9  hosts: shen-jit 0.20-thorn-pr28 (tizoc/shen-jit)
++43.9  hosts: shen-jit 0.20-thorn-pr28 (tizoc/shen-jit), shen-jit 0.23 (tizoc/shen-jit)
+diff --git a/scripts/smoke-jit-023.sh b/scripts/smoke-jit-023.sh
+new file mode 100755
+index 0000000..f36f87e
+--- /dev/null
++++ b/scripts/smoke-jit-023.sh
+@@ -0,0 +1,53 @@
++#!/bin/sh
++# Stage 1 only. Run stock Shen, then inspect both exports. The host already
++# has a sealed kernel, so loading emitted defuns into it is not a target test.
++set -eu
++root=$(cd "$(dirname "$0")/.." && pwd)
++host=${1:?usage: sh scripts/smoke-jit-023.sh /path/to/shen-jit}
++host=$(cd "$(dirname "$host")" && pwd)/$(basename "$host")
++"$host" --version | grep -F '43.9 (port ("native" "0.23") implementation ("shen-jit" "0.23"))'
++test -s "$root/KLambda/43.9/init.kl" || {
++    echo 'Run sh scripts/sync-kernel.sh to install kernel 43.9.' >&2
++    exit 1
++}
++
++work=$(mktemp -d)
++trap 'rm -rf "$work"' EXIT
++cd "$work"
++mkdir KLambda tests
++cp -R "$root/KLambda/43.9" KLambda/
++cp "$root/yggdrasil.shen" "$root/versions.json" "$root/shen/catalog.shen" .
++"$host" eval -m json -l catalog.shen >/dev/null
++cmp kernels.txt "$root/generated/kernels.txt"
++
++for f in fib prolog metaeval; do
++    cp "$root/tests/$f.shen" tests/
++    "$host" script "tests/$f.shen" >"$f.stock"
++    cmp "$f.stock" "$root/tests/$f.expected"
++    for kind in full slice; do
++        out=$f-$kind
++        mkdir "$out"
++        entry=yggdrasil.shake
++        need=false
++        if [ "$kind" = full ]; then entry=yggdrasil.shake-full; fi
++        if [ "$kind" = full ] || [ "$f" = metaeval ]; then need=true; fi
++        "$host" eval -q -l yggdrasil.shen -e "($entry [\"tests/$f.shen\"] \"$out\")"
++        manifest=$out/yggdrasil.manifest.txt
++        for field in kernel-version=43.9 kernel=kernel.kl init=shen.initialise \
++                     "user=$f.kl" "needs-eval=$need" init-order=checked; do
++            grep -Fxq "$field" "$manifest"
++        done
++        test -s "$out/$f.kl"
++        awk '$1 == "(defun" {print $2}' "$out/kernel.kl" >"$out/names"
++        grep -Fxq shen.initialise "$out/names"
++        LC_ALL=C sort -u "$out/names" >"$out/sorted"
++    done
++    grep -Fxq shaken=false "$f-full/yggdrasil.manifest.txt"
++    cmp "$f-full/$f.kl" "$f-slice/$f.kl"
++    LC_ALL=C comm -23 "$f-slice/sorted" "$f-full/sorted" >"$f.extra"
++    test ! -s "$f.extra"
++    full=$(wc -l <"$f-full/sorted")
++    slice=$(wc -l <"$f-slice/sorted")
++    test "$slice" -lt "$full"
++    printf '%s stock=golden kernel-defuns full=%d slice=%d\n' "$f" "$full" "$slice"
++done
+diff --git a/versions.json b/versions.json
+index e7d633e..00ef549 100644
+--- a/versions.json
++++ b/versions.json
+@@ -21,6 +21,11 @@
+     "shen-jit": {
+       "repo": "tizoc/shen-jit",
+       "releases": {
++        "0.23": {
++          "kernel": "43.9",
++          "commit": "558276765525a32867c28a8a8127adfd7a13a1ca",
++          "sha256": "b05ae8bbcd20e4a88c2c15a7389418a14f3d16a7401e6fad3779ea9b1b9881bc"
++        },
+         "0.20-thorn-pr28": {
+           "kernel": "43.9",
+           "commit": "89245d7c142a5aafe8936a26a09f31a190b32760"

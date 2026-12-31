@@ -1,0 +1,22 @@
+(defun yc.member (V1248 V1249) (cond ((= () V1249) false) ((and (cons? V1249) (= V1248 (hd V1249))) true) ((cons? V1249) (yc.member V1248 (tl V1249))) (true (simple-error "partial function yc.member"))))
+
+(defun yc.absent (V1250 V1251) (cond ((cons? V1250) (and (yc.absent (hd V1250) V1251) (yc.absent (tl V1250) V1251))) (true (not (yc.member V1250 V1251)))))
+
+(defun yc.subsequence (V1264 V1265 V1266) (cond ((and (= () V1264) (and (= () V1265) (= () V1266))) true) ((and (cons? V1264) (and (cons? V1265) (= (hd V1264) (hd V1265)))) (yc.subsequence (tl V1264) (tl V1265) V1266)) ((and (cons? V1264) (and (cons? (hd V1264)) (and (= defun (hd (hd V1264))) (and (cons? (tl (hd V1264))) (and (cons? (tl (tl (hd V1264)))) (and (cons? (tl (tl (tl (hd V1264))))) (and (= () (tl (tl (tl (tl (hd V1264)))))) (and (cons? V1266) (= (hd (tl (hd V1264))) (hd V1266)))))))))) (yc.subsequence (tl V1264) V1265 (tl V1266))) (true false)))
+
+(defun yc.branch (V1273 V1274) (cond ((= () V1273) true) ((and (cons? V1273) (and (cons? (hd V1273)) (and (cons? (tl (hd V1273))) (= () (tl (tl (hd V1273))))))) (and (yc.expr (hd (hd V1273)) V1274) (and (yc.expr (hd (tl (hd V1273))) V1274) (yc.branch (tl V1273) V1274)))) (true false)))
+
+(defun yc.args (V1281 V1282) (cond ((= () V1281) true) ((cons? V1281) (and (yc.expr (hd V1281) V1282) (yc.args (tl V1281) V1282))) (true false)))
+
+(defun yc.same-size (V1291 V1292) (cond ((and (= () V1291) (= () V1292)) true) ((and (cons? V1291) (cons? V1292)) (yc.same-size (tl V1291) (tl V1292))) (true false)))
+
+(defun yc.user-call (V1302 V1303 V1304) (cond ((= () V1304) false) ((and (cons? V1304) (and (cons? (hd V1304)) (and (cons? (tl (hd V1304))) (and (= () (tl (tl (hd V1304)))) (= V1302 (hd (hd V1304))))))) (yc.same-size V1303 (hd (tl (hd V1304))))) ((cons? V1304) (yc.user-call V1302 V1303 (tl V1304))) (true (simple-error "partial function yc.user-call"))))
+
+(defun yc.builtin (V1321 V1322) (cond ((and (= stoutput V1321) (= () V1322)) true) ((and (cons? V1322) (= () (tl V1322))) (yc.member V1321 (cons cons? (cons hd (cons tl (cons length (cons empty? (cons simple-error ())))))))) ((and (cons? V1322) (and (cons? (tl V1322)) (= () (tl (tl V1322))))) (yc.member V1321 (cons + (cons - (cons * (cons / (cons = (cons < (cons > (cons <= (cons >= (cons and (cons or (cons cons (cons cn (cons pr ())))))))))))))))) ((and (cons? V1322) (and (cons? (tl V1322)) (and (cons? (tl (tl V1322))) (= () (tl (tl (tl V1322))))))) (yc.member V1321 (cons if (cons shen.app ())))) (true false)))
+
+(defun yc.expr (V1331 V1332) (cond ((and (cons? V1331) (and (= empty? (hd V1331)) (and (cons? (tl V1331)) (and (cons? (hd (tl V1331))) (and (= value (hd (hd (tl V1331)))) (and (cons? (tl (hd (tl V1331)))) (and (= *macros* (hd (tl (hd (tl V1331))))) (and (= () (tl (tl (hd (tl V1331))))) (= () (tl (tl V1331))))))))))) true) ((and (cons? V1331) (and (= length (hd V1331)) (and (cons? (tl V1331)) (and (cons? (hd (tl V1331))) (and (= value (hd (hd (tl V1331)))) (and (cons? (tl (hd (tl V1331)))) (and (= *macros* (hd (tl (hd (tl V1331))))) (and (= () (tl (tl (hd (tl V1331))))) (= () (tl (tl V1331))))))))))) true) ((and (cons? V1331) (and (= external (hd V1331)) (and (cons? (tl V1331)) (and (= shen (hd (tl V1331))) (= () (tl (tl V1331))))))) true) ((and (cons? V1331) (= cond (hd V1331))) (yc.branch (tl V1331) V1332)) ((cons? V1331) (and (or (yc.user-call (hd V1331) (tl V1331) V1332) (yc.builtin (hd V1331) (tl V1331))) (yc.args (tl V1331) V1332))) (true true)))
+
+(defun yc.program (V1339 V1340) (cond ((= () V1339) true) ((and (cons? V1339) (and (cons? (hd V1339)) (and (= defun (hd (hd V1339))) (and (cons? (tl (hd V1339))) (and (cons? (tl (tl (hd V1339)))) (and (cons? (tl (tl (tl (hd V1339))))) (= () (tl (tl (tl (tl (hd V1339)))))))))))) (and (yc.expr (hd (tl (tl (tl (hd V1339))))) V1340) (yc.program (tl V1339) V1340))) ((cons? V1339) (and (yc.expr (hd V1339) V1340) (yc.program (tl V1339) V1340))) (true (simple-error "partial function yc.program"))))
+
+(defun yc.validate (V1341 V1342 V1343 V1344 V1345) (and (yc.program V1344 V1345) (and (yc.subsequence V1341 V1342 V1343) (and (yc.absent V1344 V1343) (yc.absent V1342 V1343)))))
+

@@ -19,25 +19,8 @@
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
-        "shen-jit": "shen-jit",
         "shen-scheme": "shen-scheme",
         "shen-wasm": "shen-wasm"
-      }
-    },
-    "shen-jit": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797274756,
-        "narHash": "sha256-Mgrqto31NkVKt8UPy8sOBAnvri+Ztcq6j7C3Pj1MdLs=",
-        "owner": "tizoc",
-        "repo": "shen-jit",
-        "rev": "7a33824e4aacdc95889ac234cf9242adbb3da524",
-        "type": "github"
-      },
-      "original": {
-        "owner": "tizoc",
-        "repo": "shen-jit",
-        "type": "github"
       }
     },
     "shen-scheme": {

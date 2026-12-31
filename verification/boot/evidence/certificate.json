@@ -1,0 +1,66 @@
+{
+  "profile": "43.9/JIT-0.24/closed-sequential-total-global-writes",
+  "rule": "adjacent-natural-overwrite/v1",
+  "full": [
+    [
+      "yggdrasil.manifest",
+      686,
+      "315cdaf9a1acb5b84f5319157d62d3088d6ae413438886ad5fba4fd85e5e4040"
+    ],
+    [
+      "yggdrasil.manifest.txt",
+      1114,
+      "1e3387c6849c606aaf32f8c147d9b71d5098d91309a31cdbc3b07245dd834633"
+    ],
+    [
+      "kernel.kl",
+      339707,
+      "abcdd798b31d4f792df690071f54926958aede5f61a354057c30087e65dfe3ee"
+    ],
+    [
+      "fib.kl",
+      157,
+      "2a061c0dec8229e62b9e7f6accaea1c239b0263906afba56c315c7f10864a496"
+    ]
+  ],
+  "reduced": [
+    [
+      "yggdrasil.manifest",
+      686,
+      "315cdaf9a1acb5b84f5319157d62d3088d6ae413438886ad5fba4fd85e5e4040"
+    ],
+    [
+      "yggdrasil.manifest.txt",
+      1114,
+      "1e3387c6849c606aaf32f8c147d9b71d5098d91309a31cdbc3b07245dd834633"
+    ],
+    [
+      "kernel.kl",
+      339680,
+      "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62"
+    ],
+    [
+      "fib.kl",
+      157,
+      "2a061c0dec8229e62b9e7f6accaea1c239b0263906afba56c315c7f10864a496"
+    ]
+  ],
+  "slot": "shen.*gensym*",
+  "spans": [
+    [
+      267470,
+      267491,
+      "write shen.*gensym* 7"
+    ],
+    [
+      267496,
+      267517,
+      "write shen.*gensym* 0"
+    ]
+  ],
+  "steps": [
+    "drop",
+    "keep"
+  ],
+  "final": "all"
+}

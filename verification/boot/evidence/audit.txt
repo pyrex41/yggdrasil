@@ -1,0 +1,55 @@
+Saved theorem _____ "datatype_cmd"
+Saved theorem _____ "cmd_11"
+Saved theorem _____ "cmd_distinct"
+Saved theorem _____ "cmd_nchotomy"
+Saved theorem _____ "cmd_Axiom"
+Saved theorem _____ "cmd_induction"
+Saved theorem _____ "cmd_case_cong"
+Saved theorem _____ "cmd_case_eq"
+Saved theorem _____ "ordered_literal_writes"
+Saved theorem _____ "intervening_read"
+Saved theorem _____ "num2decision_decision2num"
+Saved theorem _____ "decision2num_num2decision"
+Saved theorem _____ "num2decision_11"
+Saved theorem _____ "decision2num_11"
+Saved theorem _____ "num2decision_ONTO"
+Saved theorem _____ "decision2num_ONTO"
+Saved theorem _____ "num2decision_thm"
+Saved theorem _____ "decision2num_thm"
+Saved theorem _____ "decision_EQ_decision"
+Saved theorem _____ "decision_case_def"
+Saved theorem _____ "datatype_decision"
+Saved theorem _____ "decision_distinct"
+Saved theorem _____ "decision_nchotomy"
+Saved theorem _____ "decision_Axiom"
+Saved theorem _____ "decision_induction"
+Saved theorem _____ "decision_case_cong"
+Saved theorem _____ "decision_case_eq"
+Saved theorem _____ "replay_rules"
+Saved theorem _____ "replay_ind"
+Saved theorem _____ "replay_strongind"
+Saved theorem _____ "replay_cases"
+Saved theorem _____ "replay_preserves_observations"
+Saved theorem _____ "unseen_correct"
+Saved theorem _____ "accepted_replay"
+Saved theorem _____ "fixture_decodes"
+Saved theorem _____ "adjacent_set_context"
+Saved theorem _____ "accepted_observations"
+Saved theorem _____ "decoded_set_context"
+Saved theorem _____ "decoded_pair"
+Saved theorem _____ "pair_replay"
+Saved theorem _____ "pair_observations"
+Saved theorem _____ "artifact_context"
+rejected order
+rejected trailing form
+rejected reduced value
+rejected altered literal
+rejected effectful rhs
+rejected intervening read
+rejected profile
+rejected final
+rejected rule
+rejected steps
+rejected spans
+rejected slot
+CHECKED experimental adjacent write only

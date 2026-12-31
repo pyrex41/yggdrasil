@@ -1,0 +1,4 @@
+yggdrasil-shake: FAIL read-data table-observation
+Shen worker: Error(cannot trim observable tables in a data-only reader)
+yggdrasil: yggdrasil-shake: FAIL read-data table-observation
+  the shaker refused this program; no artifacts were written

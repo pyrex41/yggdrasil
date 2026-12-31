@@ -1,0 +1,78 @@
+JIT source mapping 31 name/arity pairs
+yggdrasil-shake: shaken=false defuns=738
+fib 739 definitions 1 application forms 397 actions
+fib full ordinary two identical launches fib 20 = 6765
+fib full fixed two identical launches fib 20 = 6765
+printer span 188326 188573
+fib marked application 19 definitions 19 external obligations
+fib candidate 152609 bytes 413 deleted 15 dynamic sites boot UNKNOWN
+experimental signature suffix 294860 339448 167 installations 295112 remaining bytes 44568 removed literal mentions ['destroy', 'shen.declare-with-signature', 'shen.lookupsig']
+fib candidate ordinary two identical launches fib 20 = 6765
+fib candidate fixed two identical launches fib 20 = 6765
+fib metadata ordinary two identical launches fib 20 = 6765
+present macros yes yes
+fib metadata fixed two identical launches fib 20 = 6765
+present macros yes yes
+fib candidate-probe ordinary two identical launches fib 20 = 6765
+present none yes no
+fib candidate-probe fixed two identical launches fib 20 = 6765
+present none yes no
+fib write-marker ordinary two identical launches !ib 20 = 6765
+fib write-marker fixed two identical launches !ib 20 = 6765
+fib stream ordinary two identical launches fib 20 = 6765
+byte caught invalid distinct
+fib stream fixed two identical launches fib 20 = 6765
+byte caught invalid distinct
+fib marked ordinary two identical launches fib 20 = 6765
+fib marked fixed two identical launches fib 20 = 6765
+fib vector ordinary two identical launches fib 20 = 6765
+[<<>>]
+fib vector fixed two identical launches fib 20 = 6765
+[<<>>]
+fib marked-vector ordinary two identical launches fib 20 = 6765
+[VECTOR-HIT]
+fib marked-vector fixed two identical launches fib 20 = 6765
+[VECTOR-HIT]
+fib cut ordinary two identical launches fib 20 = 6765
+fib cut fixed two identical launches fib 20 = 6765
+fib original-probe ordinary two identical launches fib 20 = 6765
+present
+fib original-probe fixed two identical launches fib 20 = 6765
+present
+fib cut-probe ordinary two identical launches fib 20 = 6765
+empty
+fib cut-probe fixed two identical launches fib 20 = 6765
+empty
+fib original-return ordinary two identical launches fib 20 = 6765
+present
+fib original-return fixed two identical launches fib 20 = 6765
+present
+fib cut-return ordinary two identical launches fib 20 = 6765
+empty
+fib cut-return fixed two identical launches fib 20 = 6765
+empty
+multi-file and mutation checks passed
+yggdrasil-shake: shaken=false defuns=738
+symbolic 739 definitions 1 application forms 397 actions
+symbolic full ordinary two identical launches [blue green blue]
+symbolic full fixed two identical launches [blue green blue]
+printer span 188326 188573
+symbolic marked application 19 definitions 21 external obligations
+symbolic candidate 152826 bytes 413 deleted 15 dynamic sites boot UNKNOWN
+experimental signature suffix 294860 339448 167 installations 295112 remaining bytes 44568 removed literal mentions ['destroy', 'shen.declare-with-signature', 'shen.lookupsig']
+symbolic candidate ordinary two identical launches [blue green blue]
+symbolic candidate fixed two identical launches [blue green blue]
+symbolic metadata ordinary two identical launches [blue green blue]
+present macros yes yes
+symbolic metadata fixed two identical launches [blue green blue]
+present macros yes yes
+symbolic candidate-probe ordinary two identical launches [blue green blue]
+present none no yes
+symbolic candidate-probe fixed two identical launches [blue green blue]
+present none no yes
+symbolic write-marker ordinary two identical launches !blue green blue]
+symbolic write-marker fixed two identical launches !blue green blue]
+symbolic marked ordinary two identical launches [blue green blue]
+symbolic marked fixed two identical launches [blue green blue]
+symbolic cut ordinary two identical launches [blue green blue]
+symbolic cut fixed two identical launches [blue green blue]

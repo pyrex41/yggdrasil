@@ -558,6 +558,13 @@ func main() {
 }
 
 func run(args []string) int {
+	if len(args) > 0 && (args[0] == "verify" || args[0] == "explain" || (args[0] == "shake" && len(args) > 1 && args[1] == "--strict")) {
+		if err := strictCommand(args); err != nil {
+			fmt.Fprintln(os.Stderr, "yggdrasil:", err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) > 0 && args[0] == "source" {
 		return cmdSource(args[1:])
 	}

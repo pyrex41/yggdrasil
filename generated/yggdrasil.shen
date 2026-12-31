@@ -363,22 +363,25 @@
                 DynRawKL (ygg.read-user-kl DynKLFiles)
                 RawFs    (append (function-calls RawKL)
                                  (function-calls DynRawKL))
-                Strip    (ygg.strip-mode RawKL RawFs)
+                Mode     (ygg.strip-mode RawKL RawFs)
+                Dispatch (ygg.dynamic-table? (append RawKL DynRawKL))
+                Strip    (if Dispatch false Mode)
                 EvalFree (not (= Strip false))
                 KL       (strip-user-declares RawKL Strip)
                 AllTops  (toplevel-forms Kernel)
                 Tops     (prepare-tops AllTops Strip
                            (ygg.observes-signatures? (append RawKL DynRawKL))
                            (ygg.observes-macros? RawFs))
-                Seeds    (append (mapcan (fn called-fns) Tops)
+                Direct   (append (mapcan (fn called-fns) Tops)
                                  (append (function-calls KL)
                                          (function-calls DynRawKL)))
+                Seeds    (if Dispatch (append (map (fn row-head) Graph) Direct) Direct)
                 Run      (ygg.shake-rules-run Kernel Graph AllTops KL RawFs
                                                   (append RawKL DynRawKL))
                 Foot     (ygg.rule-footprint Seeds Graph)
                 [[maxprint MaxPrint] [kernel Kernel] [graph Graph]
                  [klfiles (map (fn hd) KLFiles)] [rawfs RawFs] [evalfree EvalFree]
-                 [strip Strip] [rawkl RawKL]
+                 [dispatch Dispatch] [strip Strip] [rawkl RawKL]
                  [kl KL] [alltops AllTops] [tops Tops] [seeds Seeds]
                  [foot Foot]]))
 
@@ -412,6 +415,7 @@
                     Kernel     (ygg.pl-kernel P)
                     KLFiles    (ygg.pl-klfiles P)
                     RawFs      (ygg.pl-rawfs P)
+                    Dispatch   (ygg.pl dispatch P)
                     Strip      (ygg.pl-strip P)
                     KL         (ygg.pl-kl P)
                     Tops       (ygg.pl-tops P)
@@ -420,14 +424,14 @@
                     Warn       (ygg.cn-warn CNames)
                     FootCode   (map (/. D (rewrite-f-error D Strip))
                                     (footcode Foot Kernel))
-                    TopsOut    (ygg.trim-tops Tops Foot Strip)
+                    TopsOut    (if Dispatch Tops (ygg.trim-tops Tops Foot Strip))
                     \\ reach is read out of the database BEFORE the
                     \\ init-order check: that check closes a rule set of
                     \\ its own, and ygg.dl-run starts from an empty
                     \\ database.
                     Reach      (ygg.dl-col1 reach)
                     InitOrder  (ygg.init-order-check TopsOut KL)
-                    Dead       (ygg.dead-init Kernel Reach TopsOut KL RawFs)
+                    Dead       (if Dispatch [] (ygg.dead-init Kernel Reach TopsOut KL RawFs))
                     KeptTops   (ygg.prune-init TopsOut Dead)
                     NPruned    (- (ygg.len TopsOut) (ygg.len KeptTops))
                     InitOrder2 (ygg.init-order-recheck TopsOut KeptTops KL
@@ -480,8 +484,15 @@
      [eval eval-kl load tc spy track step it
       read read-from-string lineread input input+ bootstrap])
 
+\\ A table can be observed without calling its members. Select the
+\\ untrimmed mode before seeding reachability, including in read-data
+\\ programs. Keep these triggers out of keep-set's exclusion list.
+(set ygg.*table-observers* [external shen.external-symbols *macros*])
+(set ygg.*mode-entries*
+     (append (value ygg.*table-observers*) (value *eval-entry-points*)))
+
 (define eval-free?
-  UserFs -> (not (intersect? UserFs (value *eval-entry-points*))))
+  UserFs -> (not (intersect? UserFs (value ygg.*mode-entries*))))
 
 \\ ============================ read-data mode ============================
 \\ `read` parses; what makes a program eval-capable is evaluating what it
@@ -562,8 +573,13 @@
 \\ The strip mode, one value for every consumer: false (eval-capable, keep
 \\ everything), true (eval-free) or data (read-data, above).
 (define ygg.strip-mode
+  RawKL RawFs -> (do (pr "yggdrasil-shake: FAIL read-data table-observationc#10;" (stoutput))
+                     (simple-error "cannot trim observable tables in a data-only reader"))
+    where (and (ygg.read-data-declared? RawKL)
+               (and (intersect? RawFs (value *reader-entry-points*))
+                    (intersect? RawFs (value ygg.*table-observers*))))
   RawKL RawFs -> (let Others (ygg.filter (/. E (not (element? E (value *reader-entry-points*))))
-                                         (value *eval-entry-points*))
+                                         (value ygg.*mode-entries*))
                    (cond ((eval-free? RawFs) true)
                          ((and (ygg.read-data-declared? RawKL)
                                (not (intersect? RawFs Others)))
@@ -1492,7 +1508,8 @@
    [\\ mode (D16: the reader family is an entry point unless declared data)
     [[[evalcapable s] [rawsym s] [entry s] [not [readentry s]]]
      [[evalcapable s] [rawsym s] [readentry s] [datadecl 0]]
-     [[anyeval 1]     [evalcapable s]]]
+     [[anyeval 1]     [evalcapable s]]
+     [[anyeval 1]     [dynamiclookup 1]]]
     [[[evalfree 1]    [not [anyeval 1]]]]
     [[[readsdata 1]   [evalfree 1] [datadecl 1] [rawsym s] [readentry s]]]
     [[[plainfree 1]   [evalfree 1] [not [readsdata 1]]]]
@@ -1511,6 +1528,7 @@
      [[floorseed g] [formmentionsrd n g] [kernel g] [readsdata 1]]
      [[floorseed g] [formmentions n g]   [kernel g] [anyeval 1]]
      [[seed g]      [floorseed g]]
+     [[seed g]      [kernel g] [dynamiclookup 1]]
      [[seed g]      [usersym g] [kernel g] [evalfree 1]]
      [[seed g]      [rawsym g]  [kernel g] [anyeval 1]]]
     \\ reach and floor (D6: the recursion is restricted to kernel defuns)
@@ -1539,9 +1557,9 @@
       (append (map (/. R [formmentionsrd | R]) (ygg.mention-rows-observed AllTops 1 data RawKL RawFs))
       (append (map (/. S [usersym S]) (ygg.remove-dups (function-calls KL)))
       (append (map (/. S [rawsym S]) (ygg.remove-dups RawFs))
-      (append (map (/. S [entry S]) (value *eval-entry-points*))
+      (append (map (/. S [entry S]) (value ygg.*mode-entries*))
       (append (map (/. S [readentry S]) (value *reader-entry-points*))
-      (append [[datadecl (ygg.datadecl RawKL)]]
+      (append [[datadecl (ygg.datadecl RawKL)] [dynamiclookup (if (ygg.dynamic-table? RawKL) 1 0)]]
       (append (map (/. F [datacut F]) (ygg.read-data-cut-names))
               (ygg.cn-facts KL)))))))))))))
 
@@ -1632,7 +1650,17 @@
 \\ In KL every occurrence of `intern` is an application or an argument
 \\ handed to one, so "occurs at all" and "occurs in an applied or argument
 \\ position" are the same test here.
+\\ A variable or expression in fn can come from any reflective source.
+\\ Without a target bound retain every callable and its boot metadata.
+(define ygg.dynamic-table?
+  [fn X] -> true where (not (ygg.cn-literal-sym? X))
+  [arity X] -> true where (not (ygg.cn-literal-sym? X))
+  [H | T] -> (or (ygg.dynamic-table? H) (ygg.dynamic-table? T))
+  _ -> false)
+
 (define ygg.cn-intern?
+  [fn X] -> true where (not (ygg.cn-literal-sym? X))
+  [arity X] -> true where (not (ygg.cn-literal-sym? X))
   [X | Y] -> (or (ygg.cn-intern? X) (ygg.cn-intern? Y))
   intern -> true
   _ -> false)
@@ -2300,10 +2328,54 @@
 \\ ygg.io-facts (in the fact-dump section) dumps the five relations below
 \\ from these same extractors, for the same reason.
 
+\\ A literal top-level assignment is guaranteed if the form completes.
+\\ Keep the wider writes scan for pruning and traces. A conditional
+\\ assignment alone must never upgrade a weak read to checked.
+(define ygg.io-direct
+  [set V _] -> [V] where (ygg.cn-literal-sym? V)
+  [do A B] -> (append (ygg.io-direct A) (ygg.io-direct B))
+  [let _ A B] -> (append (ygg.io-direct A) (ygg.io-direct B))
+  _ -> [])
+
+\\ Include reads in delayed bodies and user helpers as possible reads.
+\\ A mention need not execute, so these can only weaken the diagnostic.
+(define ygg.io-possible
+  [value V] -> [V] where (ygg.cn-literal-sym? V)
+  [H | T] -> (append (ygg.io-possible H) (ygg.io-possible T))
+  _ -> [])
+
+\\ Remove visited rows before extending the frontier, including cycles.
+(define ygg.io-helper-reads
+  [] _ -> []
+  _ [] -> []
+  Names Defuns ->
+    (let Hit (/. D (element? (hd D) Names))
+         Helpers (ygg.filter Hit Defuns)
+         Rest (ygg.filter (/. D (not (Hit D))) Defuns)
+         Bodies (map (/. D (hd (tl D))) Helpers)
+      (if (empty? Helpers) []
+          (append (mapcan (fn ygg.io-possible) Bodies)
+                  (ygg.io-helper-reads (function-calls Bodies) Rest)))))
+
+(define ygg.io-uncertain
+  Form Defuns -> (let Hidden (ygg.filter (/. V (not (element? V (ygg.io-reads Form))))
+                                         (ygg.io-possible Form))
+                      (ygg.remove-dups (append Hidden
+                        (ygg.io-helper-reads (function-calls Form) Defuns)))))
+
+(define ygg.io-extra
+  [] _ _ -> []
+  [F | Fs] N Scan -> (append (map (/. V [N V]) (Scan F))
+                              (ygg.io-extra Fs (+ N 1) Scan)))
+
 (define ygg.io-edb
   Forms Rows Defuns
    -> (let Names (map (fn ygg.io-defun-name) Defuns)
-           (append Rows
+           Direct (ygg.io-extra Forms 1 (fn ygg.io-direct))
+           Possible (ygg.io-extra Forms 1 (/. F (ygg.io-uncertain F Defuns)))
+           Extra (append (map (/. R [directWrite | R]) Direct)
+                         (map (/. R [possibleRead | R]) Possible))
+           (append (append Extra Rows)
            (append (map (/. R [defwrite | R]) (ygg.io-defwrite-rows Defuns))
            (append (map (/. R [fcall | R])    (ygg.io-fcall-rows Defuns Names))
            (append (map (/. R [formcalls | R]) (ygg.io-formcall-rows Forms 1 Names))
@@ -2416,6 +2488,8 @@
            F2 (ygg.facts-file Dir "fcall"     (ygg.io-fcall-rows Defuns Names))
            F3 (ygg.facts-file Dir "formcalls" (ygg.io-formcall-rows Forms 1 Names))
            F4 (ygg.facts-file Dir "formwrite" (ygg.io-formwrite-rows Forms 1))
+           FD (ygg.facts-file Dir "directWrite" (ygg.io-extra Forms 1 (fn ygg.io-direct)))
+           FP (ygg.facts-file Dir "possibleRead" (ygg.io-extra Forms 1 (/. F (ygg.io-uncertain F Defuns))))
            F5 (ygg.facts-file Dir "succ"      (ygg.io-succ-rows (ygg.len Forms)))
            done))
 
@@ -2459,19 +2533,23 @@
 (set ygg.*init-order-rules*
   (ygg.dl-varify
    [[[[wantedGlobal v] [reads n v]]
+     [[wantedGlobal v] [possibleRead n v]]
      [[writesVia f v] [defwrite f v]]
      [[writesVia f v] [fcall f g] [writesVia g v]]]
     [[[topWrites n v] [formwrite n v]]
      [[topWrites n v] [formcalls n g] [writesVia g v]]]
     [[[writtenBefore n v] [topWrites m v] [succ m n] [wantedGlobal v]]
      [[writtenBefore n v] [writtenBefore m v] [succ m n]]
-     [[directWrittenBefore n v] [writes m v] [succ m n] [wantedGlobal v]]
+     [[directWrittenBefore n v] [directWrite m v] [succ m n] [wantedGlobal v]]
      [[directWrittenBefore n v] [directWrittenBefore m v] [succ m n]]
      [[covered n v] [topWrites n v] [wantedGlobal v]]
      [[covered n v] [writtenBefore n v]]]
     [[[readBeforeWrite n v] [reads n v]
                             [not [covered n v]]
                             [not [portGlobal v]]]
+     [[weakRead n v] [possibleRead n v]
+                     [not [directWrittenBefore n v]]
+                     [not [portGlobal v]]]
      [[weakRead n v] [reads n v]
                      [covered n v]
                      [not [directWrittenBefore n v]]
@@ -2694,7 +2772,7 @@
            RawFs     (function-calls RawKL)
            Strip     (ygg.strip-mode RawKL RawFs)
            EvalFree  (not (= Strip false))
-           EvalBy    (ygg.filter (/. F (element? F (value *eval-entry-points*))) RawFs)
+           EvalBy    (ygg.filter (/. F (element? F (value ygg.*mode-entries*))) RawFs)
            KL        (strip-user-declares RawKL Strip)
            Tops      (prepare-tops (toplevel-forms Kernel) Strip
                                   (ygg.observes-signatures? RawKL)
@@ -2851,7 +2929,7 @@
            AllTops  (ygg.pl-alltops P)
            Tops     (ygg.pl-tops P)
            Foot     (ygg.pl-foot P)
-           TopsOut  (ygg.trim-tops Tops Foot Strip)
+           TopsOut  (if (ygg.pl dispatch P) Tops (ygg.trim-tops Tops Foot Strip))
            Cls      (ygg.cls-defuns Kernel)
            W1  (ygg.facts-file Dir "kernel"   (map (/. R [(row-head R)]) Graph))
            W2  (ygg.facts-file Dir "callpos"  (ygg.rows-of callpos Cls))
@@ -2865,7 +2943,7 @@
            W9  (ygg.facts-file Dir "rawsym"   (map (/. S [S]) (ygg.remove-dups RawFs)))
            W10 (ygg.facts-file Dir "usersym"  (map (/. S [S])
                                                    (ygg.remove-dups (function-calls KL))))
-           W11 (ygg.facts-file Dir "entry"    (map (/. S [S]) (value *eval-entry-points*)))
+           W11 (ygg.facts-file Dir "entry"    (map (/. S [S]) (value ygg.*mode-entries*)))
            W12 (ygg.facts-file Dir "prim"     (map (/. P [P]) (value *primitives*)))
            W13 (ygg.facts-file Dir "cap"      (mapcan (fn ygg.cap-rows) (value *capabilities*)))
            W14 (ygg.facts-file Dir "portGlobal" (map (/. V [V]) (value *global-primitives*)))
@@ -2898,6 +2976,7 @@
            \\ their replacements' primitives, and the third reading of the
            \\ kernel's init forms.
            W25 (ygg.facts-file Dir "readentry" (map (/. S [S]) (value *reader-entry-points*)))
+           WDispatch (ygg.facts-file Dir "dynamiclookup" [[(if (ygg.pl dispatch P) 1 0)]])
            W26 (ygg.facts-file Dir "datadecl"  [[(ygg.datadecl RawKL)]])
            W27 (ygg.facts-file Dir "datacut"   (map (/. F [F]) (ygg.read-data-cut-names)))
            W28 (ygg.facts-file Dir "datacutprim"
@@ -3414,7 +3493,7 @@
            KL       (ygg.pl-kl P)
            Tops     (ygg.pl-tops P)
            Foot     (ygg.pl-foot P)
-           TopsOut  (ygg.trim-tops Tops Foot Strip)
+           TopsOut  (if (ygg.pl dispatch P) Tops (ygg.trim-tops Tops Foot Strip))
            Called   (ygg.trace-read (@s FactsDir "/called.facts"))
            Reads    (ygg.trace-read (@s FactsDir "/readglobal.facts"))
            Meta     (ygg.trace-read (@s FactsDir "/trace.meta"))

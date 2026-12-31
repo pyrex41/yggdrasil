@@ -18,7 +18,7 @@ if [ -z "$SELF_HOST" ]; then
     if [ -x "$candidate" ]; then SELF_HOST=$candidate; break; fi
   done
 fi
-[ -n "$SELF_HOST" ] || { echo "self-host: set YGGDRASIL_HOST to a Shen 43.7 host" >&2; exit 3; }
+[ -n "$SELF_HOST" ] || { echo "self-host: set YGGDRASIL_HOST to a Shen 43.9 host" >&2; exit 3; }
 
 SELF_TMP=$(mktemp -d "${TMPDIR:-/tmp}/yggdrasil-self.XXXXXX")
 cleanup_self() {
@@ -94,7 +94,7 @@ grep -q '^user=yggdrasil.kl$' "$SELF_TMP/slice-a/yggdrasil.manifest.txt"
 
 # Run the emitted full and sliced artifacts in an independent Shen-Go
 # stage-2 VM. The working directory is intentional because the artifact's
-# initialization validates the pinned KLambda/43.7 tree.
+# initialization validates the pinned KLambda/43.9 tree.
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/full-a" full
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/slice-a" slice
 

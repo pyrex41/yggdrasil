@@ -1,0 +1,140 @@
+{
+  "observed_primitives": {
+    "*": [
+      "mul",
+      2
+    ],
+    "+": [
+      "add",
+      2
+    ],
+    "-": [
+      "sub",
+      2
+    ],
+    "<": [
+      "lt",
+      2
+    ],
+    "<-address": [
+      "get-address",
+      2
+    ],
+    "<=": [
+      "le",
+      2
+    ],
+    "=": [
+      "eq",
+      2
+    ],
+    ">": [
+      "gt",
+      2
+    ],
+    ">=": [
+      "ge",
+      2
+    ],
+    "absvector": [
+      "absvector",
+      1
+    ],
+    "absvector?": [
+      "absvectorp",
+      1
+    ],
+    "address->": [
+      "set-address",
+      3
+    ],
+    "char-stream?": [
+      "char-streamp",
+      1
+    ],
+    "cn": [
+      "cn",
+      2
+    ],
+    "cons": [
+      "cons",
+      2
+    ],
+    "cons?": [
+      "consp",
+      1
+    ],
+    "hd": [
+      "hd",
+      1
+    ],
+    "intern": [
+      "intern",
+      1
+    ],
+    "n->string": [
+      "n-string",
+      1
+    ],
+    "number?": [
+      "numberp",
+      1
+    ],
+    "pos": [
+      "pos",
+      2
+    ],
+    "set": [
+      "set",
+      2
+    ],
+    "simple-error": [
+      "simple-error",
+      1
+    ],
+    "str": [
+      "str",
+      1
+    ],
+    "string->n": [
+      "string-n",
+      1
+    ],
+    "string?": [
+      "stringp",
+      1
+    ],
+    "tl": [
+      "tl",
+      1
+    ],
+    "tlstr": [
+      "tlstr",
+      1
+    ],
+    "value": [
+      "value",
+      1
+    ],
+    "write-byte": [
+      "write-byte",
+      2
+    ],
+    "write-string": [
+      "write-string",
+      2
+    ]
+  },
+  "source_sha256": {
+    "generated/port/lower.kl": "0d013b468c17d45434c28b12008c135725a87795647a60f7b664b1944b5e40f1",
+    "generated/stage0/shen-jit.forms": "1f1bcad3bdcde9dce8e14e41555be1d3986cf95a861b264a5985f12be3d31176",
+    "src/port/kernel/writer.shen": "5f9afdb19a36c297beb46f1a3fcf47dc9f38c9050f094bd75043fe4c588e1fc5",
+    "src/runtime/core/objects.shen0": "66d5893e8d2c4fc9eb1264f039697dab833b41d3378ac90c7168355e5a51e187",
+    "src/runtime/inventory.shen": "b8eb2a8409ec2f0ba5829a2962c6f38c0a9418d121ecef30758bbefcfb10cca5",
+    "src/runtime/primitives/bytes.shen0": "33f61c09028aa5425050b4bf37b665de0d8b9623195522c94b61c097abdedb95",
+    "src/runtime/primitives/io.shen0": "7d7eb484785bd56244da005126868ccec5f32b0e5d09cfbbd705810fa15367b5",
+    "src/runtime/primitives/numbers.shen0": "414e4328c1e6fd0224fb2878d8780ccaec88014cbbf8db218ace22a29d5b808e",
+    "src/runtime/primitives/primitives.shen0": "bece4a097fd054b5c42108632523dca9ce0d4f30d730ad0f6da63bc07b61cb00",
+    "src/runtime/program/stage.shen0": "a2c923b1e1a174a2c1f181991d0661e19984b77be81c4d3a1972d9f239c827e2"
+  }
+}

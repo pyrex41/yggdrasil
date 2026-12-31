@@ -3,10 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    shen-jit = {
-      url = "github:tizoc/shen-jit";
-      flake = false;
-    };
     shen-wasm = {
       url = "github:pyrex41/shen-wasm";
       flake = false;
@@ -17,7 +13,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, shen-jit, shen-wasm, shen-scheme }:
+  outputs = { self, nixpkgs, shen-wasm, shen-scheme }:
     let
       systems = [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ];
       each = f: nixpkgs.lib.genAttrs systems (system: f system nixpkgs.legacyPackages.${system});
@@ -51,26 +47,30 @@
         souffle
       ];
 
-      # A git checkout needs the kernel and an earlier Shen/JIT to build stage 0.
+      # Use the published source archive and its compiler seed, as in CI.
       # These are the same platform-specific archives pinned by tools/ci-deps.sh.
       mkShenJit = pkgs: pkgs.stdenv.mkDerivation {
         pname = "shen-jit";
-        version = shen-jit.shortRev or "dev";
-        src = shen-jit;
+        version = "0.24";
+        src = pkgs.fetchurl {
+          url = "https://github.com/tizoc/shen-jit/releases/download/v0.24/shen-jit-0.24.tar.gz";
+          sha256 = versions.hosts.shen-jit.releases."0.24".sha256;
+        };
         bootstrap = pkgs.fetchurl (let
           archives = {
-            aarch64-darwin = { suffix = "macos-arm64"; hash = "4c21b9e3b100dec8411ca5a1685fd7acb6afc79d8c304b930af6bde4c5a7fb91"; };
-            aarch64-linux = { suffix = "linux-arm64-static"; hash = "2aad3cce35a39be0d9f8859122a4ad1582564ba6afad597054b2cfb2011f0f9d"; };
-            x86_64-linux = { suffix = "linux-x86_64-static"; hash = "4e569fe92e24a722afe406807e7ad3271fd2d6cc4b7744c981536f732e2953bd"; };
+            aarch64-darwin = { suffix = "macos-arm64"; hash = "56c33d304b8b105a43663a8c1a6b2df69178b974c78989ac2d2b84bf358f8b81"; };
+            aarch64-linux = { suffix = "linux-arm64-static"; hash = "1fd93b16b98b29df3e5da2a11958d0c705df21905142dc10fb5e92c81434c201"; };
+            x86_64-linux = { suffix = "linux-x86_64-static"; hash = "33636d9c3bbf3033a12a2b90e74a437fc1632bc160fe7bd50d360b7ec91c209a"; };
           };
           archive = archives.${pkgs.stdenv.hostPlatform.system};
         in {
-          url = "https://github.com/tizoc/shen-jit/releases/download/v0.1/shen-jit-0.1-${archive.suffix}.tar.gz";
+          url = "https://github.com/tizoc/shen-jit/releases/download/v0.21/shen-jit-0.21-${archive.suffix}.tar.gz";
           sha256 = archive.hash;
         });
-        kernel = kernelSrc pkgs "43.7" versions.kernels."43.7";
+        kernel = kernelSrc pkgs versions.default_kernel versions.kernels.${versions.default_kernel};
         enableParallelBuilding = true;
         preBuild = ''
+          ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "export PATH=$PATH:/usr/bin"}
           mkdir -p .deps/shen-jit .deps/kernel
           tar -xzf "$bootstrap" -C .deps/shen-jit --strip-components=1
           cp -R "$kernel"/. .deps/kernel/
@@ -116,7 +116,7 @@
           export HOME=$TMPDIR
           export YGGDRASIL_HOST=${self.packages.${system}.shen-jit-host}/bin/shen-jit
           cp ${./tests}/fib.shen . && chmod u+w fib.shen
-          yggdrasil shake fib.shen $TMPDIR/out --kernel 43.7
+          yggdrasil shake fib.shen $TMPDIR/out --kernel ${versions.default_kernel}
           test -f $TMPDIR/out/kernel.kl
           test -f $TMPDIR/out/fib.kl
           test -f $TMPDIR/out/yggdrasil.manifest.txt

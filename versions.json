@@ -4,7 +4,7 @@
     "(embedded), by scripts/sync-kernel.sh and by flake.nix."
   ],
   "manifest_version": 4,
-  "default_kernel": "43.7",
+  "default_kernel": "43.9",
   "kernels": {
     "43.7": {
       "tag": "shen-43.7",
@@ -21,6 +21,11 @@
     "shen-jit": {
       "repo": "tizoc/shen-jit",
       "releases": {
+        "0.24": {
+          "kernel": "43.9",
+          "commit": "5dfee6b8d8c7ac43d7ab314b2465eb22e0a77e63",
+          "sha256": "87409843934bb1565de81ddeddf290a888924417acdb1ebcf1f8ec8bafba9d28"
+        },
         "0.20-thorn-pr28": {
           "kernel": "43.9",
           "commit": "89245d7c142a5aafe8936a26a09f31a190b32760"

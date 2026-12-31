@@ -54,9 +54,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/layer"
           printf '%s\n' '(features "core")' > "$RUNNER_TEMP/layer/manifest.shen"
           printf '%s\n' '(target "core.shen")' > "$RUNNER_TEMP/layer/core.shen"
-          scripts/kernel-rebuild.sh --archive "$archive" --compose "$COMPOSE" \
+          scripts/kernel-rebuild.sh --version 43.7 --archive "$archive" --compose "$COMPOSE" \
             --layer "$RUNNER_TEMP/layer" --output "$RUNNER_TEMP/out-a"
-          scripts/kernel-rebuild.sh --archive "$archive" --compose "$COMPOSE" \
+          scripts/kernel-rebuild.sh --version 43.7 --archive "$archive" --compose "$COMPOSE" \
             --layer "$RUNNER_TEMP/layer" --output "$RUNNER_TEMP/out-b"
           diff -ru "$RUNNER_TEMP/out-a/klambda" "$RUNNER_TEMP/out-b/klambda"
           for f in KLambda/43.7/*.kl; do cmp "$f" "$RUNNER_TEMP/out-a/klambda/${f##*/}"; done

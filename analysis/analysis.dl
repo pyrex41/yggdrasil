@@ -193,7 +193,7 @@
 .decl usersym(s:symbol)                      // every symbol of the declare-stripped user KL (D5)
 .input usersym
 
-.decl entry(s:symbol)                        // S is in *eval-entry-points*
+.decl entry(s:symbol)                        // S forces untrimmed mode (eval or table observation)
 .input entry
 
 .decl prim(p:symbol)                         // P is in *primitives*
@@ -244,6 +244,8 @@
 .input readentry
 .decl datadecl(x:number)                     // 1 if the user KL declares (set yggdrasil.*read-data* true), else 0
 .input datadecl
+.decl dynamiclookup(x:number) // unbounded fn or arity lookup
+.input dynamiclookup
 .decl datacut(f:symbol)                      // kernel defun F is replaced in read-data mode
 .input datacut
 .decl datacutprim(f:symbol, p:symbol)        // primitive P occurs in F's read-data replacement
@@ -252,7 +254,7 @@
 .input formmentionsrd
 
 // ================================ mode =================================
-// eval-free? tests the user KL's symbols against *eval-entry-points*. One
+// eval-free? tests the user KL's symbols against ygg.*mode-entries*. One
 // hit is enough; evalcapable names every hit, which is what the
 // "eval-capable because the program mentions:" line of `yggdrasil why`
 // prints.
@@ -266,6 +268,7 @@ evalcapable(S) :- rawsym(S), readentry(S), datadecl(0).
 // one-column so that the negation below is over a ground atom.
 .decl anyeval(x:number)
 anyeval(1) :- evalcapable(_).
+anyeval(1) :- dynamiclookup(1).
 
 .decl evalfree(x:number)
 evalfree(1) :- !anyeval(1).
@@ -303,6 +306,7 @@ floorseed(G) :- formmentions(_, G), kernel(G), anyeval(1).
 
 .decl seed(g:symbol)
 seed(G) :- floorseed(G).
+seed(G) :- kernel(G), dynamiclookup(1).
 seed(G) :- usersym(G), kernel(G), evalfree(1).
 seed(G) :- rawsym(G), kernel(G), anyeval(1).
 
@@ -563,6 +567,11 @@ deadInit(N, V) :- writes(N, V), !liveGlobal(V).
 // restricted to it (D11).
 .decl wantedGlobal(v:symbol)
 wantedGlobal(V) :- reads(_, V).
+.decl possibleRead(n:number, v:symbol)
+.input possibleRead
+wantedGlobal(V) :- possibleRead(_, V).
+.decl directWrite(n:number, v:symbol)
+.input directWrite
 
 .decl writesVia(f:symbol, v:symbol)
 writesVia(F, V) :- defwrite(F, V).
@@ -577,11 +586,11 @@ writtenBefore(N, V) :- topWrites(M, V), succ(M, N), wantedGlobal(V).
 writtenBefore(N, V) :- writtenBefore(M, V), succ(M, N).
 
 // The direct half on its own: a STRICTLY earlier form whose own body says
-// (set V _), outside every lambda and freeze, with no call graph in between.
+// (set V _) directly or under do/let, excluding conditional branches.
 // This is what separates a read the shake can vouch for from one an
 // over-approximation carried (D13, D15).
 .decl directWrittenBefore(n:number, v:symbol)
-directWrittenBefore(N, V) :- writes(M, V), succ(M, N), wantedGlobal(V).
+directWrittenBefore(N, V) :- directWrite(M, V), succ(M, N), wantedGlobal(V).
 directWrittenBefore(N, V) :- directWrittenBefore(M, V), succ(M, N).
 
 // Everything that discharges a read of V by form N: an earlier write, or
@@ -598,5 +607,6 @@ readBeforeWrite(N, V) :- reads(N, V), !covered(N, V), !portGlobal(V).
 // records init-order=checked; non-empty, init-order=checked-weak.
 .decl weakRead(n:number, v:symbol)
 .output weakRead
+weakRead(N, V) :- possibleRead(N, V), !directWrittenBefore(N, V), !portGlobal(V).
 weakRead(N, V) :- reads(N, V), covered(N, V),
                   !directWrittenBefore(N, V), !portGlobal(V).

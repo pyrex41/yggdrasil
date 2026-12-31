@@ -278,9 +278,9 @@
         "top" "formmentions" "formmentionsef" "rawsym" "usersym"
         "entry" "prim" "cap" "portGlobal" "initprim"
         "userintern" "userglobal" "readsIn" "reads" "writes"
-        "portReads" "defwrite" "fcall" "formcalls" "formwrite"
+        "portReads" "defwrite" "fcall" "formcalls" "formwrite" "directWrite" "possibleRead"
         "succ" "defunwrite" "called" "readglobal" "readentry"
-        "datadecl" "datacut" "datacutprim" "formmentionsrd"])
+        "datadecl" "dynamiclookup" "datacut" "datacutprim" "formmentionsrd"])
 
 \\ Empty modules are valid for a file containing only resolved loads.
 (define ygg.export-values

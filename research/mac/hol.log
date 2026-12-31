@@ -1,0 +1,120 @@
+Holmake: Linking /private/var/folders/1_/dpmffg5j371662md64zvsktm0000gp/T/tmp.TxE6TH8YLn/bootScript.uo to produce theory-builder executable
+<<HOL message: Created theory "boot">>
+Saved theorem _____ "datatype_cmd"
+Saved theorem _____ "cmd_11"
+Saved theorem _____ "cmd_distinct"
+Saved theorem _____ "cmd_nchotomy"
+Saved theorem _____ "cmd_Axiom"
+Saved theorem _____ "cmd_induction"
+Saved theorem _____ "cmd_case_cong"
+Saved theorem _____ "cmd_case_eq"
+<<HOL message: Defined type: "cmd">>
+Saved definition __ "exec_def"
+Saved induction ___ "exec_ind"
+Saved definition __ "live_def"
+Saved induction ___ "live_ind"
+Saved definition __ "trim_def"
+Saved induction ___ "trim_ind"
+<<HOL message: Initialising SRW simpset ... done>>
+Saved theorem _____ "ordered_literal_writes"
+Saved theorem _____ "intervening_read"
+Saved theorem _____ "num2decision_decision2num"
+Saved theorem _____ "decision2num_num2decision"
+Saved theorem _____ "num2decision_11"
+Saved theorem _____ "decision2num_11"
+Saved theorem _____ "num2decision_ONTO"
+Saved theorem _____ "decision2num_ONTO"
+Saved theorem _____ "num2decision_thm"
+Saved theorem _____ "decision2num_thm"
+Saved theorem _____ "decision_EQ_decision"
+Saved theorem _____ "decision_case_def"
+Saved theorem _____ "datatype_decision"
+Saved theorem _____ "decision_distinct"
+Saved theorem _____ "decision_nchotomy"
+Saved theorem _____ "decision_Axiom"
+Saved theorem _____ "decision_induction"
+Saved theorem _____ "decision_case_cong"
+Saved theorem _____ "decision_case_eq"
+<<HOL message: Defined type: "decision">>
+Saved theorem _____ "replay_rules"
+Saved theorem _____ "replay_ind"
+Saved theorem _____ "replay_strongind"
+Saved theorem _____ "replay_cases"
+Saved theorem _____ "replay_preserves_observations"
+Exporting theory "boot" ... done.
+Theory "boot" took 0.22132s to build
+Holmake: Linking /private/var/folders/1_/dpmffg5j371662md64zvsktm0000gp/T/tmp.TxE6TH8YLn/deletionScript.uo to produce theory-builder executable
+<<HOL message: Created theory "deletion">>
+Saved theorem _____ "datatype_term"
+Saved theorem _____ "term_11"
+Saved theorem _____ "term_distinct"
+Saved theorem _____ "term_nchotomy"
+Saved theorem _____ "term_Axiom"
+Saved theorem _____ "term_induction"
+Saved theorem _____ "term_case_cong"
+Saved theorem _____ "term_case_eq"
+<<HOL message: Defined type: "term">>
+Saved definition __ "closed_def"
+Saved definition __ "accept_def"
+Saved theorem _____ "run_compute"
+Saved definition __ "run_def"
+<<HOL message: Initialising SRW simpset ... done>>
+Saved theorem _____ "simulation"
+Saved theorem _____ "preservation"
+Exporting theory "deletion" ... done.
+Theory "deletion" took 0.34084s to build
+Holmake: Linking /private/var/folders/1_/dpmffg5j371662md64zvsktm0000gp/T/tmp.TxE6TH8YLn/validationScript.uo to produce theory-builder executable
+<<HOL message: Created theory "validation">>
+Saved definition __ "decode_def"
+Saved definition __ "checkRows_def"
+<<HOL message: Initialising SRW simpset ... done>>
+Saved theorem _____ "retained_lookup"
+Saved theorem _____ "checked_deletion"
+Saved theorem _____ "datatype_query"
+Saved theorem _____ "query_11"
+Saved theorem _____ "query_distinct"
+Saved theorem _____ "query_nchotomy"
+Saved theorem _____ "query_Axiom"
+Saved theorem _____ "query_induction"
+Saved theorem _____ "query_case_cong"
+Saved theorem _____ "query_case_eq"
+<<HOL message: Defined type: "query">>
+Saved definition __ "observe_def"
+Saved definition __ "mentions_def"
+Saved definition __ "guard_def"
+Saved theorem _____ "unobserved"
+Saved theorem _____ "table_guard_sound"
+Saved theorem _____ "unconditional_trim_unsound"
+Saved theorem _____ "deletes_rules"
+Saved theorem _____ "deletes_ind"
+Saved theorem _____ "deletes_strongind"
+Saved theorem _____ "deletes_cases"
+Saved theorem _____ "lookup_outside_drop"
+Saved theorem _____ "lookupTrace_compute"
+Saved definition __ "lookupTrace_def"
+Saved theorem _____ "lookup_trace_preserved"
+Saved theorem _____ "datatype_action"
+Saved theorem _____ "action_11"
+Saved theorem _____ "action_distinct"
+Saved theorem _____ "action_nchotomy"
+Saved theorem _____ "action_Axiom"
+Saved theorem _____ "action_induction"
+Saved theorem _____ "action_case_cong"
+Saved theorem _____ "action_case_eq"
+<<HOL message: Defined type: "action">>
+Saved definition __ "direct_def"
+Saved definition __ "effects_def"
+Saved theorem _____ "direct_write_executed"
+Saved theorem _____ "untaken_write"
+Exporting theory "validation" ... done.
+Theory "validation" took 0.49938s to build
+Holmake: Linking /private/var/folders/1_/dpmffg5j371662md64zvsktm0000gp/T/tmp.TxE6TH8YLn/stackScript.uo to produce theory-builder executable
+<<HOL message: Created theory "stack">>
+Saved definition __ "request_def"
+Saved definition __ "sealed_def"
+<<HOL message: Initialising SRW simpset ... done>>
+Saved theorem _____ "stack_safe"
+Saved theorem _____ "boot_then_app"
+Saved theorem _____ "recursive_example"
+Exporting theory "stack" ... done.
+Theory "stack" took 0.13054s to build

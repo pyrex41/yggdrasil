@@ -1,0 +1,392 @@
+[
+  {
+    "case": "branch",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "branch.kl": "69518c034bb3d6afbe92edb6f9b8726506131e1773909b127153a0c72dfb2255"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *ygg-probe-never* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "branch",
+    "side": "slice",
+    "kernel_sha256": "7e87e71096bd62d0219d95ba24dce856c766e42fd8db215105f9b74f5c956369",
+    "user_sha256": {
+      "branch.kl": "69518c034bb3d6afbe92edb6f9b8726506131e1773909b127153a0c72dfb2255"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *ygg-probe-never* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "computed-call",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "computed-call.kl": "997cefe8f86ec94737ff92796336e3cfc5f516a772b862e154200320969b1134"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "hidden = 7\n",
+    "stderr": ""
+  },
+  {
+    "case": "computed-call",
+    "side": "slice",
+    "kernel_sha256": "b48193023a26cd63fc0f6d39c60299704aa8c30f67161e14b1fdc1eb4092c475",
+    "user_sha256": {
+      "computed-call.kl": "997cefe8f86ec94737ff92796336e3cfc5f516a772b862e154200320969b1134"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": false,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: fn: shen.printF is undefined\n  in fn\n  in probe.run\n"
+  },
+  {
+    "case": "dormant",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "dormant.kl": "4c674b03162bea60b38eb000fa51210734ab7e4b97de62c75bb35f6403580438"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false 278\n",
+    "stderr": ""
+  },
+  {
+    "case": "dormant",
+    "side": "slice",
+    "kernel_sha256": "8bcef196887a86b1b814eae70da7b02820cd791a555feea00f4bec62fbf93575",
+    "user_sha256": {
+      "dormant.kl": "4c674b03162bea60b38eb000fa51210734ab7e4b97de62c75bb35f6403580438"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false 278\n",
+    "stderr": ""
+  },
+  {
+    "case": "exports-only",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "exports-only.kl": "2f86060b118cdc2b6914a74147e6e10b010a8545870520e29f196083bcdaf19e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "278\n",
+    "stderr": ""
+  },
+  {
+    "case": "exports-only",
+    "side": "slice",
+    "kernel_sha256": "9f144a74af96a8ea9892d74830680f24af40d4eb01e817ba720d0a090fe3ff20",
+    "user_sha256": {
+      "exports-only.kl": "2f86060b118cdc2b6914a74147e6e10b010a8545870520e29f196083bcdaf19e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "78\n",
+    "stderr": ""
+  },
+  {
+    "case": "fib",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "fib.kl": "8d8d32ef250e1de58b37ed8902612e6261ff63d811492e399d11edc99f65cd1e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "fib 20 = 6765\n",
+    "stderr": ""
+  },
+  {
+    "case": "fib",
+    "side": "slice",
+    "kernel_sha256": "4c3d22f93a171540455b1c1e3cebb1bf4d6a83d864974611e17aa6a2a186501f",
+    "user_sha256": {
+      "fib.kl": "8d8d32ef250e1de58b37ed8902612e6261ff63d811492e399d11edc99f65cd1e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "fib 20 = 6765\n",
+    "stderr": ""
+  },
+  {
+    "case": "forced-read",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "forced-read.kl": "7da7b6f455d36a7c7250047e7e8da73213388f0e50204d9462278d7ccb592ce1"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *missing-in-thunk* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "forced-read",
+    "side": "slice",
+    "kernel_sha256": "de5593b754ac370a60fc1653c9ee0d7955b39fc291d6515c5cdfec13c6d97ee1",
+    "user_sha256": {
+      "forced-read.kl": "7da7b6f455d36a7c7250047e7e8da73213388f0e50204d9462278d7ccb592ce1"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *missing-in-thunk* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "hello",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "hello.kl": "a09b46467dbffb9a0d2d5e48453a4c60d193a4cb2b953655e10ce6c8ca6452cb"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "hello from shaken shen\n",
+    "stderr": ""
+  },
+  {
+    "case": "hello",
+    "side": "slice",
+    "kernel_sha256": "9fee73c87d345027536e52fc9182c5f01059c168fd46d4a57932e27dc437209c",
+    "user_sha256": {
+      "hello.kl": "a09b46467dbffb9a0d2d5e48453a4c60d193a4cb2b953655e10ce6c8ca6452cb"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "hello from shaken shen\n",
+    "stderr": ""
+  },
+  {
+    "case": "helper-read",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "helper-read.kl": "947c91c4de8837bd93a3decec87707a5b5cd51175219d01e0f930dfcf0181604"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *missing-by-name* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "helper-read",
+    "side": "slice",
+    "kernel_sha256": "6af9b31af82f625d99a77b512647e3c2441f0446585d77bf0645bf7e9d584907",
+    "user_sha256": {
+      "helper-read.kl": "947c91c4de8837bd93a3decec87707a5b5cd51175219d01e0f930dfcf0181604"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *missing-by-name* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "macro-only",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "macro-only.kl": "3a09fa653cf3cdfc0ff4513c508a66ca279991cf906374ecab11a848508b128e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false\n",
+    "stderr": ""
+  },
+  {
+    "case": "macro-only",
+    "side": "slice",
+    "kernel_sha256": "2b54af086d7f05b1c3bdd20ebf824e9f012832dc863208fc901d109569f270f2",
+    "user_sha256": {
+      "macro-only.kl": "3a09fa653cf3cdfc0ff4513c508a66ca279991cf906374ecab11a848508b128e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "true\n",
+    "stderr": ""
+  },
+  {
+    "case": "metaeval",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "metaeval.kl": "8a49c57043a2eddca6208fb840854152de8c3fd88241c91f07c3ff481f418b8c"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "eval list: 42\neval define: 42\neval string: 42\n",
+    "stderr": ""
+  },
+  {
+    "case": "metaeval",
+    "side": "slice",
+    "kernel_sha256": "c9f59abd5404bb7dfe43f7dd7fdaaa3288eab26641722b546d135b4407fba29c",
+    "user_sha256": {
+      "metaeval.kl": "8a49c57043a2eddca6208fb840854152de8c3fd88241c91f07c3ff481f418b8c"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "eval list: 42\neval define: 42\neval string: 42\n",
+    "stderr": ""
+  },
+  {
+    "case": "prolog",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "prolog.kl": "a5f305a440494eee04f1dfb7f05e187b05ddef449f6cfd13c0f8ca2f80598f35"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "mary likes chocolate: true\n",
+    "stderr": ""
+  },
+  {
+    "case": "prolog",
+    "side": "slice",
+    "kernel_sha256": "cbf845a8fbc093585555179c5a5e2be50f2f42040760a8c5a1dfb765a8d3c1d9",
+    "user_sha256": {
+      "prolog.kl": "a5f305a440494eee04f1dfb7f05e187b05ddef449f6cfd13c0f8ca2f80598f35"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "mary likes chocolate: true\n",
+    "stderr": ""
+  },
+  {
+    "case": "read-data",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "read-data.kl": "68ba15e49f69a8c09d5c8d0671cb9a9e3ef01c406b16db06a383eafb04045b35"
+    },
+    "stdin_sha256": "f2ab8368ef4f35e1b3e33fdadebd8e11b4e6d1b56fe3cfe75b138db12fdc5eb9",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "[[[[fn service] web] [[fn port] 8080]] [[fn replicas] 3]]\n[[[[fn service] db] [[fn port] 5432]] [[fn replicas] 1]]\n[cons alpha [cons beta gamma]]\n[+ 1 [+ 2 3]]\n[let X 1 [let Y 2 X]]\n[append [cons a []] [cons b []]]\n\"a string\"\n[[fn inner] 7]\nforms: 8\nsum: 13532\nfrom string: [[[fn port] 80] [cons a [cons b []]]]\n",
+    "stderr": ""
+  },
+  {
+    "case": "read-data",
+    "side": "slice",
+    "kernel_sha256": "110aa1b0963046002b9e79cc04a5a2d987ae761be4980325e2fcf30f3012c233",
+    "user_sha256": {
+      "read-data.kl": "68ba15e49f69a8c09d5c8d0671cb9a9e3ef01c406b16db06a383eafb04045b35"
+    },
+    "stdin_sha256": "f2ab8368ef4f35e1b3e33fdadebd8e11b4e6d1b56fe3cfe75b138db12fdc5eb9",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "[[[[fn service] web] [[fn port] 8080]] [[fn replicas] 3]]\n[[[[fn service] db] [[fn port] 5432]] [[fn replicas] 1]]\n[cons alpha [cons beta gamma]]\n[+ 1 [+ 2 3]]\n[let X 1 [let Y 2 X]]\n[append [cons a []] [cons b []]]\n\"a string\"\n[[fn inner] 7]\nforms: 8\nsum: 13532\nfrom string: [[[fn port] 80] [cons a [cons b []]]]\n",
+    "stderr": ""
+  },
+  {
+    "case": "tables",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false 278\n",
+    "stderr": ""
+  },
+  {
+    "case": "tables",
+    "side": "slice",
+    "kernel_sha256": "e0966855a1c668b7bafccd0802c7c5b054f430b535de1f5c4dcf2f4477975edf",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "true 79\n",
+    "stderr": ""
+  }
+]

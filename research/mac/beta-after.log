@@ -1,0 +1,34 @@
+(fn yh.assoc-pair)
+(fn yh.some?)
+(fn yh.filter-list)
+(fn yh.union-list)
+(fn yh.remove-item)
+(fn yh.fvars)
+(fn yh.fvars-list)
+(fn yh.fresh-name)
+(fn yh.subst-range-fvars)
+(fn yh.subst-term)
+(fn yh.alpha-lookup)
+(fn yh.alpha-eq-env?)
+(fn yh.alpha-eq?)
+(fn yh.type?)
+(fn yh.type-of)
+(fn yh.range)
+(fn yh.checked)
+(fn yh.ref)
+(fn yh.compose)
+(fn yh.cong)
+(fn yh.abstract)
+(fn yh.step)
+(fn yh.matches)
+(fn yh.walk)
+(fn yh.replay)
+
+run time: 0.003921 secs
+false closed equation accepted = false
+true closed equation accepted = true
+"true closed equation accepted = true
+"
+
+run time: 0.00032199999999999937 secs
+loaded

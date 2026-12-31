@@ -23,6 +23,8 @@ KLambda/callgraph-*.shen
 .claude/worktrees/
 
 /KLambda/*/.sha256
-/KLambda/43.9/
 /.release-posix/
 /.release-windows/
+
+# Full local audit includes private tracking files.
+/research/original/tree.local.tar.gz

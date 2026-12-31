@@ -1,0 +1,182 @@
+[
+  {
+    "case": "exports-only",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "exports-only.kl": "2f86060b118cdc2b6914a74147e6e10b010a8545870520e29f196083bcdaf19e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "278\n",
+    "stderr": ""
+  },
+  {
+    "case": "exports-only",
+    "side": "slice",
+    "kernel_sha256": "90ef92216f140cebc8919b1f81800e67558b7965863fd50fe59d7dab3d51ef85",
+    "user_sha256": {
+      "exports-only.kl": "2f86060b118cdc2b6914a74147e6e10b010a8545870520e29f196083bcdaf19e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "278\n",
+    "stderr": ""
+  },
+  {
+    "case": "fib",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "fib.kl": "2a061c0dec8229e62b9e7f6accaea1c239b0263906afba56c315c7f10864a496"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "fib 20 = 6765\n",
+    "stderr": ""
+  },
+  {
+    "case": "fib",
+    "side": "slice",
+    "kernel_sha256": "90ef92216f140cebc8919b1f81800e67558b7965863fd50fe59d7dab3d51ef85",
+    "user_sha256": {
+      "fib.kl": "2a061c0dec8229e62b9e7f6accaea1c239b0263906afba56c315c7f10864a496"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "fib 20 = 6765\n",
+    "stderr": ""
+  },
+  {
+    "case": "hello",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "hello.kl": "a09b46467dbffb9a0d2d5e48453a4c60d193a4cb2b953655e10ce6c8ca6452cb"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "hello from shaken shen\n",
+    "stderr": ""
+  },
+  {
+    "case": "hello",
+    "side": "slice",
+    "kernel_sha256": "90ef92216f140cebc8919b1f81800e67558b7965863fd50fe59d7dab3d51ef85",
+    "user_sha256": {
+      "hello.kl": "a09b46467dbffb9a0d2d5e48453a4c60d193a4cb2b953655e10ce6c8ca6452cb"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": true,
+    "exit": 0,
+    "stdout": "hello from shaken shen\n",
+    "stderr": ""
+  },
+  {
+    "case": "macro-only",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "macro-only.kl": "3a09fa653cf3cdfc0ff4513c508a66ca279991cf906374ecab11a848508b128e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false\n",
+    "stderr": ""
+  },
+  {
+    "case": "macro-only",
+    "side": "slice",
+    "kernel_sha256": "90ef92216f140cebc8919b1f81800e67558b7965863fd50fe59d7dab3d51ef85",
+    "user_sha256": {
+      "macro-only.kl": "3a09fa653cf3cdfc0ff4513c508a66ca279991cf906374ecab11a848508b128e"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false\n",
+    "stderr": ""
+  },
+  {
+    "case": "symbolic",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "symbolic.kl": "d65406d5382451d1db6c07c0119343da059b6f3c8db70f89d1c0b4269f4a9003"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "[blue green blue]\n",
+    "stderr": ""
+  },
+  {
+    "case": "symbolic",
+    "side": "slice",
+    "kernel_sha256": "90ef92216f140cebc8919b1f81800e67558b7965863fd50fe59d7dab3d51ef85",
+    "user_sha256": {
+      "symbolic.kl": "d65406d5382451d1db6c07c0119343da059b6f3c8db70f89d1c0b4269f4a9003"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "[blue green blue]\n",
+    "stderr": ""
+  },
+  {
+    "case": "tables",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false 278\n",
+    "stderr": ""
+  },
+  {
+    "case": "tables",
+    "side": "slice",
+    "kernel_sha256": "90ef92216f140cebc8919b1f81800e67558b7965863fd50fe59d7dab3d51ef85",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "false 278\n",
+    "stderr": ""
+  }
+]

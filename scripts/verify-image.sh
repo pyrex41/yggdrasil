@@ -33,12 +33,14 @@ for file in special init-order-bad tla-election lib/tla lib/election; do
   cp sentinel "$file.kl"
 done
 for cli in ygg release; do
+  host=builtin
+  if [ "$cli" = release ]; then host=$YGGDRASIL_HOST; fi
   for mode in full slice; do
     set --
     if [ "$mode" = full ]; then set -- --no-shake; fi
     out="$cli-$mode-memory"
     mkdir "$out"
-    "./$cli" shake tla-election.shen "$out" --host builtin "$@"
+    "./$cli" shake tla-election.shen "$out" --host "$host" --kernel 43.7 "$@"
     for f in tla election tla-election; do test -s "$out/$f.kl"; done
     for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
       cmp "ygg-$mode-memory/$f" "$out/$f"
@@ -53,6 +55,15 @@ for cli in ygg release; do
   for file in special init-order-bad tla-election lib/tla lib/election; do
     cmp sentinel "$file.kl"
   done
+done
+# Independently exercise both modes on the embedded 43.9 kernel.
+for mode in full slice; do
+  set --
+  if [ "$mode" = full ]; then set -- --no-shake; fi
+  mkdir "embedded-$mode"
+  ./release shake tla-election.shen "embedded-$mode" --host builtin --kernel 43.9 "$@"
+  grep -Fx 'kernel-version=43.9' "embedded-$mode/yggdrasil.manifest.txt"
+  test -s "embedded-$mode/kernel.kl"
 done
 # Assert the reference used the original disk writer, even on a warm cache.
 cp sentinel fib.kl
@@ -102,8 +113,10 @@ for mode in slice full prune reads; do
 done
 # The bare and embedded launchers must agree on aliases and repeated flags.
 for cli in ygg release; do
+  host=builtin
+  if [ "$cli" = release ]; then host=$YGGDRASIL_HOST; fi
   mkdir "alias-$cli"
-  "./$cli" shake fib.shen "alias-$cli" -host=builtin -kernel=43.7 \
+  "./$cli" shake fib.shen "alias-$cli" -host="$host" -kernel=43.7 \
       -no-shake=T --no-shake=0 -typecheck=FALSE
   for f in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
     cmp "alias-$cli/$f" "slice/$f"

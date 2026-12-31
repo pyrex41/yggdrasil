@@ -1,0 +1,253 @@
+{
+  "fib": {
+    "full_bytes": 339680,
+    "ordinary_bytes": 19535,
+    "candidate_bytes": 152609,
+    "restored": 244,
+    "kept": 326,
+    "deleted": 413,
+    "boot_actions": 246,
+    "sha256": "4135932547fad5d4bdf085cb91953156d1710131cc58c61fe710c9a11ffea910",
+    "intermediate_bytes": 325441,
+    "unresolved_dynamic": [
+      [
+        "compile",
+        37517,
+        1
+      ],
+      [
+        "fn",
+        82111,
+        0
+      ],
+      [
+        "shen.custom-pattern-compiler",
+        9553,
+        1
+      ],
+      [
+        "shen.custom-pattern-compiler",
+        9554,
+        1
+      ],
+      [
+        "shen.custom-pattern-reducer",
+        9692,
+        1
+      ],
+      [
+        "shen.for-each",
+        34082,
+        1
+      ],
+      [
+        "shen.map-h",
+        34355,
+        1
+      ],
+      [
+        "shen.read-loop",
+        39558,
+        1
+      ],
+      [
+        "shen.source-form-expansion",
+        72177,
+        1
+      ],
+      [
+        "shen.source-macro-walk",
+        92841,
+        1
+      ],
+      [
+        "shen.source-macro-walk",
+        92919,
+        1
+      ],
+      [
+        "shen.vector->str",
+        90688,
+        1
+      ],
+      [
+        "shen.walk",
+        92987,
+        1
+      ],
+      [
+        "shen.walk",
+        93046,
+        1
+      ],
+      [
+        "thaw",
+        26593,
+        0
+      ]
+    ],
+    "lambda_registrations": [
+      "shen.tuple",
+      "shen.pvar",
+      "shen.dictionary",
+      "arity",
+      "assoc",
+      "boolean?",
+      "bound?",
+      "concat",
+      "cn",
+      "do",
+      "element?",
+      "empty?",
+      "explode",
+      "fn",
+      "gensym",
+      "get",
+      "=",
+      "hash",
+      "hdstr",
+      "integer?",
+      "length",
+      "map",
+      "not",
+      "prolog-memory",
+      "pr",
+      "put",
+      "reverse",
+      "symbol?",
+      "vector?",
+      "+",
+      "-",
+      "@s"
+    ],
+    "intermediate_sha256": "f50d5dcd64447c8239d08228678e0437943e9c16210d4b374157f65bb66167a9",
+    "witness_sha256": "58267dac0a5a9cbea853c90a1c2f2ea575539b2d7e889bb254973a6852ec0dac"
+  },
+  "symbolic": {
+    "full_bytes": 339680,
+    "ordinary_bytes": 19752,
+    "candidate_bytes": 152826,
+    "restored": 244,
+    "kept": 326,
+    "deleted": 413,
+    "boot_actions": 249,
+    "sha256": "70b846c356c06990744a90cd5bfc6d7f3616658b1d85982f6da92da0daf2e327",
+    "intermediate_bytes": 325658,
+    "unresolved_dynamic": [
+      [
+        "compile",
+        37517,
+        1
+      ],
+      [
+        "fn",
+        82111,
+        0
+      ],
+      [
+        "shen.custom-pattern-compiler",
+        9553,
+        1
+      ],
+      [
+        "shen.custom-pattern-compiler",
+        9554,
+        1
+      ],
+      [
+        "shen.custom-pattern-reducer",
+        9692,
+        1
+      ],
+      [
+        "shen.for-each",
+        34082,
+        1
+      ],
+      [
+        "shen.map-h",
+        34355,
+        1
+      ],
+      [
+        "shen.read-loop",
+        39558,
+        1
+      ],
+      [
+        "shen.source-form-expansion",
+        72177,
+        1
+      ],
+      [
+        "shen.source-macro-walk",
+        92841,
+        1
+      ],
+      [
+        "shen.source-macro-walk",
+        92919,
+        1
+      ],
+      [
+        "shen.vector->str",
+        90688,
+        1
+      ],
+      [
+        "shen.walk",
+        92987,
+        1
+      ],
+      [
+        "shen.walk",
+        93046,
+        1
+      ],
+      [
+        "thaw",
+        26593,
+        0
+      ]
+    ],
+    "lambda_registrations": [
+      "shen.tuple",
+      "shen.pvar",
+      "shen.dictionary",
+      "and",
+      "arity",
+      "assoc",
+      "boolean?",
+      "bound?",
+      "concat",
+      "cons",
+      "cons?",
+      "do",
+      "element?",
+      "empty?",
+      "explode",
+      "fn",
+      "gensym",
+      "get",
+      "=",
+      "hash",
+      "hd",
+      "hdstr",
+      "integer?",
+      "length",
+      "map",
+      "not",
+      "prolog-memory",
+      "pr",
+      "put",
+      "reverse",
+      "simple-error",
+      "symbol?",
+      "tl",
+      "vector?",
+      "@s"
+    ],
+    "intermediate_sha256": "e0d5a71942080977d8e9e21c195a2536b41dbb6e5b7a9fafc20bc2c7274f898a",
+    "witness_sha256": "58267dac0a5a9cbea853c90a1c2f2ea575539b2d7e889bb254973a6852ec0dac"
+  }
+}

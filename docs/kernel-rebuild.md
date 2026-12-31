@@ -16,7 +16,7 @@ Use Shen/Scheme 0.51 (bootstrap kernel 42.2) to compile release 43.7.
 
 ```sh
 out=$(mktemp -d)
-scripts/kernel-rebuild.sh \
+scripts/kernel-rebuild.sh --version 43.7 \
   --host /path/to/shen-scheme \
   --output "$out"
 for f in KLambda/43.7/*.kl; do cmp "$f" "$out/klambda/${f##*/}"; done
@@ -36,7 +36,7 @@ reason. The composer output is staged separately before compilation.
 
 ```sh
 out=$(mktemp -d)
-scripts/kernel-rebuild.sh \
+scripts/kernel-rebuild.sh --version 43.7 \
   --host /path/to/shen-scheme \
   --compose /path/to/shen-compose \
   --layer layers/common-kernel \

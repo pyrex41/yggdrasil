@@ -46,7 +46,7 @@ argpos(F, G, C)              G is a bare symbol argument to call C inside F
 datasym(F, G)                G appears inside a data literal in F (cons chains,
                              arity table, external-symbols, declare, *special*)
 usersym(S)                   S is any symbol in the user KL
-entry(S)                     S in *eval-entry-points*
+entry(S)                     S in ygg.*mode-entries*
 reads(N, V)                  toplevel form N evaluates (value V)
 writes(N, V)                 toplevel form N evaluates (set V _)
 readsIn(F, V)                defun F evaluates (value V)
@@ -135,17 +135,20 @@ synthesised initialiser, in source order.
 
 ```
 wantedGlobal(V)           :- reads(_, V).
+wantedGlobal(V)           :- possibleRead(_, V).
 writesVia(F, V)           :- defwrite(F, V).
 writesVia(F, V)           :- fcall(F, G), writesVia(G, V).
 topWrites(N, V)           :- formwrite(N, V).
 topWrites(N, V)           :- formcalls(N, G), writesVia(G, V).
 writtenBefore(N, V)       :- topWrites(M, V), succ(M, N), wantedGlobal(V).
 writtenBefore(N, V)       :- writtenBefore(M, V), succ(M, N).
-directWrittenBefore(N, V) :- writes(M, V), succ(M, N), wantedGlobal(V).
+directWrittenBefore(N, V) :- directWrite(M, V), succ(M, N), wantedGlobal(V).
 directWrittenBefore(N, V) :- directWrittenBefore(M, V), succ(M, N).
 covered(N, V)             :- writtenBefore(N, V).
 covered(N, V)             :- topWrites(N, V), wantedGlobal(V).
 readBeforeWrite(N, V)     :- reads(N, V), !covered(N, V), !portGlobal(V).
+weakRead(N, V)            :- possibleRead(N, V),
+                             !directWrittenBefore(N, V), !portGlobal(V).
 weakRead(N, V)            :- reads(N, V), covered(N, V),
                              !directWrittenBefore(N, V), !portGlobal(V).
 ```
@@ -184,7 +187,10 @@ nothing; it reports how the reads were discharged. None of the three
 widenings is precise -- a call *could* write `V` rather than does, nothing
 knows in which order a `do` runs or whether a freeze is thawed -- so a read
 only they cover is covered more weakly than one a literal earlier write
-covers. `weakRead` is exactly that set: `directWrittenBefore`, the relation
+covers. `possibleRead` also flags delayed reads and reads in directly
+mentioned user helpers. `directWrite` admits only unconditional literal
+assignments through strict sequencing and let bindings. The separate
+`writes` relation remains available to pruning and tracing. In particular, `directWrittenBefore`, the relation
 that decides `checked`, stays strictly-earlier and freeze-blind, and the
 manifest says `init-order=checked` when `weakRead` is empty and
 `init-order=checked-weak` when it is not. Measured today on
@@ -375,7 +381,7 @@ what keeps user defuns, the weaver's helpers and the synthesised
 call graph, so `reach` could not have derived them and a run entering them
 says nothing about the footprint. `initwrite` is the globals a kept
 **toplevel** form writes (stage 4's `writes`, computed by the same
-`ygg.io-writes` the init-order check's `directWrittenBefore` half uses);
+`ygg.io-writes` used by the trace check);
 `defunwrite` is the globals a
 kept **defun body** writes, which is what stops `uncoveredRead` from flagging
 every counter the kernel maintains at run time (`shen.*call*`, `shen.*infs*`,

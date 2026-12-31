@@ -1,0 +1,158 @@
+[
+  {
+    "case": "arithmetic",
+    "stock": "ok",
+    "strict": "checked",
+    "runs": [
+      {
+        "case": "arithmetic",
+        "side": "full",
+        "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+        "user_sha256": {
+          "arithmetic.kl": "d91bfe68c1bcd848845902e759b4c7b2139865ac04e90aab5153c5f80cce2a8d"
+        },
+        "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "eval_support": true,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 339680
+      },
+      {
+        "case": "arithmetic",
+        "side": "slice",
+        "kernel_sha256": "cb8934bd43920ee4b7d63332c833fede0d38a6cd81ad1ec14ee789c56b1d983d",
+        "user_sha256": {
+          "arithmetic.kl": "d91bfe68c1bcd848845902e759b4c7b2139865ac04e90aab5153c5f80cce2a8d"
+        },
+        "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "eval_support": false,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 19559
+      }
+    ]
+  },
+  {
+    "case": "dictionary",
+    "stock": "ok",
+    "strict": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+    "runs": [
+      {
+        "case": "dictionary",
+        "side": "full",
+        "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+        "user_sha256": {
+          "dictionary.kl": "3558214c2db3dadcd459cd5a924fbd3f30e294132377c73ed11c7e5ca827f0db"
+        },
+        "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "eval_support": true,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 339680
+      },
+      {
+        "case": "dictionary",
+        "side": "slice",
+        "kernel_sha256": "afa19d71de027bbe6a7f1b71c680cfccf71ad978585d5823d0d157d47c9e730e",
+        "user_sha256": {
+          "dictionary.kl": "3558214c2db3dadcd459cd5a924fbd3f30e294132377c73ed11c7e5ca827f0db"
+        },
+        "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "eval_support": false,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 19470
+      }
+    ]
+  },
+  {
+    "case": "input",
+    "stock": "ok",
+    "strict": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+    "runs": [
+      {
+        "case": "input",
+        "side": "full",
+        "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+        "user_sha256": {
+          "input.kl": "5d24f8d097c5a9184fa0b0b6f2d00194ec2b3a84dfb32ca38b998455f3226d77"
+        },
+        "stdin_sha256": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd",
+        "eval_support": true,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 339680
+      },
+      {
+        "case": "input",
+        "side": "slice",
+        "kernel_sha256": "d0262c33e7bdc87674c800dce5efda9adc97c32b23881ebd5a05d3b03b82fb10",
+        "user_sha256": {
+          "input.kl": "5d24f8d097c5a9184fa0b0b6f2d00194ec2b3a84dfb32ca38b998455f3226d77"
+        },
+        "stdin_sha256": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd",
+        "eval_support": false,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 19631
+      }
+    ]
+  },
+  {
+    "case": "list",
+    "stock": "ok",
+    "strict": "yggdrasil: unsupported application syntax or invalid deletion certificate",
+    "runs": [
+      {
+        "case": "list",
+        "side": "full",
+        "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+        "user_sha256": {
+          "list.kl": "5c65fcb4b06323d85015442c08fed2f1b6ac43ac89de32eb6fd73ccaf29caaf8"
+        },
+        "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "eval_support": true,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 339680
+      },
+      {
+        "case": "list",
+        "side": "slice",
+        "kernel_sha256": "ec3c8ee655853ca140de8c6c1971b4ca9ddfbfb12d2888b36c2575baef2d17df",
+        "user_sha256": {
+          "list.kl": "5c65fcb4b06323d85015442c08fed2f1b6ac43ac89de32eb6fd73ccaf29caaf8"
+        },
+        "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "eval_support": false,
+        "two_runs_identical": true,
+        "matches_expected_stdout": null,
+        "exit": 0,
+        "stdout": "ok",
+        "stderr": "",
+        "bytes": 19561
+      }
+    ]
+  }
+]

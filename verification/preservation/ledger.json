@@ -1,0 +1,521 @@
+{
+  "fib": {
+    "application": "2a061c0dec8229e62b9e7f6accaea1c239b0263906afba56c315c7f10864a496",
+    "candidate": "4135932547fad5d4bdf085cb91953156d1710131cc58c61fe710c9a11ffea910",
+    "dynamic": [
+      {
+        "arity": 1,
+        "callable": "V112",
+        "context": "(V112 V113)",
+        "definition": "compile",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          37517,
+          37528
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 0,
+        "callable": "V3280",
+        "context": "(V3280)",
+        "definition": "fn",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          82111,
+          82118
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "(W697 V695)",
+        "context": "((W697 V695) V696)",
+        "definition": "shen.custom-pattern-compiler",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "returned procedure",
+        "span": [
+          9553,
+          9571
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "W697",
+        "context": "(W697 V695)",
+        "definition": "shen.custom-pattern-compiler",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "local binding",
+        "span": [
+          9554,
+          9565
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "W699",
+        "context": "(W699 V698)",
+        "definition": "shen.custom-pattern-reducer",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "local binding",
+        "span": [
+          9692,
+          9703
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V4084",
+        "context": "(V4084 (hd V4085))",
+        "definition": "shen.for-each",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          34082,
+          34100
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V4089",
+        "context": "(V4089 (hd V4090))",
+        "definition": "shen.map-h",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          34355,
+          34373
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V2615",
+        "context": "(V2615 V2613)",
+        "definition": "shen.read-loop",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          39558,
+          39571
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "(tl V3160)",
+        "context": "((tl V3160) V3159)",
+        "definition": "shen.source-form-expansion",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "returned procedure",
+        "span": [
+          72177,
+          72195
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7225",
+        "context": "(V7225 (map (lambda Z7228 (shen.source-macro-walk V7225 Z7228 V7227)) V7226))",
+        "definition": "shen.source-macro-walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          92841,
+          92918
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7225",
+        "context": "(V7225 V7226)",
+        "definition": "shen.source-macro-walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          92919,
+          92932
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "(fn (<-address V7139 0))",
+        "context": "((fn (<-address V7139 0)) V7139)",
+        "definition": "shen.vector->str",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "returned procedure",
+        "span": [
+          90688,
+          90720
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7229",
+        "context": "(V7229 (map (lambda Z7231 (shen.walk V7229 Z7231)) V7230))",
+        "definition": "shen.walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          92987,
+          93045
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7229",
+        "context": "(V7229 V7230)",
+        "definition": "shen.walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          93046,
+          93059
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 0,
+        "callable": "V3830",
+        "context": "(V3830)",
+        "definition": "thaw",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          26593,
+          26600
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      }
+    ],
+    "full": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "intermediate": "f50d5dcd64447c8239d08228678e0437943e9c16210d4b374157f65bb66167a9",
+    "macro_literals": {
+      "macroexpand": [
+        92253
+      ],
+      "shen.initialise": [
+        94527,
+        101366
+      ]
+    },
+    "macro_restored": {
+      "deleted": 257,
+      "original_cycle_retained": true,
+      "sha256": "7b905904baa690aee0b7aea21ae151d7c77fda59cc0d3a51bee275d8491e3697",
+      "size": 229787,
+      "within_limit": false
+    },
+    "policy_additions": [
+      "+",
+      "-",
+      "=",
+      "cn",
+      "pr"
+    ],
+    "qualification": "UNKNOWN",
+    "size": 152609
+  },
+  "symbolic": {
+    "application": "d65406d5382451d1db6c07c0119343da059b6f3c8db70f89d1c0b4269f4a9003",
+    "candidate": "70b846c356c06990744a90cd5bfc6d7f3616658b1d85982f6da92da0daf2e327",
+    "dynamic": [
+      {
+        "arity": 1,
+        "callable": "V112",
+        "context": "(V112 V113)",
+        "definition": "compile",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          37517,
+          37528
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 0,
+        "callable": "V3280",
+        "context": "(V3280)",
+        "definition": "fn",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          82111,
+          82118
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "(W697 V695)",
+        "context": "((W697 V695) V696)",
+        "definition": "shen.custom-pattern-compiler",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "returned procedure",
+        "span": [
+          9553,
+          9571
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "W697",
+        "context": "(W697 V695)",
+        "definition": "shen.custom-pattern-compiler",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "local binding",
+        "span": [
+          9554,
+          9565
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "W699",
+        "context": "(W699 V698)",
+        "definition": "shen.custom-pattern-reducer",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "local binding",
+        "span": [
+          9692,
+          9703
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V4084",
+        "context": "(V4084 (hd V4085))",
+        "definition": "shen.for-each",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          34082,
+          34100
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V4089",
+        "context": "(V4089 (hd V4090))",
+        "definition": "shen.map-h",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          34355,
+          34373
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V2615",
+        "context": "(V2615 V2613)",
+        "definition": "shen.read-loop",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          39558,
+          39571
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "(tl V3160)",
+        "context": "((tl V3160) V3159)",
+        "definition": "shen.source-form-expansion",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "returned procedure",
+        "span": [
+          72177,
+          72195
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7225",
+        "context": "(V7225 (map (lambda Z7228 (shen.source-macro-walk V7225 Z7228 V7227)) V7226))",
+        "definition": "shen.source-macro-walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          92841,
+          92918
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7225",
+        "context": "(V7225 V7226)",
+        "definition": "shen.source-macro-walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          92919,
+          92932
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "(fn (<-address V7139 0))",
+        "context": "((fn (<-address V7139 0)) V7139)",
+        "definition": "shen.vector->str",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "returned procedure",
+        "span": [
+          90688,
+          90720
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7229",
+        "context": "(V7229 (map (lambda Z7231 (shen.walk V7229 Z7231)) V7230))",
+        "definition": "shen.walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          92987,
+          93045
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 1,
+        "callable": "V7229",
+        "context": "(V7229 V7230)",
+        "definition": "shen.walk",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          93046,
+          93059
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      },
+      {
+        "arity": 0,
+        "callable": "V3830",
+        "context": "(V3830)",
+        "definition": "thaw",
+        "failure": "unproved non-callable, arity and handler paths",
+        "origin": "parameter",
+        "span": [
+          26593,
+          26600
+        ],
+        "status": "UNKNOWN",
+        "targets": null,
+        "theorem": null
+      }
+    ],
+    "full": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "intermediate": "e0d5a71942080977d8e9e21c195a2536b41dbb6e5b7a9fafc20bc2c7274f898a",
+    "macro_literals": {
+      "macroexpand": [
+        92253
+      ],
+      "shen.initialise": [
+        94527,
+        101366
+      ]
+    },
+    "macro_restored": {
+      "deleted": 257,
+      "original_cycle_retained": true,
+      "sha256": "d5587a47dac4ccf4166712f6821136dff88537d9438a711181d6b5b6b422c7cc",
+      "size": 230004,
+      "within_limit": false
+    },
+    "policy_additions": [
+      "=",
+      "and",
+      "cons",
+      "cons?",
+      "hd",
+      "pr",
+      "simple-error",
+      "tl"
+    ],
+    "qualification": "UNKNOWN",
+    "size": 152826
+  }
+}

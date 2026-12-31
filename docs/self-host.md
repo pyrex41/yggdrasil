@@ -20,7 +20,7 @@ YGGDRASIL_HOST=/path/to/shen-jit scripts/self-host.sh
 
 The script performs the following checks.
 
-- Synchronizes the pinned 43.7 kernel and verifies its SHA-256 digest.
+- Synchronizes the pinned 43.9 kernel and verifies its SHA-256 digest.
 - Builds a fresh saved image, uses it to generate the release inputs
   and compares those to the checked-in files.
 - Builds a fresh Go executable for independent host comparisons.

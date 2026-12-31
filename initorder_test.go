@@ -307,3 +307,30 @@ func TestShakeFailReport(t *testing.T) {
 		t.Fatalf("init-order hint missing: %q", shakeFailHint(got))
 	}
 }
+
+func TestRecursiveHelperReadIsWeak(t *testing.T) {
+	host := checkHost(t)
+	dir := t.TempDir()
+	src := filepath.Join(dir, "mutual.shen")
+	const program = `(define probe-left X -> (probe-right X))
+(define probe-right
+  0 -> (value *late*)
+  X -> (probe-left (- X 1)))
+(output "~A~%" (probe-left 1))
+(set *late* 41)
+`
+	if err := os.WriteFile(src, []byte(program), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	if _, err := shake(src, out, host, "sub", true); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(out, "yggdrasil.manifest.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := manifestKey(t, string(data), "init-order"); got != "checked-weak" {
+		t.Fatalf("recursive helper read got %q", got)
+	}
+}

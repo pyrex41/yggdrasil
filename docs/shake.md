@@ -128,7 +128,13 @@ eval  eval-kl  load  tc  spy  track  step  it
 read  read-from-string  lineread  input  input+  bootstrap
 ```
 
-When the user KL mentions none of them, the shake takes the eval-free path. It
+Three additional names select untrimmed tables. `external` and
+`shen.external-symbols` can expose the export list. `*macros*` can expose
+the registry. These programs keep an eval-capable runtime even when the
+application never calls eval. A declared data reader that also mentions a
+table observer is refused to avoid silently enabling evaluation.
+
+When none of these names occurs, the shake takes the eval-free path. It
 drops the `*macros*` registration, drops the kernel's type-signature
 registrations (the `(set shen.*sigf* (shen.assoc-> ...))` init forms, which
 only the typechecker reads), and replaces `shen.f-error`'s interactive track
@@ -143,8 +149,8 @@ own; 42.2 writes the eta-wrappers as literals already.
 
 Detection is a syntactic membership test, so it over-approximates, and it
 over-approximates in the safe direction: a stray symbol named `eval` that is
-never applied keeps the whole machinery. A program that is wrongly called
-eval-capable is merely larger; the converse cannot happen.
+never applied keeps the whole machinery. Computed names can escape this scan. The ordinary shake warns about some
+such cases and may still produce a program that fails at run time.
 
 The size difference is the point. An eval-free program shakes to roughly 80 to
 100 kernel defuns, an eval-capable one to around 575. `tests/fib.shen` is 81
@@ -244,39 +250,37 @@ recognise, which is what makes every key below contract-safe to add.
 
 | key | meaning |
 |---|---|
-| `kernel-version=` | the vendored kernel the slice was shaken from, the stage-1 host's `(version)`: `43.4` or `43.7` (see [versions.md](versions.md)). Older manifests carry older strings; the CLI never reads it on `build` unless `--kernel` asks, and a port builder only warns about one it is not certified for |
+| `kernel-version=` | the vendored kernel the slice was shaken from, the stage-1 host's `(version)`: `43.7` or `43.9` (see [versions.md](versions.md)). Older manifests carry older strings; the CLI never reads it on `build` unless `--kernel` asks, and a port builder only warns about one it is not certified for |
 | `reaches=` / `cannot-reach=` | the artifact's effectful capabilities over `{eval, read, write, file, clock}`, derived from the emitted primitive set. `cannot-reach=eval` is a static, certifiable "this program can never evaluate code at run time" |
 | `needs-eval=` | whether `eval-kl` survived into the slice. The eval-strip and the capability report stay in lock-step because both read the same primitive set |
 | `init-order=` | `checked` or `checked-weak`, see below |
-| `computed-names=` | `none`, or a comma-separated list of the user defuns (or `top` for a file's toplevel forms) that contain an `intern`, or a `(value X)` / `(set X _)` whose `X` is not a literal symbol |
+| `computed-names=` | `none`, or a comma-separated list of the user defuns (or `top` for a file's toplevel forms) that contain an `intern`, a dynamic `fn` or `arity` query, or a `(value X)` / `(set X _)` whose `X` is not a literal symbol |
 | `pruned-init=` | how many toplevel forms the synthesised initialiser dropped as dead |
 | `read-data=true` | written only for a read-data shake (above): the reader is in the slice, `eval` is not, and a read that would evaluate raises a named error |
 | `shaken=false` | written only by `--no-shake`; its absence means the ordinary shaken slice |
 | `traced=true`, `trace-file=` | written only by `--trace` |
 
-`init-order` reports a check over the emitted boot sequence: the kernel's init
-forms, then the user files' toplevel forms in manifest order. Every form must
-read a global only after some form up to and including itself set it, or because
-the port supplies it (`*stinput*`, `*stoutput*`).
+`init-order` describes a static scan of the emitted boot sequence. It does
+not establish successful initialization.
 
-- **`checked`** means every such read had a literal, strictly earlier
-  `(set V _)` to point at.
-- **`checked-weak`** means at least one read was discharged only by an
-  over-approximation: the form calls a function whose body sets the global, or
-  the form sets it itself, or the `(set V _)` sits inside a `freeze` or
-  `lambda`. None of the three establishes that the write *does* happen before
-  the read, only that it could, so the check is weaker there and the manifest
-  says so.
+- **`checked`** means the scan found no weakly justified reads. A direct
+  writer is a literal assignment, possibly inside a strict `do` or `let`.
+- **`checked-weak`** includes conditional writes, writes in the same form,
+  writes through calls and potentially delayed reads lacking a direct prior
+  writer. The scan includes reads inside mentioned user helpers one level
+  deep. It cannot resolve arbitrary indirect calls or prove that a thunk runs.
 
 A program that violates the rule outright is refused with no artifacts written.
 The check runs before anything is written, which is what makes the Go driver's
 "missing or empty `kernel.kl` means failure" contract sound.
 
-`computed-names` only reports. The soundness argument for the whole shake is
-that a name the artifact can call occurs syntactically in the code, and `intern`
-plus a non-literal global name are the two things that break it. Neither is an
-eval entry point (a program that interns a name it never applies is perfectly
-safe), so the shake warns and records rather than refusing.
+For a nonliteral target of `fn` or `arity`, the ordinary exporter seeds all
+kernel definitions, keeps registration tables and disables initializer pruning.
+This includes variables obtained from the export list without interning.
+Strict extraction refuses unresolved targets. The remaining warnings about
+interning and computed globals are diagnostic. A clean scan cannot establish
+absence of reflection. Possible initialization reads follow user calls through
+recursive groups. A potential write does not count as a guaranteed setter.
 
 ## `--prune-init` and `port_reads`
 

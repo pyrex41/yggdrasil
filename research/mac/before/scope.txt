@@ -1,0 +1,15 @@
+branch refused yggdrasil: unsupported contract: requires init-order=checked
+dormant checked
+exports-only checked
+forced-read refused yggdrasil: unsupported contract: requires init-order=checked
+helper-read refused yggdrasil: unsupported contract: requires init-order=checked
+macro-only checked
+symbolic checked
+tables checked
+fib checked
+hello checked
+prolog refused yggdrasil: unsupported application syntax or invalid deletion certificate
+read-data refused yggdrasil: unsupported application syntax or invalid deletion certificate
+metaeval refused yggdrasil: unsupported application syntax or invalid deletion certificate
+computed-call refused yggdrasil: unsupported contract: requires computed-names=none
+escape checked

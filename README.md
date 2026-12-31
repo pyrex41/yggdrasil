@@ -1,8 +1,14 @@
 # Yggdrasil
 
+A program can list a function, ask for its arity and still fail to call it.
+[What Can a Shen Program See?](research/paper.pdf) follows that failure from
+a three-line observer to the kernel initializer. The [replay guide](research/README.md)
+includes the frozen sources, measured results and limits of the proofs.
+For checked deletion see the [strict manual](verification/strict.md).
+
 A tree-shaker for [Shen](https://shenlanguage.org). It takes a Shen program and
-the ShenOSKernel 43.7 kernel, computes the reachable subset of the kernel's 731
-functions, and emits that minimal slice as portable KLambda (`kernel.kl`,
+ShenOSKernel 43.9 by default, computes which functions to retain,
+and emits the slice as portable KLambda (`kernel.kl`,
 `<prog>.kl`, and `yggdrasil.manifest.txt`).
 
 Target ports (such as [shen-wasm](https://github.com/pyrex41/shen-wasm))
@@ -39,7 +45,7 @@ hosts:
 
 The CLI auto-detects sibling checkouts (`../shen-jit`, `../shen-wasm`,
 `../shen-scheme`) or `PATH`, or you can set `$YGGDRASIL_HOST` / `--host`. The host
-must run kernel 43.7. For shen-wasm, use
+selects the kernel. Use Shen/JIT 0.24 for 43.9 or a compatible 43.7 host. For shen-wasm, use
 `YGGDRASIL_HOST="tsx /path/to/shen-wasm/scripts/shen-wasm-cli.mjs"`, since its CLI
 needs `tsx`.
 
@@ -83,7 +89,7 @@ See [the optional Maude example](examples/maude/README.md) to rewrite an exporte
 
 ## Development
 
-The module includes the pinned ShenOSKernel 43.7 inputs and license.
+The module includes the pinned ShenOSKernel 43.9 and 43.7 inputs and licenses.
 Run `go install .` with Go 1.27 from a source checkout. Once Go dependencies
 are cached, no additional downloads are needed. See
 [docs/versions.md](docs/versions.md).

@@ -37,8 +37,8 @@ func writeProgram(t *testing.T, dir, name, body string) string {
 }
 
 // tests/tla-election.shen loads the tla.shen library and the election spec.
-// The shake must emit three user files in load order, stay eval-free (load
-// is an eval entry point, so a load left in the KL would flip it), and leave
+// The shake must emit three user files in load order, retain dynamic
+// dispatch support for tla.fun, and leave
 // no load form in the entry file's KL.
 func TestMultiFileLoadsAreHoisted(t *testing.T) {
 	host := checkHost(t)
@@ -55,8 +55,8 @@ func TestMultiFileLoadsAreHoisted(t *testing.T) {
 	if got := userLines(m); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("user= lines = %v, want %v (load order)", got, want)
 	}
-	if v := manifestKey(t, m, "needs-eval"); v != "false" {
-		t.Fatalf("needs-eval=%s: a hoisted load must not leave the program eval-capable", v)
+	if manifestKey(t, m, "needs-eval") != "true" || !strings.Contains(manifestKey(t, m, "computed-names"), "tla.fun") {
+		t.Fatalf("missing dynamic dispatch support for tla.fun: %s", m)
 	}
 	entry, err := os.ReadFile(filepath.Join(out, "tla-election.kl"))
 	if err != nil {

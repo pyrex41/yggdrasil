@@ -1,0 +1,59 @@
+tests/branch.shen work, Warshall, rules (ms) [0.13649999999998386, 205.91700000000003, 43.86300000000003]
+tests/computed-call.shen work, Warshall, rules (ms) [0.13499999999991297, 227.7345, 61.515499999999975]
+tests/dormant.shen work, Warshall, rules (ms) [2.9710000000000014, 663.3834999999999, 106.234]
+tests/fib.shen work, Warshall, rules (ms) [0.13799999999999923, 179.6315, 43.958]
+tests/metaeval.shen work, Warshall, rules (ms) [4.201499999999858, 746.3325, 76.66550000000005]
+tests/prolog.shen work, Warshall, rules (ms) [0.17300000000000648, 284.46799999999996, 67.18849999999998]
+tests/read-data.shen work, Warshall, rules (ms) [0.955499999999998, 189.909, 59.75799999999999]
+tests/tables.shen work, Warshall, rules (ms) [0.14049999999998786, 155.82449999999997, 39.75749999999999]
+registration unmodified false 278
+registration macros true 278
+registration exports false 79
+registration both true 79
+early results.json {'cases': 13, 'matching_successes': 6, 'matching_failures': 3, 'differences': 4, 'difference_cases': ['computed-call', 'exports-only', 'macro-only', 'tables']}
+early fixed-results.json {'cases': 13, 'matching_successes': 6, 'matching_failures': 3, 'differences': 4, 'difference_cases': ['computed-call', 'exports-only', 'macro-only', 'tables']}
+before
+ordinary-results.json {'cases': 13, 'matching_successes': 9, 'matching_failures': 3, 'differences': 1, 'difference_cases': ['computed-call']} matched failures ['branch', 'forced-read', 'helper-read']
+ordinary-fixed-results.json {'cases': 13, 'matching_successes': 9, 'matching_failures': 3, 'differences': 1, 'difference_cases': ['computed-call']} matched failures ['branch', 'forced-read', 'helper-read']
+paired.json {'cases': 6, 'matching_successes': 1, 'matching_failures': 2, 'differences': 3, 'difference_cases': ['reflected', 'published', 'arity']} matched failures ['shallow', 'deep']
+fixed.json {'cases': 6, 'matching_successes': 1, 'matching_failures': 2, 'differences': 3, 'difference_cases': ['reflected', 'published', 'arity']} matched failures ['shallow', 'deep']
+strict-results.json {'cases': 6, 'matching_successes': 6, 'matching_failures': 0, 'differences': 0, 'difference_cases': []} matched failures []
+strict-fixed-results.json {'cases': 6, 'matching_successes': 6, 'matching_failures': 0, 'differences': 0, 'difference_cases': []} matched failures []
+original refusals ['branch', 'computed-call', 'forced-read', 'helper-read', 'metaeval', 'prolog', 'read-data']
+separate {'escape': 'checked', 'symbolic': 'checked'}
+extra refusals ['reflected', 'published', 'control', 'arity', 'shallow', 'deep']
+after
+ordinary-results.json {'cases': 13, 'matching_successes': 10, 'matching_failures': 3, 'differences': 0, 'difference_cases': []} matched failures ['branch', 'forced-read', 'helper-read']
+ordinary-fixed-results.json {'cases': 13, 'matching_successes': 10, 'matching_failures': 3, 'differences': 0, 'difference_cases': []} matched failures ['branch', 'forced-read', 'helper-read']
+paired.json {'cases': 6, 'matching_successes': 4, 'matching_failures': 2, 'differences': 0, 'difference_cases': []} matched failures ['shallow', 'deep']
+fixed.json {'cases': 6, 'matching_successes': 4, 'matching_failures': 2, 'differences': 0, 'difference_cases': []} matched failures ['shallow', 'deep']
+strict-results.json {'cases': 6, 'matching_successes': 6, 'matching_failures': 0, 'differences': 0, 'difference_cases': []} matched failures []
+strict-fixed-results.json {'cases': 6, 'matching_successes': 6, 'matching_failures': 0, 'differences': 0, 'difference_cases': []} matched failures []
+original refusals ['branch', 'computed-call', 'forced-read', 'helper-read', 'metaeval', 'prolog', 'read-data']
+separate {'escape': 'refused', 'symbolic': 'checked'}
+extra refusals ['reflected', 'published', 'control', 'arity', 'shallow', 'deep']
+arithmetic checked stock ok [('full', 0, 'ok', ''), ('slice', 0, 'ok', '')]
+dictionary yggdrasil: unsupported application syntax or invalid deletion certificate stock ok [('full', 0, 'ok', ''), ('slice', 0, 'ok', '')]
+input yggdrasil: unsupported application syntax or invalid deletion certificate stock ok [('full', 0, 'ok', ''), ('slice', 0, 'ok', '')]
+list yggdrasil: unsupported application syntax or invalid deletion certificate stock ok [('full', 0, 'ok', ''), ('slice', 0, 'ok', '')]
+groups, processes, binaries 76 2280 41
+ordinary/build/fib/full 1374864 3.8288755 65b56cf5c637
+ordinary/build/fib/slice 607096 3.663521 f1d290d6285e
+ordinary/fixed/fib/full 1374864 3.7655835 65b56cf5c637
+ordinary/fixed/fib/slice 895464 3.572938 c0cf6abaddff
+strict/build/fib/full 1374864 3.7009165 65b56cf5c637
+strict/build/fib/slice 1367720 3.7686665 50eca043c502
+strict/fixed/fib/full 1374864 3.6390415 65b56cf5c637
+strict/fixed/fib/slice 1367720 3.930125 50eca043c502
+graph {'boot': 'full', 'error': 'full', 'names': 702, 'bytes': 329861, 'app_roots_only': 327} 2.89%
+graph {'boot': 'full', 'error': 'ordinary', 'names': 701, 'bytes': 329614, 'app_roots_only': 52} 2.96%
+graph {'boot': 'ordinary', 'error': 'full', 'names': 427, 'bytes': 164098, 'app_roots_only': 327} 51.69%
+graph {'boot': 'ordinary', 'error': 'ordinary', 'names': 413, 'bytes': 160076, 'app_roots_only': 52} 52.87%
+execution fib full False 0 1373492 fib 20 = 6765
+execution fib slice False 0 1356884 fib 20 = 6765
+execution symbolic full False 0 1373708 [blue green blue]
+execution symbolic slice False 0 1357100 [blue green blue]
+execution fib full True 0 1373492 fib 20 = 6765
+execution fib slice True 0 1356884 fib 20 = 6765
+execution symbolic full True 0 1373708 [blue green blue]
+execution symbolic slice True 0 1357100 [blue green blue]

@@ -1,0 +1,15 @@
+2026-12-30 isolated 467-file snapshot, audit.sha256, make equality-test study-delta model-audit exited 0
+congruence [[app [var f [fun ind ind]] [app [abs z ind [var z ind]] [var x ind]]] [app [var f [fun ind ind]] [var x ind]]] premises []
+Saved theorem _____ "ordered_literal_writes"
+Saved theorem _____ "intervening_read"
+Saved theorem _____ "stack_safe"
+Saved theorem _____ "boot_then_app"
+ok  	github.com/pyrex41/yggdrasil	17.644s
+HOL4: ordered deletion and lookup preservation for requests outside the deletion set. Dynamic lookup exclusion remains a premise.
+    closure_test.go:77: fib: 37 deleted, 329861 bytes remain
+HOL4: ordered deletion and lookup preservation for requests outside the deletion set. Dynamic lookup exclusion remains a premise.
+    closure_test.go:77: symbolic: 37 deleted, 329861 bytes remain
+--- PASS: TestClosureStudy (18.74s)
+--- PASS: TestDeadComponent (0.00s)
+ok  	github.com/pyrex41/yggdrasil	19.397s
+ok  	github.com/pyrex41/yggdrasil	15.925s

@@ -1,0 +1,60 @@
+{
+  "fib": {
+    "files": [
+      [
+        "yggdrasil.manifest",
+        686,
+        "315cdaf9a1acb5b84f5319157d62d3088d6ae413438886ad5fba4fd85e5e4040"
+      ],
+      [
+        "yggdrasil.manifest.txt",
+        1114,
+        "1e3387c6849c606aaf32f8c147d9b71d5098d91309a31cdbc3b07245dd834633"
+      ],
+      [
+        "kernel.kl",
+        339680,
+        "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62"
+      ],
+      [
+        "fib.kl",
+        157,
+        "2a061c0dec8229e62b9e7f6accaea1c239b0263906afba56c315c7f10864a496"
+      ]
+    ],
+    "profile": "43.9/JIT-0.24/closed-sequential-total-global-writes",
+    "actions": 397,
+    "writes": 7,
+    "candidates": [],
+    "saved_bytes": 0
+  },
+  "symbolic": {
+    "files": [
+      [
+        "yggdrasil.manifest",
+        698,
+        "fc1eb8f927a38c792fe8406c94ea60582018c8ef0bd4ba4624e27ac4ac487b47"
+      ],
+      [
+        "yggdrasil.manifest.txt",
+        1126,
+        "ee6eb9d1bbcbd43d7fb18e3a543e79fa03a6a5c10d282660664d6d6a83b66b6e"
+      ],
+      [
+        "kernel.kl",
+        339680,
+        "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62"
+      ],
+      [
+        "symbolic.kl",
+        306,
+        "d65406d5382451d1db6c07c0119343da059b6f3c8db70f89d1c0b4269f4a9003"
+      ]
+    ],
+    "profile": "43.9/JIT-0.24/closed-sequential-total-global-writes",
+    "actions": 397,
+    "writes": 7,
+    "candidates": [],
+    "saved_bytes": 0
+  }
+}

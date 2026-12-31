@@ -73,12 +73,12 @@ jobs:
           cd unpacked
           test -s LICENSE
           test -s generated/LICENSE-shen-go
-          test -s KLambda/43.7/LICENSE
+          test -s KLambda/43.9/LICENSE
           echo '(define twice X -> (+ X X))' >sample.shen
           ./yggdrasil shake sample.shen out --host builtin
           grep '(defun twice ' out/sample.kl
           test -s out/kernel.kl
-          grep '^kernel-version=43.7' out/yggdrasil.manifest.txt
+          grep '^kernel-version=43.9' out/yggdrasil.manifest.txt
           # A failed rewrite must not count old output as a fresh shake.
           rm out/sample.kl
           mkdir out/sample.kl

@@ -1,0 +1,54 @@
+[
+  {
+    "case": "unmodified",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "exit": 0,
+    "stdout": "false 278\n",
+    "stderr": ""
+  },
+  {
+    "case": "macros",
+    "kernel_sha256": "48a1e91951b88cf2ebe98f15ecbaf68e5f3b5c646bd59de362bc032177999e8b",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "exit": 0,
+    "stdout": "true 278\n",
+    "stderr": ""
+  },
+  {
+    "case": "exports",
+    "kernel_sha256": "6faa7b45315e9d70a79f199411f469c3ae30fe9a8c49f96d8d854557a91f8c18",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "exit": 0,
+    "stdout": "false 79\n",
+    "stderr": ""
+  },
+  {
+    "case": "both",
+    "kernel_sha256": "b18513cc0e7b1a77bb5fb0d3d1340281e424450f32d711e49bb860df1289577d",
+    "user_sha256": {
+      "tables.kl": "c7a67b09c16ec00460c6949762f0e212c75723d9cc73c2f1388c38e7e1cef5bc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "exit": 0,
+    "stdout": "true 79\n",
+    "stderr": ""
+  }
+]

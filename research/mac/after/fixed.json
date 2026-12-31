@@ -1,0 +1,182 @@
+[
+  {
+    "case": "reflected",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "reflected.kl": "095610466e7dbf1a37085b32f3591e0c4e3aa9721c53c1df12dc3af8a55ae144"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "case": "reflected",
+    "side": "slice",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "reflected.kl": "095610466e7dbf1a37085b32f3591e0c4e3aa9721c53c1df12dc3af8a55ae144"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  },
+  {
+    "case": "published",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "published.kl": "ededc61883e0e5c8e6b7ef376fa8b2d35dc3db424a6aacad84e512c89fbec977"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "true 1 6\n",
+    "stderr": ""
+  },
+  {
+    "case": "published",
+    "side": "slice",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "published.kl": "ededc61883e0e5c8e6b7ef376fa8b2d35dc3db424a6aacad84e512c89fbec977"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "true 1 6\n",
+    "stderr": ""
+  },
+  {
+    "case": "control",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "control.kl": "ac2f1e16a69f1523fe20eded2bab2fc23564ee909a54273fab7ae0ee0f418c52"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "true 1 6\n",
+    "stderr": ""
+  },
+  {
+    "case": "control",
+    "side": "slice",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "control.kl": "ac2f1e16a69f1523fe20eded2bab2fc23564ee909a54273fab7ae0ee0f418c52"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "true 1 6\n",
+    "stderr": ""
+  },
+  {
+    "case": "arity",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "arity.kl": "95378557a7ed8283e2d6906ba5715a342152bec90c61275c853ac4eab0fe2460"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
+    "case": "arity",
+    "side": "slice",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "arity.kl": "95378557a7ed8283e2d6906ba5715a342152bec90c61275c853ac4eab0fe2460"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  },
+  {
+    "case": "shallow",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "shallow.kl": "c8adeba0d3153da52b136591fe87701247dda2f999b52c7af7cc543e053ee690"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *cfg* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "shallow",
+    "side": "slice",
+    "kernel_sha256": "a9d117f3eebd565db6a0343906082a1060dcd2adeac940659b3a4546e5962a88",
+    "user_sha256": {
+      "shallow.kl": "c8adeba0d3153da52b136591fe87701247dda2f999b52c7af7cc543e053ee690"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *cfg* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "deep",
+    "side": "full",
+    "kernel_sha256": "1df90740204a5bba9bd63557b6b615d15558ab7ca3abe8594f292f901843ac62",
+    "user_sha256": {
+      "deep.kl": "6743010572bc227a307dd609150bc030a57485c5ba52a836b5c7d777145087fc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *cfg* has no value\n  in probe.run\n"
+  },
+  {
+    "case": "deep",
+    "side": "slice",
+    "kernel_sha256": "a9d117f3eebd565db6a0343906082a1060dcd2adeac940659b3a4546e5962a88",
+    "user_sha256": {
+      "deep.kl": "6743010572bc227a307dd609150bc030a57485c5ba52a836b5c7d777145087fc"
+    },
+    "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eval_support": true,
+    "two_runs_identical": true,
+    "matches_expected_stdout": null,
+    "exit": 1,
+    "stdout": "",
+    "stderr": "shen-jit: uncaught error: *cfg* has no value\n  in probe.run\n"
+  }
+]
