@@ -65,11 +65,11 @@ it pulls in.
    number])` for a function of the program. They are dropped. Written as
    `(declare f (number --> number))` the type is a call, which fails in full
    Shen too.
-7. **Assignments**: `(set *name* Expression)` as a whole top-level form, and
-   `(value *name*)` anywhere. The name is written out. It is not a function's,
-   a global the kernel or a port uses, or anything starting `shen`. A name may
-   be assigned again, in source order. Reading a name that nothing assigns
-   is refused too, so no accepted program stops for want of a value.
+7. **Assignments**: `(set *name* Expression)` and `(value *name*)`, anywhere.
+   The name is written out. It is not a function's, a global the kernel or a
+   port uses, or anything starting `shen`. Each name needs an assignment that
+   is a whole top-level form, before any expression that can lead to a read of
+   it. So no accepted program stops for want of a value.
 
 Rule 4 is what makes rule 3 safe. Full Shen treats a symbol in call position
 as a function name. With no way to create a symbol at run time, and no
@@ -83,7 +83,8 @@ So every function the binary can call is named in its code.
 | `eval`, `load`, `tc`, `read`, `input`, `lineread` | needs the compiler at run time | parse bytes |
 | `intern`, `concat`, `gensym`, computed `fn` | makes names at run time | a `cond` over known names |
 | a bare function name, `(map inc L)` | a lookup by name | `(map (fn inc) L)` |
-| `set` inside a function or expression, `put`, `get` | state that changes as functions run | pass state as arguments |
+| a global assigned only inside functions | it may be read before it is set | assign it at the top level first |
+| `put`, `get` | keep a dictionary, which is a vector | an association list in a global |
 | `value` of a computed name | a lookup by name | a `cond` over known names |
 | vectors, tuples, dictionaries | mutable, and their printer looks up functions by name | lists |
 | Prolog, and macros expected at run time | need the environment | the ordinary shake |
@@ -97,6 +98,11 @@ So every function the binary can call is named in its code.
 - **Printing or comparing a procedure** cannot be refused without types. What
   it gives depends on the port and can change between runs (shen-go prints an
   address), so it is outside the guarantee.
+- **Order of arguments** is the port's choice, and assignments can make it
+  visible, as input and output already could. shen-go and Shen/JIT both go left
+  to right.
+- **`hash` values** depend on the port. Stock Shen/JIT replaces the kernel's
+  `hash`, and a slice built for it does not. Use them as keys, not as output.
 - **Output from a macro** while it expands appears when the program is built.
 - **Error text** produced by a port's own primitives, and exhaustion of
   memory or stack, are outside the guarantee.
@@ -123,13 +129,13 @@ runs. Selection is one worklist traversal.
 The rules are in [checker/closed.shen](../checker/closed.shen) and the tests in
 `closed_test.go`. These are finite observations, not a proof.
 
-- **Verdicts**: 7 of the 28 programs in `tests/` are accepted: `fib`, `hello`,
-  `init-order-ok`, `joy-sum`, `partial`, `stdin-sum` and `typed-unsigned`. The other 21 are
+- **Verdicts**: 8 of the 28 programs in `tests/` are accepted: `fib`, `hello`,
+  `init-order-ok`, `joy-sum`, `parity`, `partial`, `stdin-sum` and `typed-unsigned`. The other 20 are
   refused. `tests/closed/` has accepted programs and a small program for each
   kind of refusal, each stating the verdict it expects.
 - **Execution**: [closed-ports.py](../scripts/closed-ports.py) builds each
   accepted program with the slice and with the whole kernel, on shen-go and on
-  Shen/JIT, and also loads the source in stock Shen/JIT. All 20
+  Shen/JIT, and also loads the source in stock Shen/JIT. All 22
   agree on output and on success or failure, apart from the tracking prompt.
 - **Size**: `fib` needs 16 kernel functions, 1.8 KB of KLambda, against 19.5 KB
   from the ordinary shake. The executable is 0.4 MB on Shen/JIT (1.4 MB with the

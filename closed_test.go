@@ -68,6 +68,7 @@ func TestClosedRules(t *testing.T) {
 		{"eval-kl", `(eval-kl 0)`, "REFUSED top: primitive: eval-kl"},
 		{"eval", `(eval 0)`, "REFUSED top: kernel: eval"},
 		{"computed set", `(set (hd ()) 1)`, "REFUSED top: global: set"},
+		{"computed inner set", `(set a 1) (defun f (X) (set (hd X) 1))`, "REFUSED f: global: set"},
 		{"computed value", `(value (hd ()))`, "REFUSED top: global: value"},
 		{"constant write", `(set *hush* true)`, "REFUSED top: global: *hush*"},
 		{"unknown", `(nowhere 1)`, "REFUSED top: unknown: nowhere"},
@@ -89,10 +90,19 @@ func TestClosedRules(t *testing.T) {
 		{"read early in a function", `(defun f () (value a)) (defun g () (f)) (g) (set a 1)`, "REFUSED top: read-before-assignment: a"},
 		{"read early after a good call", `(defun f () 1) (set b (f)) (defun g () (value a)) (g) (set a 1)`, "REFUSED top: read-before-assignment: a"},
 		{"call early in an assignment", `(set a (f)) (defun f () 1)`, "REFUSED top: called-before-definition: f"},
-		{"never assigned", `(defun f () (value a))`, "REFUSED f: global: a"},
-		{"assignment in a function", `(set a 1) (defun f (X) (set a X))`, "REFUSED f: global: a"},
-		{"assignment in an expression", `(set a 1) (if true (set a 2) 3)`, "REFUSED top: global: a"},
-		{"assignment in an assignment", `(set a (set b 1))`, "REFUSED top: global: b"},
+		{"never assigned", `(defun f () (value a))`, "REFUSED f: not-assigned-at-top: a"},
+		{"assignment in a function", `(set a 1) (defun f (X) (set a X)) (f 2)`, ""},
+		{"assignment in an expression", `(set a 1) (if true (set a 2) 3)`, ""},
+		{"assignment in a closure", `(set a 1) ((lambda X (set a (+ X (value a)))) 2)`, ""},
+		{"function result assigned", `(set a 1) (defun f (X) (set a (lambda Y X))) ((f 1) 2)`, ""},
+		{"only assigned in a function", `(defun f () (set a 1)) (f) (value a)`, "REFUSED f: not-assigned-at-top: a"},
+		{"assigned in a function first", `(defun f () (set a 1)) (f) (value a) (set a 2)`, "REFUSED top: read-before-assignment: a"},
+		{"early read in an inner assignment", `(set b 1) (defun f () (set b (value a))) (f) (set a 2)`, "REFUSED top: read-before-assignment: a"},
+		{"local assigned", `(set X 1) (defun f (X) (set X 2))`, "REFUSED f: global: X"},
+		{"function name in an inner assignment", `(set a 1) (defun f () (set a reverse))`, "REFUSED f: name-as-value: reverse"},
+		{"kernel global in a function", `(defun f () (set *hush* true))`, "REFUSED f: global: *hush*"},
+		{"inner set of three", `(set a 1) (defun f () (set a 1 2))`, "REFUSED f: global: a"},
+		{"assignment in an assignment", `(set a (set b 1))`, "REFUSED top: not-assigned-at-top: b"},
 		{"local of the same name", `(set X 1) (defun f (X) (value X))`, "REFUSED f: global: X"},
 		{"computed name of an own global", `(set a 1) (value (hd (cons a ())))`, "REFUSED top: global: value"},
 		{"function name assigned", `(defun f (X) X) (set f 1)`, "REFUSED top: global: f"},
@@ -105,7 +115,7 @@ func TestClosedRules(t *testing.T) {
 		{"number assigned", `(set 1 2)`, "REFUSED top: global: 1"},
 		{"string assigned", `(set "a" 2)`, "REFUSED top: global"},
 		{"true assigned", `(set true 2)`, "REFUSED top: global: true"},
-		{"short set", `(set a)`, "REFUSED top: global: a"},
+		{"short set", `(set a)`, "REFUSED top: not-assigned-at-top: a"},
 
 		{"number defined", `(defun 3 (X) X)`, "REFUSED 3: redefines: 3"},
 		{"string defined", `(defun "f" (X) X)`, "REFUSED \"f\": redefines"},
@@ -196,7 +206,7 @@ func TestClosedCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accepted := strings.Fields("fib hello init-order-ok joy-sum partial stdin-sum typed-unsigned")
+	accepted := strings.Fields("fib hello init-order-ok joy-sum parity partial stdin-sum typed-unsigned")
 	files, err := filepath.Glob("tests/*.shen")
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +339,7 @@ func TestClosedRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, prog := range strings.Fields("fib hello init-order-ok joy-sum partial stdin-sum closed/accept-globals closed/accept-signature closed/accept-higher-order closed/accept-symbols closed/accept-failure closed/accept-printing closed/accept-many-clauses closed/accept-library closed/accept-errors closed/accept-numbers closed/accept-backtrack closed/accept-where-str") {
+	for _, prog := range strings.Fields("fib hello init-order-ok joy-sum parity partial stdin-sum closed/accept-globals closed/accept-state closed/accept-signature closed/accept-higher-order closed/accept-symbols closed/accept-failure closed/accept-printing closed/accept-many-clauses closed/accept-library closed/accept-errors closed/accept-numbers closed/accept-backtrack closed/accept-where-str") {
 		t.Run(prog, func(t *testing.T) {
 			t.Parallel()
 			out := t.TempDir()

@@ -1,7 +1,6 @@
-\\ expect: bump: global: counter
-(set counter 1)
+\\ expect: start: not-assigned-at-top: *counter*
+(define start
+  -> (set *counter* 1))
 
-(define bump
-  -> (set counter (+ 1 (value counter))))
-
-(output "~A~%" (bump))
+(start)
+(output "~A~%" (value *counter*))

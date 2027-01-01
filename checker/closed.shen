@@ -131,6 +131,18 @@
   _ "" -> false
   A B -> (if (= (pos A 0) (pos B 0)) (yk.starts? (tlstr A) (tlstr B)) false))
 
+\\ Why a global is refused: nothing but its missing assignment, or its name.
+(define yk.global-rule
+  G Env C -> global where (or (cons? G) (yk.member G Env))
+  G _ C -> (if (and (= none (yk.kind (yk.get G (yk.globals C))))
+                    (if (yk.function? G C) false (yk.plain? G)))
+               not-assigned-at-top
+               global))
+
+(define yk.writable?
+  G Env C -> (and (if (or (cons? G) (yk.member G Env)) false true)
+                  (yk.own-global? G C)))
+
 \\ A local variable can share a global's name. Then the name is computed.
 (define yk.readable?
   G Env C -> (and (if (or (cons? G) (yk.member G Env)) false true)
@@ -170,8 +182,9 @@
                         where (if (or (cons? F) (yk.member F Env)) false
                                   (if (yk.function? F C) false true))
   [value G] Env _ C Acc -> Acc where (yk.readable? G Env C)
-  [value G] Env W _ Acc -> [[W global (if (cons? G) value G)] | Acc]
-  [set G | _] _ W _ Acc -> [[W global (if (cons? G) set G)] | Acc]
+  [value G] Env W C Acc -> [[W (yk.global-rule G Env C) (if (cons? G) value G)] | Acc]
+  [set G X] Env W C Acc -> (yk.expr X Env W C Acc) where (yk.writable? G Env C)
+  [set G | _] Env W C Acc -> [[W (yk.global-rule G Env C) (if (cons? G) set G)] | Acc]
   [F | As] Env W C Acc -> (yk.args As Env W C (yk.named F As W C Acc))
   X Env _ _ Acc -> Acc where (yk.member X Env)
   X _ W C Acc -> [[W name-as-value X] | Acc] where (yk.function? X C)
@@ -267,12 +280,13 @@
   [[declare F Type] | T] Seen Typed Done C Acc ->
     (yk.program T Seen (yk.put [F] Typed) Done C Acc)
     where (yk.signature? F Type Typed C)
-  \\ An assignment is allowed only here, as a whole form. Its name is assigned
-  \\ after its expression runs.
+  \\ A program's own globals are those it assigns here, as a whole form. Only
+  \\ such an assignment makes a name safe to read, after its expression runs.
+  \\ Assignments elsewhere may or may not happen.
   [[set G X] | T] Seen Typed Done C Acc ->
     (let Found (yk.top X Seen Done C Acc)
       (yk.program T (yk.put [G] Seen) Typed Done C Found))
-    where (and (if (cons? G) false true) (yk.own-global? G C))
+    where (yk.writable? G [] C)
   [X | T] Seen Typed Done C Acc ->
     (yk.program T Seen Typed Done C (yk.top X Seen Done C Acc)))
 
