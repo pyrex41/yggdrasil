@@ -1,7 +1,7 @@
 # Spec: the closed profile
 
 **Status**: experimental (January 2027, kernel 43.9). The guarantee below is
-tested, not proved.
+tested and argued on paper, not machine-checked.
 **In one line**: compile a pure Shen program to a small binary that contains
 no Shen environment, or refuse and say why.
 
@@ -19,7 +19,8 @@ compiles it.
 
 ## Contract
 
-**Guarantee (goal, unproved).** If a program is accepted, its binary and the
+**Guarantee (argued in the [paper](../research/closed-profile/paper.pdf), not
+machine-checked).** If a program is accepted, its binary and the
 same program under full Shen on the same port (the kernel alone, without
 libraries or port extensions) read the same input bytes and
 write the same output bytes, and both finish normally, both fail, or both run
@@ -92,10 +93,12 @@ So every function the binary can call is named in its code.
 
 ## Known differences
 
-- **Pattern-match failure** raises a plain error. When the source is loaded,
-  full Shen's handler first prints a prompt to track the function and reads the
-  answer from standard input, even if the program catches the error.
-- **Printing or comparing a procedure** cannot be refused without types. What
+- **Pattern-match failure** raises a plain error. Full Shen's handler first
+  prints a prompt to track the function and reads the answer from standard
+  input, even if the program catches the error. In a compiled program this
+  happens only for a failure inside a kernel function, such as `(map F 5)`.
+  When the source is loaded it happens for the program's own functions too.
+- **Printing or comparing a procedure**, stream or error object cannot be refused without types. What
   it gives depends on the port and can change between runs (shen-go prints an
   address), so it is outside the guarantee.
 - **Order of arguments** is the port's choice, and assignments can make it
@@ -156,6 +159,7 @@ its definition, a reserved name, and a macro used before it is defined.
    and failure, with input supplied where it is read.~~ Done, on Linux x86-64.
 3. ~~Extraction time is measured against program size.~~ Done.
 4. The guarantee is stated and proved for the KLambda subset above, with the
-   port and build host listed as trusted.
+   port and build host listed as trusted. Stated and argued in the
+   [paper](../research/closed-profile/paper.pdf). A machine-checked proof is open.
 
 **Next, in order**: immutable tuples, multiple files. Each is added only with its own rule, fixtures and proof.

@@ -88,6 +88,9 @@ yggdrasil facts tests/fib.shen facts-out/
 yggdrasil kernels
 ```
 
+[Shen Programs Without Shen](research/closed-profile/paper.pdf) explains the
+closed profile and what it guarantees.
+
 Compare Shen source and exported KLambda in [four THORN launch configurations](examples/thorn/README.md).
 
 See [the optional Maude example](examples/maude/README.md) to rewrite an exported conditional and check both versions with Shen/JIT.
