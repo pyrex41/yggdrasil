@@ -1,0 +1,11 @@
+\\ expect: ACCEPTED
+(defmacro tw [twice X] -> [* 2 X])
+(define add X Y -> (+ X Y))
+(define all L -> (append (map (add 1) L) (map (fn sq) (map (/. X (twice X)) L))))
+(define sq X -> (* X X))
+(define ap F X -> (F X))
+(define rest-of (@s "a" S) -> S)
+(define safe X -> (trap-error (hd X) (/. E (error-to-string E))))
+(output "~A ~S ~A ~A~%" (all [1 2 3]) (rest-of "abc") (ap (/. X (- X 1)) 3) (safe [7]))
+(define both F -> (F 1 2))
+(output "~A~%" (both (/. X Y (+ X Y))))

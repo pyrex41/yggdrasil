@@ -73,6 +73,10 @@ yggdrasil shake tests/fib.shen out/
 # Typecheck under (tc +) before shaking
 yggdrasil shake tests/typed-ok.shen out/ --typecheck
 
+# Ask whether a program is pure enough to need no Shen environment
+# (docs/closed-profile.md). Says why if not, and builds nothing
+yggdrasil check --closed tests/fib.shen
+
 # Explain why a kernel function is in the slice
 yggdrasil why tests/fib.shen shen.cons?
 

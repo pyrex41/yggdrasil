@@ -1,0 +1,64 @@
+(defun yk.member (V104 V105) (cond ((= () V105) false) ((and (cons? V105) (= V104 (hd V105))) true) ((cons? V105) (yk.member V104 (tl V105))) (true (simple-error "partial function yk.member"))))
+
+(defun yk.row (V113 V114) (cond ((= () V114) ()) ((and (cons? V114) (and (cons? (hd V114)) (= V113 (hd (hd V114))))) (hd V114)) ((cons? V114) (yk.row V113 (tl V114))) (true (simple-error "partial function yk.row"))))
+
+(defun yk.join (V115 V116) (cond ((= () V115) V116) ((cons? V115) (cons (hd V115) (yk.join (tl V115) V116))) (true (simple-error "partial function yk.join"))))
+
+(defun yk.turn (V117 V118) (cond ((= () V117) V118) ((cons? V117) (yk.turn (tl V117) (cons (hd V117) V118))) (true (simple-error "partial function yk.turn"))))
+
+(defun yk.size (V121 V122) (cond ((= () V121) V122) ((cons? V121) (yk.size (tl V121) (+ V122 1))) (true (simple-error "partial function yk.size"))))
+
+(defun yk.own (V131) (cond ((and (cons? V131) (and (cons? (tl V131)) (and (cons? (tl (tl V131))) (and (cons? (tl (tl (tl V131)))) (and (cons? (tl (tl (tl (tl V131))))) (= () (tl (tl (tl (tl (tl V131))))))))))) (hd V131)) (true (simple-error "partial function yk.own"))))
+
+(defun yk.prims (V140) (cond ((and (cons? V140) (and (cons? (tl V140)) (and (cons? (tl (tl V140))) (and (cons? (tl (tl (tl V140)))) (and (cons? (tl (tl (tl (tl V140))))) (= () (tl (tl (tl (tl (tl V140))))))))))) (hd (tl V140))) (true (simple-error "partial function yk.prims"))))
+
+(defun yk.rows (V149) (cond ((and (cons? V149) (and (cons? (tl V149)) (and (cons? (tl (tl V149))) (and (cons? (tl (tl (tl V149)))) (and (cons? (tl (tl (tl (tl V149))))) (= () (tl (tl (tl (tl (tl V149))))))))))) (hd (tl (tl V149)))) (true (simple-error "partial function yk.rows"))))
+
+(defun yk.banned (V158) (cond ((and (cons? V158) (and (cons? (tl V158)) (and (cons? (tl (tl V158))) (and (cons? (tl (tl (tl V158)))) (and (cons? (tl (tl (tl (tl V158))))) (= () (tl (tl (tl (tl (tl V158))))))))))) (hd (tl (tl (tl V158))))) (true (simple-error "partial function yk.banned"))))
+
+(defun yk.constants (V167) (cond ((and (cons? V167) (and (cons? (tl V167)) (and (cons? (tl (tl V167))) (and (cons? (tl (tl (tl V167)))) (and (cons? (tl (tl (tl (tl V167))))) (= () (tl (tl (tl (tl (tl V167))))))))))) (hd (tl (tl (tl (tl V167)))))) (true (simple-error "partial function yk.constants"))))
+
+(defun yk.row? (V168 V169) (cons? (yk.row V168 V169)))
+
+(defun yk.form? (V170) (yk.member V170 (cons defun (cons lambda (cons let (cons if (cons cond (cons and (cons or (cons freeze (cons thaw (cons trap-error ()))))))))))))
+
+(defun yk.function? (V171 V172) (or (yk.form? V171) (or (yk.member V171 (yk.banned V172)) (or (yk.row? V171 (yk.own V172)) (or (yk.row? V171 (yk.prims V172)) (yk.row? V171 (yk.rows V172)))))))
+
+(defun yk.expr (V196 V197 V198 V199 V200) (cond ((and (cons? V196) (or (cons? (hd V196)) (yk.member (hd V196) V197))) (yk.value-call (hd V196) (tl V196) V197 V198 V199 V200)) ((and (cons? V196) (and (= lambda (hd V196)) (and (cons? (tl V196)) (and (cons? (tl (tl V196))) (= () (tl (tl (tl V196)))))))) (yk.expr (hd (tl (tl V196))) (cons (hd (tl V196)) V197) V198 V199 (yk.binder (hd (tl V196)) V198 V199 V200))) ((and (cons? V196) (and (= let (hd V196)) (and (cons? (tl V196)) (and (cons? (tl (tl V196))) (and (cons? (tl (tl (tl V196)))) (= () (tl (tl (tl (tl V196)))))))))) (yk.expr (hd (tl (tl (tl V196)))) (cons (hd (tl V196)) V197) V198 V199 (yk.expr (hd (tl (tl V196))) V197 V198 V199 (yk.binder (hd (tl V196)) V198 V199 V200)))) ((and (cons? V196) (= cond (hd V196))) (yk.cases (tl V196) V197 V198 V199 V200)) ((and (cons? V196) (and (= if (hd V196)) (and (cons? (tl V196)) (and (cons? (tl (tl V196))) (and (cons? (tl (tl (tl V196)))) (= () (tl (tl (tl (tl V196)))))))))) (yk.args (tl V196) V197 V198 V199 V200)) ((and (cons? V196) (and (= and (hd V196)) (and (cons? (tl V196)) (and (cons? (tl (tl V196))) (= () (tl (tl (tl V196)))))))) (yk.args (tl V196) V197 V198 V199 V200)) ((and (cons? V196) (and (= or (hd V196)) (and (cons? (tl V196)) (and (cons? (tl (tl V196))) (= () (tl (tl (tl V196)))))))) (yk.args (tl V196) V197 V198 V199 V200)) ((and (cons? V196) (and (= trap-error (hd V196)) (and (cons? (tl V196)) (and (cons? (tl (tl V196))) (= () (tl (tl (tl V196)))))))) (yk.args (tl V196) V197 V198 V199 V200)) ((and (cons? V196) (and (= freeze (hd V196)) (and (cons? (tl V196)) (= () (tl (tl V196)))))) (yk.expr (hd (tl V196)) V197 V198 V199 V200)) ((and (cons? V196) (and (= thaw (hd V196)) (and (cons? (tl V196)) (= () (tl (tl V196)))))) (yk.expr (hd (tl V196)) V197 V198 V199 V200)) ((and (cons? V196) (and (= shen.f-error (hd V196)) (and (cons? (tl V196)) (and (= () (tl (tl V196))) (if (cons? (hd (tl V196))) false true))))) (cons (cons V198 (cons call (cons shen.f-error ()))) V200)) ((and (cons? V196) (and (= fn (hd V196)) (and (cons? (tl V196)) (and (= () (tl (tl V196))) (if (or (cons? (hd (tl V196))) (yk.member (hd (tl V196)) V197)) false (if (yk.function? (hd (tl V196)) V199) false true)))))) (cons (cons V198 (cons unknown (tl V196))) V200)) ((and (cons? V196) (and (= value (hd V196)) (and (cons? (tl V196)) (and (= () (tl (tl V196))) (yk.member (hd (tl V196)) (yk.constants V199)))))) V200) ((and (cons? V196) (and (= value (hd V196)) (and (cons? (tl V196)) (= () (tl (tl V196)))))) (cons (cons V198 (cons global (cons (if (cons? (hd (tl V196))) value (hd (tl V196))) ()))) V200)) ((and (cons? V196) (and (= set (hd V196)) (cons? (tl V196)))) (cons (cons V198 (cons global (cons (if (cons? (hd (tl V196))) set (hd (tl V196))) ()))) V200)) ((cons? V196) (yk.args (tl V196) V197 V198 V199 (yk.named (hd V196) (tl V196) V198 V199 V200))) ((yk.member V196 V197) V200) ((yk.function? V196 V199) (cons (cons V198 (cons name-as-value (cons V196 ()))) V200)) (true V200)))
+
+(defun yk.value-call (V201 V202 V203 V204 V205 V206) (cond ((and (cons? V202) (= () (tl V202))) (yk.expr (hd V202) V203 V204 V205 (yk.head V201 V203 V204 V205 V206))) (true (yk.args V202 V203 V204 V205 (yk.head V201 V203 V204 V205 (cons (cons V204 (cons malformed (cons value-call ()))) V206))))))
+
+(defun yk.head (V207 V208 V209 V210 V211) (if (cons? V207) (yk.expr V207 V208 V209 V210 V211) V211))
+
+(defun yk.binder (V218 V219 V220 V221) (cond ((or (cons? V218) (or (number? V218) (or (string? V218) (= V218 ())))) (cons (cons V219 (cons malformed (cons binder ()))) V221)) ((yk.function? V218 V220) (cons (cons V219 (cons malformed (cons V218 ()))) V221)) (true V221)))
+
+(defun yk.args (V234 V235 V236 V237 V238) (cond ((= () V234) V238) ((cons? V234) (yk.args (tl V234) V235 V236 V237 (yk.expr (hd V234) V235 V236 V237 V238))) (true (cons (cons V236 (cons malformed (cons arguments ()))) V238))))
+
+(defun yk.cases (V251 V252 V253 V254 V255) (cond ((= () V251) V255) ((and (cons? V251) (and (cons? (hd V251)) (and (cons? (tl (hd V251))) (= () (tl (tl (hd V251))))))) (yk.cases (tl V251) V252 V253 V254 (yk.args (hd V251) V252 V253 V254 V255))) (true (cons (cons V253 (cons malformed (cons cond ()))) V255))))
+
+(defun yk.named (V265 V266 V267 V268 V269) (cond ((or (number? V265) (or (string? V265) (= V265 ()))) (cons (cons V267 (cons malformed (cons application ()))) V269)) ((yk.form? V265) (cons (cons V267 (cons malformed (cons V265 ()))) V269)) ((yk.row? V265 (yk.own V268)) (yk.arity V265 V266 (yk.row V265 (yk.own V268)) V267 V269)) ((yk.row? V265 (yk.prims V268)) (yk.arity V265 V266 (yk.row V265 (yk.prims V268)) V267 V269)) ((yk.row? V265 (yk.rows V268)) (cons (cons V267 (cons call (cons V265 ()))) (yk.arity V265 V266 (yk.row V265 (yk.rows V268)) V267 V269))) ((yk.member V265 (yk.banned V268)) (cons (cons V267 (cons primitive (cons V265 ()))) V269)) (true (cons (cons V267 (cons unknown (cons V265 ()))) V269))))
+
+(defun yk.arity (V274 V275 V276 V277 V278) (cond ((and (cons? V276) (cons? (tl V276))) (if (= (hd (tl V276)) (yk.size V275 0)) V278 (cons (cons V277 (cons arity (cons V274 ()))) V278))) (true (simple-error "partial function yk.arity"))))
+
+(defun yk.kernel (V281 V282 V283) (cond ((= () V281) (cons ok (cons V282 ()))) ((and (cons? V281) (yk.member (hd V281) V282)) (yk.kernel (tl V281) V282 V283)) ((cons? V281) (yk.kernel-row (tl V281) (yk.row (hd V281) (yk.rows V283)) V282 V283)) (true (simple-error "partial function yk.kernel"))))
+
+(defun yk.kernel-row (V286 V287 V288 V289) (cond ((and (cons? V287) (and (cons? (tl V287)) (and (cons? (tl (tl V287))) (and (cons? (tl (tl (tl V287)))) (= () (tl (tl (tl (tl V287))))))))) (let W290 (yk.turn (yk.expr (hd (tl (tl (tl V287)))) (hd (tl (tl V287))) (hd V287) V289 ()) ()) (let W291 (yk.reasons W290) (if (cons? W291) (cons no (hd W291)) (yk.kernel (yk.join V286 (yk.calls W290)) (cons (hd V287) V288) V289))))) (true (simple-error "partial function yk.kernel-row"))))
+
+(defun yk.reasons (V296) (cond ((= () V296) ()) ((and (cons? V296) (and (cons? (hd V296)) (and (cons? (tl (hd V296))) (and (= call (hd (tl (hd V296)))) (and (cons? (tl (tl (hd V296)))) (= () (tl (tl (tl (hd V296)))))))))) (yk.reasons (tl V296))) ((cons? V296) (cons (hd V296) (yk.reasons (tl V296)))) (true (simple-error "partial function yk.reasons"))))
+
+(defun yk.calls (V301) (cond ((= () V301) ()) ((and (cons? V301) (and (cons? (hd V301)) (and (cons? (tl (hd V301))) (and (= call (hd (tl (hd V301)))) (and (cons? (tl (tl (hd V301)))) (= () (tl (tl (tl (hd V301)))))))))) (cons (hd (tl (tl (hd V301)))) (yk.calls (tl V301)))) ((cons? V301) (yk.calls (tl V301))) (true (simple-error "partial function yk.calls"))))
+
+(defun yk.program (V309 V310 V311 V312) (cond ((= () V309) V312) ((and (cons? V309) (and (cons? (hd V309)) (and (= defun (hd (hd V309))) (and (cons? (tl (hd V309))) (and (cons? (tl (tl (hd V309)))) (and (cons? (tl (tl (tl (hd V309))))) (= () (tl (tl (tl (tl (hd V309)))))))))))) (yk.program (tl V309) (cons (hd (tl (hd V309))) V310) V311 (yk.expr (hd (tl (tl (tl (hd V309))))) (hd (tl (tl (hd V309)))) (hd (tl (hd V309))) V311 (yk.binders (hd (tl (tl (hd V309)))) (hd (tl (hd V309))) V311 (yk.fresh (hd (tl (hd V309))) V310 V311 V312))))) ((and (cons? V309) (and (cons? (hd V309)) (= defun (hd (hd V309))))) (yk.program (tl V309) V310 V311 (cons (cons top (cons malformed (cons defun ()))) V312))) ((and (cons? V309) (and (cons? (hd V309)) (and (= declare (hd (hd V309))) (and (cons? (tl (hd V309))) (and (cons? (tl (tl (hd V309)))) (and (= () (tl (tl (tl (hd V309))))) (if (cons? (hd (tl (hd V309)))) false true))))))) (yk.program (tl V309) V310 V311 V312)) ((cons? V309) (yk.program (tl V309) V310 V311 (yk.expr (hd V309) () top V311 V312))) (true (simple-error "partial function yk.program"))))
+
+(defun yk.binders (V321 V322 V323 V324) (cond ((= () V321) V324) ((cons? V321) (yk.binders (tl V321) V322 V323 (yk.binder (hd V321) V322 V323 V324))) (true (cons (cons V322 (cons malformed (cons parameters ()))) V324))))
+
+(defun yk.fresh (V331 V332 V333 V334) (cond ((or (yk.form? V331) (or (yk.member V331 V332) (or (yk.member V331 (yk.banned V333)) (or (yk.row? V331 (yk.prims V333)) (yk.row? V331 (yk.rows V333)))))) (cons (cons V331 (cons redefines (cons V331 ()))) V334)) (true V334)))
+
+(defun yk.resolve (V337 V338 V339 V340) (cond ((= () V337) (cons (yk.turn V340 ()) (cons V339 ()))) ((and (cons? V337) (and (cons? (hd V337)) (and (cons? (tl (hd V337))) (and (= call (hd (tl (hd V337)))) (and (cons? (tl (tl (hd V337)))) (= () (tl (tl (tl (hd V337)))))))))) (yk.resolved (hd (hd V337)) (hd (tl (tl (hd V337)))) (yk.kernel (tl (tl (hd V337))) V339 V338) (tl V337) V338 V339 V340)) ((cons? V337) (yk.resolve (tl V337) V338 V339 (yk.add (hd V337) V340))) (true (simple-error "partial function yk.resolve"))))
+
+(defun yk.resolved (V347 V348 V349 V350 V351 V352 V353) (cond ((and (cons? V349) (and (= ok (hd V349)) (and (cons? (tl V349)) (= () (tl (tl V349)))))) (yk.resolve V350 V351 (hd (tl V349)) V353)) ((and (cons? V349) (and (= no (hd V349)) (and (cons? (tl V349)) (and (cons? (tl (tl V349))) (and (cons? (tl (tl (tl V349)))) (= () (tl (tl (tl (tl V349)))))))))) (yk.resolve V350 V351 V352 (yk.add (cons V347 (cons kernel (cons V348 (tl V349)))) V353))) (true (simple-error "partial function yk.resolved"))))
+
+(defun yk.add (V354 V355) (if (yk.member V354 V355) V355 (cons V354 V355)))
+
+(defun yk.check (V356 V357) (yk.resolve (yk.turn (yk.program V356 () V357 ()) ()) V357 () ()))
+

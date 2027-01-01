@@ -1,6 +1,7 @@
 # Spec: the closed profile
 
-**Status**: proposed, not implemented (January 2027, kernel 43.9).
+**Status**: the checker exists, the compiler does not (January 2027, kernel
+43.9). `yggdrasil check --closed PROG` gives a verdict and builds nothing.
 **In one line**: compile a pure Shen program to a small binary that contains
 no Shen environment, or refuse and say why.
 
@@ -11,13 +12,17 @@ ordinary shake and `--strict` do not change.
 ## Contract
 
 **Guarantee (goal, unproved).** If a program is accepted, its binary and the
-same program under full Shen on the same port read the same input bytes and
+same program under full Shen on the same port (the kernel alone, without
+libraries or port extensions) read the same input bytes and
 write the same output bytes, and both finish normally, both fail, or both run
 forever, except as listed under [Known differences](#known-differences).
 
 **Refusal.** Exit nonzero, write no artifacts, and report every reason as
 `REFUSED <function or top>: <rule>: <offending name>`. There are no warnings:
 anything the checker does not recognise is refused. No flag overrides it.
+
+The checker exits 0 when it accepts and 1 when it refuses. It exits 2 when the
+program could not be compiled to KLambda, so there is no verdict.
 
 ## What is assumed
 
@@ -46,8 +51,8 @@ it pulls in.
    kernel function or primitive.
 5. **Primitives**: arithmetic and comparison, `=`, `cons` `hd` `tl` `cons?`,
    `number?` `string?`, `cn` `pos` `tlstr` `str` `string->n` `n->string`,
-   `simple-error` `error-to-string`, `read-byte` `write-byte` `stinput`
-   `stoutput`.
+   `simple-error` `error-to-string`, `read-byte` `write-byte`
+   `write-string` `char-stream?`. `value` may read the four constants.
 
 Rule 4 is what makes rule 3 safe. Full Shen treats a symbol in call position
 as a function name. With no way to create a symbol at run time, and no
@@ -80,29 +85,35 @@ Typechecking stays optional (`--typecheck`), since untyped pure Shen is valid.
 
 ## Runtime
 
-Three kernel definitions are replaced and each replacement needs its own
-equivalence argument: `shen.f-error` (plain error), `pr` (byte writer) and
-the `shen.arg->str` printer (no vector branch, error on procedures).
-Everything else is copied unchanged. Selection is one worklist traversal,
+Three kernel definitions are [replaced](../checker/closed-runtime.kl) and each
+replacement needs its own equivalence argument: `shen.f-error` (plain error),
+`shen.arg->str` (no vector branch) and `shen.atom->str` (no fallback name for
+procedures). Everything else is copied unchanged. Selection is one worklist traversal,
 O(V + E). [Warshall's closure does not help](reachability.md).
 
 ## Evidence so far
 
-A throwaway model of these rules was run over the KLambda exported from the
-fixtures in `tests/`. Nothing has been built or executed in this profile.
+The rules are in [checker/closed.shen](../checker/closed.shen) and the tests in
+`closed_test.go`. These are finite observations, not a proof.
 
-- **8 of 28 accepted**: `fib`, `hello`, `joy-sum`, `partial`, `stdin-sum`,
-  `typed-bad`, `typed-ok`, `typed-unsigned`. `typed-bad` is ill-typed but
-  pure. `init-order-bad` is already refused by the ordinary shake.
-- **Size**: `fib` needs 10 kernel functions, about 1.4 KB in their original
-  form, against 19.5 KB from the ordinary shake.
+- **Verdicts**: 8 of the 28 programs in `tests/` are accepted: `fib`, `hello`,
+  `joy-sum`, `partial`, `stdin-sum`, `typed-bad`, `typed-ok` and
+  `typed-unsigned`. `typed-bad` is ill-typed but pure. `init-order-bad` does
+  not compile, so it gets no verdict. The other 19 are refused.
+- **Refusals**: `tests/closed/` has a small program for each row above, each
+  stating the reason it expects.
+- **Execution**: nine accepted programs were run on the shen-go VM twice, on
+  only the kernel functions the checker lists and on the whole kernel. Output
+  and success or failure agree, including one program that ends in an error.
+- **Size**: `fib` needs 16 kernel functions, about 1.7 KB of KLambda, against
+  19.5 KB from the ordinary shake.
 
 ## Done when
 
-1. The checker gives the expected verdict, with its reason, on every fixture,
-   plus one small fixture per refusal row.
+1. ~~The checker gives the expected verdict, with its reason, on every
+   fixture, plus one small fixture per refusal row.~~ Done.
 2. Each accepted fixture matches full Shen on at least two ports, on success
-   and failure, with input supplied where it is read.
+   and failure, with input supplied where it is read. One VM so far.
 3. Extraction time is measured against program size.
 4. The guarantee is stated and proved for the KLambda subset above, with the
    port and build host listed as trusted.
