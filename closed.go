@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -206,6 +207,33 @@ var closedReserved = sync.OnceValues(func() ([]string, error) {
 	return append(names, "true", "false", "<>"), nil
 })
 
+// closedTaken lists the globals a program may not assign: every name the
+// kernel sets or reads, and two that ports add for their own use.
+var closedTaken = sync.OnceValues(func() ([]string, error) {
+	kernel, err := closedKernel()
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{"*argv*": true, "*package-path*": true}
+	var walk func(kl.Obj)
+	walk = func(x kl.Obj) {
+		row := closedSlice(x)
+		if len(row) > 1 && (row[0] == kl.MakeSymbol("set") || row[0] == kl.MakeSymbol("value")) && kl.IsSymbol(row[1]) {
+			names[kl.GetSymbol(row[1])] = true
+		}
+		for _, y := range row {
+			walk(y)
+		}
+	}
+	for _, d := range kernel {
+		walk(d.row)
+	}
+	if !names["*macros*"] || !names["*language*"] {
+		return nil, errors.New("the kernel's globals were not found")
+	}
+	return slices.Sorted(maps.Keys(names)), nil
+})
+
 // closedCheck applies the rules to one program's compiled KLambda.
 func closedCheck(app []byte) (v closedVerdict, err error) {
 	defer func() {
@@ -228,6 +256,10 @@ func closedCheck(app []byte) (v closedVerdict, err error) {
 	if err != nil {
 		return v, err
 	}
+	taken, err := closedTaken()
+	if err != nil {
+		return v, err
+	}
 	rows := make([]kl.Obj, len(kernel))
 	for i, d := range kernel {
 		rows[i] = d.row
@@ -241,7 +273,7 @@ func closedCheck(app []byte) (v closedVerdict, err error) {
 	for name, arity := range closedPrimitives {
 		prims = append(prims, klList([]kl.Obj{kl.MakeSymbol(name), kl.MakeInteger(arity)}))
 	}
-	context := klList([]kl.Obj{klList(own), klList(prims), klList(rows), klSymbols(closedBanned), klSymbols(closedConstants), klSymbols(reserved)})
+	context := klList([]kl.Obj{klList(own), klList(prims), klList(rows), klSymbols(closedBanned), klSymbols(closedConstants), klSymbols(reserved), klSymbols(taken)})
 	vm := new(kl.ControlFlow)
 	kl.BindSymbolFunc(kl.MakeSymbol("hash"), kl.MakePrimitive("hash", 2, kl.PrimHash))
 	load(vm, closedImage)

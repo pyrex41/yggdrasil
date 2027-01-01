@@ -40,7 +40,7 @@ program does not compile to KLambda, so there is no verdict.
 | Build | The build host and the program's own macros are trusted. Macros expand at build time only, and come before all other code. |
 | Start | The kernel's initialiser is gone. Four constants exist: `*stinput*`, `*stoutput*`, `*hush*` = false, `*maximum-print-sequence-size*` = 20. |
 | Run | One thread. Input is bytes from standard input. Output is standard output. No files, clock or network. |
-| Order | Top-level forms run in source order. Nothing is reordered, so there is no order to search for. An expression cannot lead to a function defined below it. |
+| Order | Top-level forms run in source order. Nothing is reordered, so there is no order to search for. An expression cannot lead to a function defined, or a global assigned, below it. |
 | Port | The port supplies a fixed prelude (for Common Lisp, the case-sensitive readtable) and correct primitives. Both are outside the guarantee. |
 
 ## What is accepted
@@ -65,6 +65,11 @@ it pulls in.
    number])` for a function of the program. They are dropped. Written as
    `(declare f (number --> number))` the type is a call, which fails in full
    Shen too.
+7. **Assignments**: `(set *name* Expression)` as a whole top-level form, and
+   `(value *name*)` anywhere. The name is written out. It is not a function's,
+   a global the kernel or a port uses, or anything starting `shen`. A name may
+   be assigned again, in source order. Reading a name that nothing assigns
+   is refused too, so no accepted program stops for want of a value.
 
 Rule 4 is what makes rule 3 safe. Full Shen treats a symbol in call position
 as a function name. With no way to create a symbol at run time, and no
@@ -78,7 +83,8 @@ So every function the binary can call is named in its code.
 | `eval`, `load`, `tc`, `read`, `input`, `lineread` | needs the compiler at run time | parse bytes |
 | `intern`, `concat`, `gensym`, computed `fn` | makes names at run time | a `cond` over known names |
 | a bare function name, `(map inc L)` | a lookup by name | `(map (fn inc) L)` |
-| `set`, `value`, `put`, `get` | needs the ordering analysis | pass state as arguments |
+| `set` inside a function or expression, `put`, `get` | state that changes as functions run | pass state as arguments |
+| `value` of a computed name | a lookup by name | a `cond` over known names |
 | vectors, tuples, dictionaries | mutable, and their printer looks up functions by name | lists |
 | Prolog, and macros expected at run time | need the environment | the ordinary shake |
 | files, clock, kernel metadata | outside the model | the ordinary shake |
@@ -117,13 +123,13 @@ runs. Selection is one worklist traversal.
 The rules are in [checker/closed.shen](../checker/closed.shen) and the tests in
 `closed_test.go`. These are finite observations, not a proof.
 
-- **Verdicts**: 6 of the 28 programs in `tests/` are accepted: `fib`, `hello`,
-  `joy-sum`, `partial`, `stdin-sum` and `typed-unsigned`. The other 22 are
+- **Verdicts**: 7 of the 28 programs in `tests/` are accepted: `fib`, `hello`,
+  `init-order-ok`, `joy-sum`, `partial`, `stdin-sum` and `typed-unsigned`. The other 21 are
   refused. `tests/closed/` has accepted programs and a small program for each
   kind of refusal, each stating the verdict it expects.
 - **Execution**: [closed-ports.py](../scripts/closed-ports.py) builds each
   accepted program with the slice and with the whole kernel, on shen-go and on
-  Shen/JIT, and also loads the source in stock Shen/JIT. All 18
+  Shen/JIT, and also loads the source in stock Shen/JIT. All 20
   agree on output and on success or failure, apart from the tracking prompt.
 - **Size**: `fib` needs 16 kernel functions, 1.8 KB of KLambda, against 19.5 KB
   from the ordinary shake. The executable is 0.4 MB on Shen/JIT (1.4 MB with the
@@ -146,5 +152,4 @@ its definition, a reserved name, and a macro used before it is defined.
 4. The guarantee is stated and proved for the KLambda subset above, with the
    port and build host listed as trusted.
 
-**Next, in order**: top-level `set` of literal globals, immutable tuples,
-multiple files. Each is added only with its own rule, fixtures and proof.
+**Next, in order**: immutable tuples, multiple files. Each is added only with its own rule, fixtures and proof.

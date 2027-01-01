@@ -1,3 +1,7 @@
-\\ expect: top: global: counter
+\\ expect: bump: global: counter
 (set counter 1)
-(output "~A~%" (value counter))
+
+(define bump
+  -> (set counter (+ 1 (value counter))))
+
+(output "~A~%" (bump))

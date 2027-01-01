@@ -3,16 +3,18 @@
 \\ refuse. The compiled image uses KLambda primitives and `hash` only, so it
 \\ loads without a Shen kernel.
 \\
-\\ The caller supplies [Own Prims Kernel Banned Constants Reserved]:
+\\ The caller supplies [Own Prims Kernel Banned Constants Reserved Taken]:
 \\   Own          rows [Name Arity Params Body]
 \\   Prims        rows [Name Arity]
 \\   Kernel       rows [Name Arity Params Body], replacements already applied
 \\   Banned       function names that are neither own nor an allowed primitive
 \\   Constants    the globals every binary starts with
 \\   Reserved     names the kernel does not let a program define
-\\ A context C is [Names Constants]. Names is a table of rows
+\\   Taken        every global the kernel or a port uses, Constants included
+\\ A context C is [Names Globals]. Names is a table of rows
 \\ [Name Kind Arity Params Body Shadowed]. Kind is own, prim, kernel, banned,
-\\ form or reserved.
+\\ form or reserved. Globals is a table of rows [Name Kind]. Kind is constant,
+\\ taken, or own for a global the program assigns.
 \\ A reason is [Where Rule Name]. The rule `call` is not a reason: it records
 \\ a call to a kernel function, which yk.kernel then checks by the same rules.
 
@@ -63,8 +65,8 @@
 (define yk.in?
   F V -> (cons? (yk.get F V)))
 
-(define yk.names     [Names _] -> Names)
-(define yk.constants [_ Constants] -> Constants)
+(define yk.names   [Names _] -> Names)
+(define yk.globals [_ Globals] -> Globals)
 
 \\ The first row entered for a name stands, so forms come first. Some ports
 \\ also bind those as functions.
@@ -89,7 +91,7 @@
   _ -> none)
 
 (define yk.context
-  [Own Prims Kernel Banned Constants Reserved] ->
+  [Own Prims Kernel Banned Constants Reserved Taken] Forms ->
     [(yk.enter-own Own
        (yk.enter reserved Reserved
          (yk.enter banned Banned
@@ -97,13 +99,43 @@
              (yk.enter prim Prims
                (yk.enter form [defun lambda let if cond and or freeze trap-error]
                  (yk.table)))))))
-     Constants])
+     (yk.enter own (yk.assigned Forms)
+       (yk.enter taken Taken
+         (yk.enter constant Constants (yk.table))))])
+
+\\ The names of top-level assignments.
+(define yk.assigned
+  [] -> []
+  [[set G _] | T] -> [G | (yk.assigned T)] where (if (cons? G) false true)
+  [_ | T] -> (yk.assigned T))
 
 (define yk.find
   F C -> (yk.get F (yk.names C)))
 
 (define yk.own?
   F C -> (= own (yk.kind (yk.find F C))))
+
+\\ A program's own global has a name that is not a function's, since it would
+\\ otherwise be unclear in yk.mentions, and not one a port may use.
+(define yk.own-global?
+  G C -> (and (= own (yk.kind (yk.get G (yk.globals C))))
+              (if (yk.function? G C) false (yk.plain? G))))
+
+(define yk.plain?
+  G -> false where (or (number? G) (or (string? G) (= G [])))
+  G -> false where (or (= G true) (= G false))
+  G -> (if (yk.starts? "shen" (str G)) false true))
+
+(define yk.starts?
+  "" _ -> true
+  _ "" -> false
+  A B -> (if (= (pos A 0) (pos B 0)) (yk.starts? (tlstr A) (tlstr B)) false))
+
+\\ A local variable can share a global's name. Then the name is computed.
+(define yk.readable?
+  G Env C -> (and (if (or (cons? G) (yk.member G Env)) false true)
+                  (or (= constant (yk.kind (yk.get G (yk.globals C))))
+                      (yk.own-global? G C))))
 
 (define yk.function?
   X C -> (yk.callable? (yk.kind (yk.find X C))))
@@ -137,7 +169,7 @@
   [fn F] Env W C Acc -> [[W unknown F] | Acc]
                         where (if (or (cons? F) (yk.member F Env)) false
                                   (if (yk.function? F C) false true))
-  [value G] _ _ C Acc -> Acc where (yk.member G (yk.constants C))
+  [value G] Env _ C Acc -> Acc where (yk.readable? G Env C)
   [value G] Env W _ Acc -> [[W global (if (cons? G) value G)] | Acc]
   [set G | _] _ W _ Acc -> [[W global (if (cons? G) set G)] | Acc]
   [F | As] Env W C Acc -> (yk.args As Env W C (yk.named F As W C Acc))
@@ -222,8 +254,8 @@
 \\ ------------------------------ programs ------------------------------
 
 \\ yk.program Forms Seen Typed Done Context Reasons -> Reasons. The tables
-\\ hold the functions defined so far, those with a signature, and those
-\\ yk.early has visited.
+\\ hold the functions defined and globals assigned so far, the functions with
+\\ a signature, and those yk.early has visited.
 (define yk.program
   [] _ _ _ _ Acc -> Acc
   [[defun F Params Body] | T] Seen Typed Done C Acc ->
@@ -235,13 +267,23 @@
   [[declare F Type] | T] Seen Typed Done C Acc ->
     (yk.program T Seen (yk.put [F] Typed) Done C Acc)
     where (yk.signature? F Type Typed C)
+  \\ An assignment is allowed only here, as a whole form. Its name is assigned
+  \\ after its expression runs.
+  [[set G X] | T] Seen Typed Done C Acc ->
+    (let Found (yk.top X Seen Done C Acc)
+      (yk.program T (yk.put [G] Seen) Typed Done C Found))
+    where (and (if (cons? G) false true) (yk.own-global? G C))
   [X | T] Seen Typed Done C Acc ->
-    (yk.program T Seen Typed Done C
-      (yk.early (yk.mentions X C []) Seen Done C (yk.expr X [] top C Acc))))
+    (yk.program T Seen Typed Done C (yk.top X Seen Done C Acc)))
+
+(define yk.top
+  X Seen Done C Acc ->
+    (yk.early (yk.mentions X C []) Seen Done C (yk.expr X [] top C Acc)))
 
 \\ Full Shen defines functions as it reaches them. So an expression must not
 \\ lead to a function defined below it, whether or not it would be called.
 \\ A function name can only occur where it is called, so mentions are calls.
+\\ Nor may it lead to a read of a global assigned below it.
 \\ A function visited for one expression need not be visited for the next:
 \\ whatever it reaches was defined by then, or has been reported.
 (define yk.early
@@ -251,12 +293,18 @@
     (yk.early (yk.mentions (yk.body (yk.find F C)) C Fs) Seen (yk.put [F] Done) C Acc)
     where (yk.in? F Seen)
   [F | Fs] Seen Done C Acc ->
-    (yk.early Fs Seen Done C [[top called-before-definition F] | Acc]))
+    (yk.early Fs Seen Done C [[top (yk.early-rule F C) F] | Acc]))
 
+(define yk.early-rule
+  F C -> (if (yk.own? F C) called-before-definition read-before-assignment))
+
+\\ A global has no body.
 (define yk.body
-  [_ _ _ _ Body | _] -> Body)
+  [_ _ _ _ Body | _] -> Body
+  _ -> [])
 
 (define yk.mentions
+  [value G] C Acc -> [G | Acc] where (and (if (cons? G) false true) (yk.own-global? G C))
   [X | Y] C Acc -> (yk.mentions X C (yk.mentions Y C Acc))
   X C Acc -> [X | Acc] where (yk.own? X C)
   _ _ Acc -> Acc)
@@ -318,7 +366,7 @@
 \\ -> [Reasons KernelFunctions]. Accepted exactly when Reasons is empty.
 (define yk.check
   Forms Given ->
-    (let C (yk.context Given)
+    (let C (yk.context Given Forms)
       (yk.resolve
         (yk.turn (yk.program Forms (yk.table) (yk.table) (yk.table) C []) [])
         C (yk.table) (yk.table) [] [])))
