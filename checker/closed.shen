@@ -1,15 +1,18 @@
 \\ Closed-profile checker (docs/closed-profile.md). It reads compiled KLambda
 \\ as data and never runs it. Anything no clause recognises is a reason to
-\\ refuse. The compiled image uses KLambda primitives only, so it loads
-\\ without a Shen kernel.
+\\ refuse. The compiled image uses KLambda primitives and `hash` only, so it
+\\ loads without a Shen kernel.
 \\
-\\ A context C is [Own Prims Kernel Banned Constants Reserved]:
+\\ The caller supplies [Own Prims Kernel Banned Constants Reserved]:
 \\   Own          rows [Name Arity Params Body]
 \\   Prims        rows [Name Arity]
 \\   Kernel       rows [Name Arity Params Body], replacements already applied
 \\   Banned       function names that are neither own nor an allowed primitive
 \\   Constants    the globals every binary starts with
 \\   Reserved     names the kernel does not let a program define
+\\ A context C is [Names Constants]. Names is a table of rows
+\\ [Name Kind Arity Params Body Shadowed]. Kind is own, prim, kernel, banned,
+\\ form or reserved.
 \\ A reason is [Where Rule Name]. The rule `call` is not a reason: it records
 \\ a call to a kernel function, which yk.kernel then checks by the same rules.
 
@@ -35,25 +38,80 @@
   [] N -> N
   [_ | T] N -> (yk.size T (+ N 1)))
 
-(define yk.own       [Own | _] -> Own)
-(define yk.prims     [_ Prims | _] -> Prims)
-(define yk.rows      [_ _ Kernel | _] -> Kernel)
-(define yk.banned    [_ _ _ Banned | _] -> Banned)
-(define yk.constants [_ _ _ _ Constants _] -> Constants)
-(define yk.reserved  [_ _ _ _ _ Reserved] -> Reserved)
+\\ ------------------------------- tables -------------------------------
+\\ A table is a vector of buckets of rows, each headed by its name. A name is
+\\ found by comparing names, so `hash` affects speed and not the answer.
+\\ yk.put changes the table it is given and returns it. No caller uses a table
+\\ as it was before a yk.put, so these behave as finite maps.
 
-(define yk.row?
-  F Rows -> (cons? (yk.row F Rows)))
+(define yk.width -> 4096)
 
-\\ Special forms are included: some ports also bind them as functions.
-(define yk.form?
-  F -> (yk.member F [defun lambda let if cond and or freeze trap-error]))
+(define yk.table
+  -> (yk.clear (absvector (yk.width)) 0))
+
+(define yk.clear
+  V N -> V where (= N (yk.width))
+  V N -> (yk.clear (address-> V N []) (+ N 1)))
+
+(define yk.get
+  F V -> (if (cons? F) [] (yk.row F (<-address V (hash F (yk.width))))))
+
+(define yk.put
+  [F | R] V -> (let N (hash F (yk.width))
+                 (address-> V N [[F | R] | (<-address V N)])))
+
+(define yk.in?
+  F V -> (cons? (yk.get F V)))
+
+(define yk.names     [Names _] -> Names)
+(define yk.constants [_ Constants] -> Constants)
+
+\\ The first row entered for a name stands, so forms come first. Some ports
+\\ also bind those as functions.
+(define yk.enter
+  Kind [] V -> V
+  Kind [[F | R] | T] V -> (yk.enter Kind T (if (yk.in? F V) V (yk.put [F Kind | R] V)))
+  Kind [F | T] V -> (yk.enter Kind [[F] | T] V))
+
+\\ A program's own row hides any other but a form, and records that it did.
+(define yk.enter-own
+  [] V -> V
+  [[F N Params Body] | T] V ->
+    (yk.enter-own T (yk.own-row (yk.kind (yk.get F V)) F N Params Body V)))
+
+(define yk.own-row
+  form _ _ _ _ V -> V
+  own _ _ _ _ V -> V
+  Kind F N Params Body V -> (yk.put [F own N Params Body Kind] V))
+
+(define yk.kind
+  [_ Kind | _] -> Kind
+  _ -> none)
+
+(define yk.context
+  [Own Prims Kernel Banned Constants Reserved] ->
+    [(yk.enter-own Own
+       (yk.enter reserved Reserved
+         (yk.enter banned Banned
+           (yk.enter kernel Kernel
+             (yk.enter prim Prims
+               (yk.enter form [defun lambda let if cond and or freeze trap-error]
+                 (yk.table)))))))
+     Constants])
+
+(define yk.find
+  F C -> (yk.get F (yk.names C)))
+
+(define yk.own?
+  F C -> (= own (yk.kind (yk.find F C))))
 
 (define yk.function?
-  X C -> (or (yk.form? X)
-             (or (yk.member X (yk.banned C))
-                 (or (yk.row? X (yk.own C))
-                     (or (yk.row? X (yk.prims C)) (yk.row? X (yk.rows C)))))))
+  X C -> (yk.callable? (yk.kind (yk.find X C))))
+
+(define yk.callable?
+  none -> false
+  reserved -> false
+  _ -> true)
 
 \\ ---------------------------- expressions ----------------------------
 \\ yk.expr Expression Locals Where Context Reasons -> Reasons, newest first.
@@ -118,35 +176,38 @@
 (define yk.named
   F _ W _ Acc -> [[W malformed application] | Acc]
                  where (or (number? F) (or (string? F) (= F [])))
-  F _ W _ Acc -> [[W malformed F] | Acc] where (yk.form? F)
-  F As W C Acc -> (yk.arity F As (yk.row F (yk.own C)) W Acc)
-                  where (yk.row? F (yk.own C))
-  F As W C Acc -> (yk.arity F As (yk.row F (yk.prims C)) W Acc)
-                  where (yk.row? F (yk.prims C))
-  F As W C Acc -> [[W call F] | (yk.arity F As (yk.row F (yk.rows C)) W Acc)]
-                  where (yk.row? F (yk.rows C))
-  F _ W C Acc -> [[W primitive F] | Acc] where (yk.member F (yk.banned C))
-  F _ W _ Acc -> [[W unknown F] | Acc])
+  F As W C Acc -> (yk.apply F As (yk.find F C) W Acc))
+
+(define yk.apply
+  F As [_ own | R] W Acc -> (yk.arity F As R W Acc)
+  F As [_ prim | R] W Acc -> (yk.arity F As R W Acc)
+  F As [_ kernel | R] W Acc -> [[W call F] | (yk.arity F As R W Acc)]
+  F _ [_ form | _] W Acc -> [[W malformed F] | Acc]
+  F _ [_ banned | _] W Acc -> [[W primitive F] | Acc]
+  F _ _ W Acc -> [[W unknown F] | Acc])
 
 (define yk.arity
-  F As [_ N | _] W Acc -> (if (= N (yk.size As 0)) Acc [[W arity F] | Acc]))
+  F As [N | _] W Acc -> (if (= N (yk.size As 0)) Acc [[W arity F] | Acc]))
 
 \\ -------------------------- kernel functions --------------------------
-\\ yk.kernel Todo Seen Context -> [ok Seen], or [no Where Rule Name] for the
-\\ first rule broken by a function reachable from Todo, breadth first.
+\\ yk.kernel Todo Seen Good Context -> [ok Seen], or [no Where Rule Name] for
+\\ the first rule broken by a function reachable from Todo, breadth first.
+\\ Seen lists the functions visited. Good is a table of those already accepted
+\\ together with everything they reach.
 
 (define yk.kernel
-  [] Seen _ -> [ok Seen]
-  [F | Fs] Seen C -> (yk.kernel Fs Seen C) where (yk.member F Seen)
-  [F | Fs] Seen C -> (yk.kernel-row Fs (yk.row F (yk.rows C)) Seen C))
+  [] Seen _ _ -> [ok Seen]
+  [F | Fs] Seen Good C -> (yk.kernel Fs Seen Good C)
+                          where (or (yk.member F Seen) (yk.in? F Good))
+  [F | Fs] Seen Good C -> (yk.kernel-row Fs (yk.find F C) Seen Good C))
 
 (define yk.kernel-row
-  Fs [F _ Params Body] Seen C ->
+  Fs [F _ _ Params Body] Seen Good C ->
     (let Found (yk.turn (yk.expr Body Params F C []) [])
          Bad (yk.reasons Found)
       (if (cons? Bad)
           [no | (hd Bad)]
-          (yk.kernel (yk.join Fs (yk.calls Found)) [F | Seen] C))))
+          (yk.kernel (yk.join Fs (yk.calls Found)) [F | Seen] Good C))))
 
 (define yk.reasons
   [] -> []
@@ -160,36 +221,44 @@
 
 \\ ------------------------------ programs ------------------------------
 
+\\ yk.program Forms Seen Typed Done Context Reasons -> Reasons. The tables
+\\ hold the functions defined so far, those with a signature, and those
+\\ yk.early has visited.
 (define yk.program
-  [] _ _ Acc -> Acc
-  [[defun F Params Body] | T] Seen C Acc ->
-    (yk.program T [F | Seen] C
-      (yk.expr Body Params F C (yk.binders Params F C (yk.fresh F Seen C Acc))))
-  [[defun | _] | T] Seen C Acc -> (yk.program T Seen C [[top malformed defun] | Acc])
-  [[declare F Type] | T] Seen C Acc -> (yk.program T [[declare F] | Seen] C Acc)
-                                       where (yk.signature? F Type Seen C)
-  [X | T] Seen C Acc ->
-    (yk.program T Seen C
-      (yk.early (yk.mentions X C []) [] Seen C (yk.expr X [] top C Acc))))
+  [] _ _ _ _ Acc -> Acc
+  [[defun F Params Body] | T] Seen Typed Done C Acc ->
+    (let Fresh (yk.fresh F Seen C Acc)
+      (yk.program T (if (cons? F) Seen (yk.put [F] Seen)) Typed Done C
+        (yk.expr Body Params F C (yk.binders Params F C Fresh))))
+  [[defun | _] | T] Seen Typed Done C Acc ->
+    (yk.program T Seen Typed Done C [[top malformed defun] | Acc])
+  [[declare F Type] | T] Seen Typed Done C Acc ->
+    (yk.program T Seen (yk.put [F] Typed) Done C Acc)
+    where (yk.signature? F Type Typed C)
+  [X | T] Seen Typed Done C Acc ->
+    (yk.program T Seen Typed Done C
+      (yk.early (yk.mentions X C []) Seen Done C (yk.expr X [] top C Acc))))
 
 \\ Full Shen defines functions as it reaches them. So an expression must not
 \\ lead to a function defined below it, whether or not it would be called.
 \\ A function name can only occur where it is called, so mentions are calls.
+\\ A function visited for one expression need not be visited for the next:
+\\ whatever it reaches was defined by then, or has been reported.
 (define yk.early
   [] _ _ _ Acc -> Acc
-  [F | Fs] Done Seen C Acc -> (yk.early Fs Done Seen C Acc) where (yk.member F Done)
-  [F | Fs] Done Seen C Acc ->
-    (yk.early (yk.mentions (yk.body (yk.row F (yk.own C))) C Fs) [F | Done] Seen C Acc)
-    where (yk.member F Seen)
-  [F | Fs] Done Seen C Acc ->
-    (yk.early Fs [F | Done] Seen C [[top called-before-definition F] | Acc]))
+  [F | Fs] Seen Done C Acc -> (yk.early Fs Seen Done C Acc) where (yk.in? F Done)
+  [F | Fs] Seen Done C Acc ->
+    (yk.early (yk.mentions (yk.body (yk.find F C)) C Fs) Seen (yk.put [F] Done) C Acc)
+    where (yk.in? F Seen)
+  [F | Fs] Seen Done C Acc ->
+    (yk.early Fs Seen Done C [[top called-before-definition F] | Acc]))
 
 (define yk.body
-  [_ _ _ Body] -> Body)
+  [_ _ _ _ Body | _] -> Body)
 
 (define yk.mentions
   [X | Y] C Acc -> (yk.mentions X C (yk.mentions Y C Acc))
-  X C Acc -> [X | Acc] where (yk.row? X (yk.own C))
+  X C Acc -> [X | Acc] where (yk.own? X C)
   _ _ Acc -> Acc)
 
 \\ A signature informs only the typechecker, which the binary lacks, so it
@@ -198,9 +267,9 @@
 \\ function named string. Declaring a function that already has a type, as
 \\ kernel functions do, can print a warning. A dotted type fails.
 (define yk.signature?
-  F Type Seen C -> (and (yk.row? F (yk.own C))
-                        (and (if (yk.member [declare F] Seen) false true)
-                             (yk.literal? Type))))
+  F Type Typed C -> (and (yk.own? F C)
+                         (and (if (yk.in? F Typed) false true)
+                              (yk.literal? Type))))
 
 (define yk.literal?
   [cons A []] -> (yk.literal? A)
@@ -214,29 +283,42 @@
   _ W _ Acc -> [[W malformed parameters] | Acc])
 
 (define yk.fresh
-  F Seen C Acc -> [[F redefines F] | Acc]
-    where (or (or (= F true) (= F false)) (or (yk.form? F)
-              (or (yk.member F Seen)
-                  (or (yk.member F (yk.banned C))
-                      (or (yk.member F (yk.reserved C))
-                          (or (yk.row? F (yk.prims C)) (yk.row? F (yk.rows C))))))))
-  _ _ _ Acc -> Acc)
+  F Seen C Acc -> Acc where (and (yk.new? (yk.find F C))
+                                 (if (yk.in? F Seen) false true))
+  F _ _ Acc -> [[F redefines F] | Acc])
+
+(define yk.new?
+  [_ own _ _ _ none] -> true
+  _ -> false)
 
 \\ Replace each kernel call by the reason its callee is refused, if any, and
-\\ collect the kernel functions an accepted program needs.
+\\ collect the kernel functions an accepted program needs. Good and Bad are
+\\ tables of the callees already decided. Reasons may repeat.
 (define yk.resolve
-  [] _ Seen Out -> [(yk.turn Out []) Seen]
-  [[W call F] | T] C Seen Out -> (yk.resolved W F (yk.kernel [F] Seen C) T C Seen Out)
-  [R | T] C Seen Out -> (yk.resolve T C Seen (yk.add R Out)))
+  [] _ _ _ Needs Out -> [(yk.turn Out []) Needs]
+  [[W call F] | T] C Good Bad Needs Out ->
+    (yk.resolve T C Good Bad Needs Out) where (yk.in? F Good)
+  [[W call F] | T] C Good Bad Needs Out ->
+    (yk.resolve T C Good Bad Needs [[W kernel | (yk.get F Bad)] | Out])
+    where (yk.in? F Bad)
+  [[W call F] | T] C Good Bad Needs Out ->
+    (yk.resolved W F (yk.kernel [F] [] Good C) T C Good Bad Needs Out)
+  [R | T] C Good Bad Needs Out -> (yk.resolve T C Good Bad Needs [R | Out]))
 
 (define yk.resolved
-  _ _ [ok Seen] T C _ Out -> (yk.resolve T C Seen Out)
-  W F [no G Rule Name] T C Seen Out ->
-    (yk.resolve T C Seen (yk.add [W kernel F G Rule Name] Out)))
+  _ _ [ok Seen] T C Good Bad Needs Out ->
+    (yk.resolve T C (yk.accept Seen Good) Bad (yk.turn Seen Needs) Out)
+  W F [no | Reason] T C Good Bad Needs Out ->
+    (yk.resolve T C Good (yk.put [F | Reason] Bad) Needs [[W kernel F | Reason] | Out]))
 
-(define yk.add
-  R Out -> (if (yk.member R Out) Out [R | Out]))
+(define yk.accept
+  [] Good -> Good
+  [F | Fs] Good -> (yk.accept Fs (yk.put [F] Good)))
 
 \\ -> [Reasons KernelFunctions]. Accepted exactly when Reasons is empty.
 (define yk.check
-  Forms C -> (yk.resolve (yk.turn (yk.program Forms [] C []) []) C [] []))
+  Forms Given ->
+    (let C (yk.context Given)
+      (yk.resolve
+        (yk.turn (yk.program Forms (yk.table) (yk.table) (yk.table) C []) [])
+        C (yk.table) (yk.table) [] [])))

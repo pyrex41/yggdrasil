@@ -8,9 +8,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/pyrex41/shen-go/kl"
 )
@@ -239,12 +243,17 @@ func closedCheck(app []byte) (v closedVerdict, err error) {
 	}
 	context := klList([]kl.Obj{klList(own), klList(prims), klList(rows), klSymbols(closedBanned), klSymbols(closedConstants), klSymbols(reserved)})
 	vm := new(kl.ControlFlow)
+	kl.BindSymbolFunc(kl.MakeSymbol("hash"), kl.MakePrimitive("hash", 2, kl.PrimHash))
 	load(vm, closedImage)
 	result := kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("yk.check")), klList(forms), context)
 	checked(result)
 	out := kl.ListToSlice(result)
-	for _, reason := range kl.ListToSlice(out[0]) {
-		v.Reasons = append(v.Reasons, closedReason(kl.ListToSlice(reason)))
+	said := map[string]bool{}
+	for _, row := range kl.ListToSlice(out[0]) {
+		if reason := closedReason(kl.ListToSlice(row)); !said[reason] {
+			said[reason] = true
+			v.Reasons = append(v.Reasons, reason)
+		}
 	}
 	for _, f := range kl.ListToSlice(out[1]) {
 		v.Kernel = append(v.Kernel, kl.GetSymbol(f))
@@ -301,10 +310,14 @@ func closedLateMacro(src string) (name string, late bool) {
 			other = other || depth == 0
 			skip(1, `"`)
 		case rest[0] == '(' || rest[0] == '[':
-			word := strings.Fields(rest[1:])
-			if rest[0] == '(' && len(word) > 0 && word[0] == "defmacro" {
+			inner := strings.TrimLeft(rest[1:], " \t\r\n")
+			if word := strings.TrimPrefix(inner, "defmacro"); rest[0] == '(' && word != inner && (word == "" || strings.ContainsRune(" \t\r\n", rune(word[0]))) {
 				if other || depth > 0 {
-					return strings.Join(word[1:min(2, len(word))], ""), true
+					word = strings.TrimLeft(word, " \t\r\n")
+					if end := strings.IndexAny(word, " \t\r\n"); end >= 0 {
+						word = word[:end]
+					}
+					return word, true
 				}
 			} else if depth == 0 {
 				other = true
@@ -321,6 +334,109 @@ func closedLateMacro(src string) (name string, late bool) {
 
 // closedCompile is the worker action behind closedProgram.
 const closedCompile = "closed-compile"
+
+// closedBootstrap runs the kernel's compiler on one file with its two slow
+// ends replaced: reading the text and printing the result. The compiler
+// itself is the kernel's. TestClosedBootstrap compares the output with the
+// unmodified kernel's, byte for byte.
+func closedBootstrap(prog string) error {
+	debug.SetGCPercent(400) // short-lived process
+	bind := func(name string, arity int, f func(*kl.ControlFlow)) kl.Obj {
+		old := kl.PrimFunc(kl.MakeSymbol(name))
+		kl.BindSymbolFunc(kl.MakeSymbol(name), kl.MakeNative(f, arity))
+		return old
+	}
+	// shen-go's native version of the kernel's reader, as in its REPL. Where
+	// that declines, the kernel's reader runs and gives the kernel's errors.
+	process := kl.PrimFunc(kl.MakeSymbol("shen.process-sexprs"))
+	var interpreted kl.Obj
+	interpreted = bind("read-file", 1, func(e *kl.ControlFlow) {
+		file := e.Get(1)
+		if data, err := os.ReadFile(kl.GetString(file)); err == nil && !closedBadEscape(data) {
+			if forms, err := kl.ShenReadSExprs(data); err == nil {
+				e.TailApply(process, forms)
+				return
+			}
+		}
+		e.TailApply(interpreted, file)
+	})
+	// The kernel opens the file, and prints each form by this function.
+	var out bytes.Buffer
+	bind("shen.write-kl-h", 2, func(e *kl.ControlFlow) {
+		text, ok := closedText(nil, e.Get(1))
+		if !ok {
+			panic(kl.MakeError("compiled code holds a value with no text"))
+		}
+		if bytes.HasPrefix(text, []byte("(defun fail () ")) {
+			out.WriteString("(defun fail () shen.fail!)") // as the kernel does
+		} else {
+			out.Write(text)
+			out.WriteString("\n\n")
+		}
+		e.Return(e.Get(1))
+	})
+	vm := new(kl.ControlFlow)
+	file := kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("bootstrap")), kl.MakeString(prog))
+	checked(file)
+	// The kernel writes each character as one byte, so a string holds the
+	// file's bytes and not its characters.
+	var raw []byte
+	for _, c := range out.String() {
+		if c > 255 {
+			return fmt.Errorf("character %d in a string cannot be written", c)
+		}
+		raw = append(raw, byte(c))
+	}
+	return os.WriteFile(kl.GetString(file), raw, 0o600)
+}
+
+// closedBadEscape reports a character code, as in "c#955;", that is not a
+// character. The kernel's reader stops there. The native one does not.
+func closedBadEscape(data []byte) bool {
+	for _, m := range closedEscape.FindAllSubmatch(data, -1) {
+		if n, err := strconv.Atoi(string(m[1])); err != nil || n > unicode.MaxRune || n >= 0xD800 && n < 0xE000 {
+			return true
+		}
+	}
+	return false
+}
+
+var closedEscape = regexp.MustCompile(`c#([0-9]+);`)
+
+// closedText prints compiled code as the kernel's shen.app does.
+func closedText(b []byte, x kl.Obj) ([]byte, bool) {
+	pair, _ := kl.IsPair(x)
+	switch {
+	case x == kl.Nil:
+		return append(b, "()"...), true
+	case kl.IsString(x):
+		return append(append(append(b, '"'), kl.GetString(x)...), '"'), true
+	case kl.IsSymbol(x) && kl.GetSymbol(x) == "shen.fail!":
+		return append(b, "..."...), true
+	case !pair:
+		if !kl.IsSymbol(x) && !kl.IsNumber(x) && x != kl.True && x != kl.False {
+			return b, false
+		}
+		return append(b, kl.GetString(kl.PrimStr(x))...), true
+	}
+	b = append(b, '(')
+	for first, ok := true, true; x != kl.Nil; first = false {
+		if !first {
+			b = append(b, ' ')
+		}
+		if pair, _ = kl.IsPair(x); !pair { // a dotted tail
+			if b, ok = closedText(append(b, "| "...), x); !ok {
+				return b, false
+			}
+			break
+		}
+		if b, ok = closedText(b, kl.PrimHead(x)); !ok {
+			return b, false
+		}
+		x = kl.PrimTail(x)
+	}
+	return append(b, ')'), true
+}
 
 // closedProgram compiles one source file with the kernel's own compiler and
 // checks the result. It returns the compiled file's name and bytes along with
@@ -343,6 +459,7 @@ func closedProgram(prog string) (name string, app []byte, v closedVerdict, err e
 	if err = os.WriteFile(filepath.Join(tmp, "program.shen"), source, 0o600); err != nil {
 		return "", nil, v, err
 	}
+	go closedKernel() // closedCheck needs it: read it while the worker compiles
 	out, err := (request{Action: closedCompile, Program: "program.shen"}).invoke(tmp, []string{"builtin"}, "")
 	if err != nil {
 		return "", nil, v, fmt.Errorf("the program does not compile\n%s", strings.TrimSpace(out))
@@ -548,6 +665,7 @@ func cmdClosed(mode string, args []string) int {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
+	debug.SetGCPercent(400)
 	name, app, v, err := closedProgram(args[0])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil: not checked:", err)

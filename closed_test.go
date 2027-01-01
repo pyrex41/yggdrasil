@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -76,6 +78,8 @@ func TestClosedRules(t *testing.T) {
 
 		{"redefined kernel", `(defun append (X Y) X)`, "REFUSED append: redefines: append"},
 		{"redefined primitive", `(defun + (X Y) X)`, "REFUSED +: redefines: +"},
+		{"number defined", `(defun 3 (X) X)`, "REFUSED 3: redefines: 3"},
+		{"string defined", `(defun "f" (X) X)`, "REFUSED \"f\": redefines"},
 		{"defined twice", `(defun f (X) X) (defun f (X) 1)`, "REFUSED f: redefines: f"},
 		{"short defun", `(defun f (X))`, "REFUSED top: malformed: defun"},
 		{"nested defun", `(if true (defun f (X) X) 1)`, "REFUSED top: malformed: defun"},
@@ -439,5 +443,87 @@ func TestClosedMacrosComeFirst(t *testing.T) {
 		if name != tc.late || late != (tc.late != "") {
 			t.Errorf("%s: got %q %v", tc.src, name, late)
 		}
+	}
+}
+
+// closedBootstrap replaces the two ends of the kernel's compiler. Both must
+// give the same bytes, and fail on the same programs. Each runs in a process
+// of its own, over the same programs in the same order.
+func TestClosedBootstrap(t *testing.T) {
+	sources := map[string]string{}
+	paths, _ := filepath.Glob("tests/*.shen")
+	more, _ := filepath.Glob("tests/closed/*.shen")
+	for _, path := range append(paths, more...) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sources[path] = string(data)
+	}
+	for _, x := range []string{
+		`[1 | 2]`, `[1 | 2 3]`, `[X |]`, `[a [b | c] | [d]]`, `(a . b)`, `($ abc)`, `<>`, `{ } | ; : := , a:b`,
+		`\* a \* b *\ c *\ x`, `\\ no newline`, `(a b`, `a)b`, `]`, `"open`, "a\x00b", "a\rb\tc",
+		`"c#65;c#200;"`, `"c#;c#x"`, `"c#1114112;"`, `"c#55296;"`, `"c#99999999999999999999;"`, `"é λ 😀"`, `é`,
+		`-1 +2 --3 1.5 .5 1e5 1.5e-3 1e400 007 123456789012345678901234567890 1e1e1 1.2.3 5.`, `-a +b - 1a a'b # @ !`,
+		`0.1 3.14159265358979 2.5e10 9007199254740993`, `(/. X X)`, `(define fail -> 1)`, `(define f X -> (fail))`, `()`, `(@p 1 2)`,
+	} {
+		sources[x] = x
+		sources["in "+x] = "(define q X -> X)\n(set a (cons " + x + " 1))\n"
+	}
+	names := slices.Sorted(maps.Keys(sources))
+	if mode, dir := os.Getenv("YGG_CLOSED_MODE"), os.Getenv("YGG_CLOSED_OUT"); dir != "" {
+		vm := new(kl.ControlFlow)
+		if err := bootKernel(vm, closedKernelVersion); err != nil {
+			t.Fatal(err)
+		}
+		if mode == "kernel" { // or the kernel cuts long forms
+			checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("set")), kl.MakeSymbol("*maximum-print-sequence-size*"), kl.MakeInteger(1000000000)))
+		}
+		stock := kl.PrimFunc(kl.MakeSymbol("read-file"))
+		for i, name := range names {
+			prog := filepath.Join(dir, strconv.Itoa(i)+".shen")
+			if err := os.WriteFile(prog, []byte(sources[name]), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			func() {
+				done := false
+				defer func() {
+					recover()
+					if !done { // a failed run can leave part of a file
+						os.Remove(filepath.Join(dir, strconv.Itoa(i)+".kl"))
+					}
+				}()
+				if mode == "kernel" {
+					checked(kl.Call(new(kl.ControlFlow), kl.PrimFunc(kl.MakeSymbol("bootstrap")), kl.MakeString(prog)))
+					done = true
+				} else {
+					kl.BindSymbolFunc(kl.MakeSymbol("read-file"), stock)
+					done = closedBootstrap(prog) == nil
+				}
+			}()
+		}
+		return
+	}
+	dirs := map[string]string{"kernel": t.TempDir(), "closed": t.TempDir()}
+	for mode, dir := range dirs {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestClosedBootstrap$")
+		cmd.Env = append(os.Environ(), "YGG_CLOSED_MODE="+mode, "YGG_CLOSED_OUT="+dir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", mode, err, out)
+		}
+	}
+	failed := 0
+	for i, name := range names {
+		want, err := os.ReadFile(filepath.Join(dirs["kernel"], strconv.Itoa(i)+".kl"))
+		got, err2 := os.ReadFile(filepath.Join(dirs["closed"], strconv.Itoa(i)+".kl"))
+		if (err == nil) != (err2 == nil) || !bytes.Equal(got, want) {
+			t.Errorf("%s\nclosed: %v %s\nkernel: %v %s", name, err2, got, err, want)
+		}
+		if err != nil {
+			failed++
+		}
+	}
+	if failed == 0 || failed > len(names)/2 {
+		t.Errorf("%d of %d sources failed to compile", failed, len(names))
 	}
 }

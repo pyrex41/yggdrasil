@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/pyrex41/shen-go/kl"
@@ -96,25 +98,12 @@ func worker(raw string) (err error) {
 	if r.Action == closedCompile {
 		kernel = closedKernelVersion
 	}
-	files, e := fs.Glob(embedded, "KLambda/"+kernel+"/*.kl")
-	if e != nil {
+	if e = bootKernel(vm, kernel); e != nil {
 		return e
 	}
-	for _, file := range files {
-		b, e := embedded.ReadFile(file)
-		if e != nil {
-			return e
-		}
-		load(vm, b)
-	}
-	kl.InstallKernelFast()
-	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("shen.initialise"))))
 	if r.Action == closedCompile {
-		// The kernel's own compiler, with none of the shaker loaded. It prints
-		// its result, so the printing limit has to go or long forms are cut.
-		checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("set")), kl.MakeSymbol("*maximum-print-sequence-size*"), kl.MakeInteger(1000000000)))
-		checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("bootstrap")), kl.MakeString(r.Program)))
-		return nil
+		// The kernel's own compiler, with none of the shaker loaded.
+		return closedBootstrap(r.Program)
 	}
 	load(vm, shakerImage)
 	reads := kl.Nil
@@ -140,6 +129,37 @@ func worker(raw string) (err error) {
 		row = kl.Cons(args[i], row)
 	}
 	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("yggdrasil.dispatch")), row))
+	return nil
+}
+
+// bootKernel loads and initialises one of the embedded kernels.
+func bootKernel(vm *kl.ControlFlow, version string) error {
+	files, e := fs.Glob(embedded, "KLambda/"+version+"/*.kl")
+	if e != nil {
+		return e
+	}
+	// The VM specialises calls of primitives until one it has already compiled
+	// a call of is redefined, and then runs slowly for good. sys.kl redefines
+	// some, so it goes first, as in kl.KernelLoadOrder. The files hold only
+	// definitions, so the order has no other effect.
+	slices.SortStableFunc(files, func(a, b string) int {
+		first := func(f string) int {
+			if strings.HasSuffix(f, "/sys.kl") {
+				return 0
+			}
+			return 1
+		}
+		return first(a) - first(b)
+	})
+	for _, file := range files {
+		b, e := embedded.ReadFile(file)
+		if e != nil {
+			return e
+		}
+		load(vm, b)
+	}
+	kl.InstallKernelFast()
+	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("shen.initialise"))))
 	return nil
 }
 

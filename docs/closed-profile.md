@@ -106,8 +106,10 @@ replacement needs its own equivalence argument: `shen.f-error` (plain error),
 procedures). Every other definition is the pinned source, byte for byte.
 `shen.initialise` is two assignments, for the constants a port does not supply.
 
-The program is compiled by the kernel's own `bootstrap`. None of the ordinary
-shake runs. Selection is one worklist traversal.
+The program is compiled by the kernel's own `bootstrap`, except that the text is
+read and the result printed by native code, for speed. A test compares the
+output with the unmodified compiler's, byte for byte. None of the ordinary shake
+runs. Selection is one worklist traversal.
 [Warshall's closure does not help](reachability.md).
 
 ## Evidence so far
@@ -126,8 +128,9 @@ The rules are in [checker/closed.shen](../checker/closed.shen) and the tests in
 - **Size**: `fib` needs 16 kernel functions, 1.8 KB of KLambda, against 19.5 KB
   from the ordinary shake. The executable is 0.4 MB on Shen/JIT (1.4 MB with the
   whole kernel) and 3.8 MB on shen-go (7.7 MB).
-- **Time**: 0.1 s for 10 functions, 0.3 s for 100, 3.7 s for 1,000 and 11 s for 2,000
-  (one run each). Large programs grow faster than linearly.
+- **Time**: about 0.06 s for a small program, 0.15 s for 1,000 functions, 0.25 s
+  for 2,000 and 0.4 s for 4,000. Starting up is most of the first figure and the
+  kernel's compiler most of the last.
 
 Comparing with a load of the source mattered. It found four programs the first
 version accepted and full Shen rejects: a type written as a call, a call before
