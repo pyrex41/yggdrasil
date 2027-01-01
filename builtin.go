@@ -92,7 +92,11 @@ func worker(raw string) (err error) {
 	if e != nil {
 		return e
 	}
-	files, e := fs.Glob(embedded, "KLambda/"+versions.DefaultKernel+"/*.kl")
+	kernel := versions.DefaultKernel
+	if r.Action == closedCompile {
+		kernel = closedKernelVersion
+	}
+	files, e := fs.Glob(embedded, "KLambda/"+kernel+"/*.kl")
 	if e != nil {
 		return e
 	}
@@ -105,6 +109,13 @@ func worker(raw string) (err error) {
 	}
 	kl.InstallKernelFast()
 	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("shen.initialise"))))
+	if r.Action == closedCompile {
+		// The kernel's own compiler, with none of the shaker loaded. It prints
+		// its result, so the printing limit has to go or long forms are cut.
+		checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("set")), kl.MakeSymbol("*maximum-print-sequence-size*"), kl.MakeInteger(1000000000)))
+		checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("bootstrap")), kl.MakeString(r.Program)))
+		return nil
+	}
 	load(vm, shakerImage)
 	reads := kl.Nil
 	for i := len(r.Reads) - 1; i >= 0; i-- {

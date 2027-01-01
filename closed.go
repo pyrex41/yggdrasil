@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -19,7 +18,7 @@ import (
 // The closed profile (docs/closed-profile.md) accepts pure programs that run
 // without a Shen environment and refuses everything else. The rules live in
 // checker/closed.shen. This file supplies the pinned kernel and the tables,
-// and prints the verdict. It builds nothing.
+// prints the verdict, and writes the slice of an accepted program.
 
 //go:embed checker/closed.kl
 var closedImage []byte
@@ -66,56 +65,150 @@ func klSymbols(names []string) kl.Obj {
 	return klList(rows)
 }
 
-// closedKernel returns the kernel rows with the profile's replacements made.
-var closedKernel = sync.OnceValues(func() (kl.Obj, error) {
-	replacement := map[string]kl.Obj{}
-	row := func(form kl.Obj) (string, kl.Obj) {
-		d := kl.ListToSlice(form)
-		return kl.GetSymbol(d[1]), klList([]kl.Obj{d[1], kl.MakeInteger(len(kl.ListToSlice(d[2]))), d[2], d[3]})
+// closedDef is one kernel definition: what the checker reads, and the exact
+// source bytes it was read from, which are what the slice carries.
+type closedDef struct {
+	name   string
+	row    kl.Obj // [Name Arity Params Body]
+	source []byte
+}
+
+// closedForms splits KLambda text into its parenthesised toplevel forms. KL
+// strings have no escapes, so counting parentheses outside them is exact.
+func closedForms(src []byte) (spans [][2]int, err error) {
+	depth, start, quoted := 0, 0, false
+	for i, c := range src {
+		switch {
+		case c == '"':
+			quoted = !quoted
+		case quoted:
+		case c == '(':
+			if depth == 0 {
+				start = i
+			}
+			depth++
+		case c == ')':
+			if depth--; depth < 0 {
+				return nil, errors.New("unbalanced KLambda")
+			}
+			if depth == 0 {
+				spans = append(spans, [2]int{start, i + 1})
+			}
+		}
 	}
-	forms, err := kl.ReadForms(bytes.NewReader(closedRuntime))
+	if depth != 0 || quoted {
+		return nil, errors.New("unterminated KLambda")
+	}
+	return spans, nil
+}
+
+func closedDefs(src []byte) (defs []closedDef, err error) {
+	spans, err := closedForms(src)
 	if err != nil {
 		return nil, err
 	}
-	for _, form := range forms {
-		name, r := row(form)
-		replacement[name] = r
+	for _, s := range spans {
+		text := src[s[0]:s[1]]
+		forms, err := kl.ReadForms(bytes.NewReader(text))
+		if err != nil {
+			return nil, err
+		}
+		if len(forms) != 1 {
+			return nil, errors.New("misread KLambda form")
+		}
+		d := kl.ListToSlice(forms[0])
+		if len(d) != 4 || d[0] != kl.MakeSymbol("defun") {
+			continue
+		}
+		row := klList([]kl.Obj{d[1], kl.MakeInteger(len(kl.ListToSlice(d[2]))), d[2], d[3]})
+		defs = append(defs, closedDef{kl.GetSymbol(d[1]), row, text})
+	}
+	return defs, nil
+}
+
+// closedKernel returns the kernel in load order with the profile's
+// replacements made.
+var closedKernel = sync.OnceValues(func() ([]closedDef, error) {
+	replacement := map[string]closedDef{}
+	defs, err := closedDefs(closedRuntime)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range defs {
+		replacement[d.name] = d
 	}
 	files, err := fs.Glob(embedded, "KLambda/"+closedKernelVersion+"/*.kl")
 	if err != nil {
 		return nil, err
 	}
-	var rows []kl.Obj
+	var kernel []closedDef
 	for _, file := range files {
 		data, err := embedded.ReadFile(file)
 		if err != nil {
 			return nil, err
 		}
-		if forms, err = kl.ReadForms(bytes.NewReader(data)); err != nil {
+		if defs, err = closedDefs(data); err != nil {
 			return nil, err
 		}
-		for _, form := range forms {
-			if d := kl.ListToSlice(form); len(d) != 4 || d[0] != kl.MakeSymbol("defun") {
-				continue
+		for _, d := range defs {
+			if sub, ok := replacement[d.name]; ok {
+				delete(replacement, d.name)
+				d = sub
 			}
-			name, r := row(form)
-			if sub, ok := replacement[name]; ok {
-				r = sub
-				delete(replacement, name)
-			}
-			rows = append(rows, r)
+			kernel = append(kernel, d)
 		}
 	}
-	if len(rows) == 0 || len(replacement) != 0 {
+	if len(kernel) == 0 || len(replacement) != 0 {
 		return nil, fmt.Errorf("kernel %s does not match the closed-profile runtime", closedKernelVersion)
 	}
-	return klList(rows), nil
+	return kernel, nil
+})
+
+// closedReserved reads the names the kernel refuses to let a program define
+// off the initialiser that stores them:
+//
+//	(put shen shen.external-symbols (cons ! (cons (intern "}") ...)) ...)
+var closedReserved = sync.OnceValues(func() ([]string, error) {
+	data, err := embedded.ReadFile("KLambda/" + closedKernelVersion + "/init.kl")
+	if err != nil {
+		return nil, err
+	}
+	forms, err := kl.ReadForms(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	var walk func(kl.Obj)
+	walk = func(x kl.Obj) {
+		row := closedSlice(x)
+		if len(row) == 5 && row[0] == kl.MakeSymbol("put") && row[2] == kl.MakeSymbol("shen.external-symbols") {
+			for cell := closedSlice(row[3]); len(cell) == 3; cell = closedSlice(cell[2]) {
+				if quoted := closedSlice(cell[1]); len(quoted) == 2 && quoted[0] == kl.MakeSymbol("intern") && kl.IsString(quoted[1]) {
+					names = append(names, kl.GetString(quoted[1]))
+				} else if kl.IsSymbol(cell[1]) {
+					names = append(names, kl.GetSymbol(cell[1]))
+				}
+			}
+		}
+		for _, y := range row {
+			walk(y)
+		}
+	}
+	walk(klList(forms))
+	if !slices.Contains(names, "run") || !slices.Contains(names, "absvector") {
+		return nil, errors.New("the kernel's reserved names were not found")
+	}
+	// The reader turns these three into values, so the walk cannot see them.
+	return append(names, "true", "false", "<>"), nil
 })
 
 // closedCheck applies the rules to one program's compiled KLambda.
 func closedCheck(app []byte) (v closedVerdict, err error) {
 	defer func() {
 		if r := recover(); r != nil {
+			if obj, ok := r.(kl.Obj); ok {
+				r = kl.ObjString(obj)
+			}
 			err = fmt.Errorf("closed checker: %v", r)
 		}
 	}()
@@ -127,16 +220,24 @@ func closedCheck(app []byte) (v closedVerdict, err error) {
 	if err != nil {
 		return v, err
 	}
+	reserved, err := closedReserved()
+	if err != nil {
+		return v, err
+	}
+	rows := make([]kl.Obj, len(kernel))
+	for i, d := range kernel {
+		rows[i] = d.row
+	}
 	var own, prims []kl.Obj
 	for _, form := range forms {
 		if d := closedSlice(form); len(d) == 4 && d[0] == kl.MakeSymbol("defun") && kl.IsSymbol(d[1]) {
-			own = append(own, klList([]kl.Obj{d[1], kl.MakeInteger(len(closedSlice(d[2])))}))
+			own = append(own, klList([]kl.Obj{d[1], kl.MakeInteger(len(closedSlice(d[2]))), d[2], d[3]}))
 		}
 	}
 	for name, arity := range closedPrimitives {
 		prims = append(prims, klList([]kl.Obj{kl.MakeSymbol(name), kl.MakeInteger(arity)}))
 	}
-	context := klList([]kl.Obj{klList(own), klList(prims), kernel, klSymbols(closedBanned), klSymbols(closedConstants)})
+	context := klList([]kl.Obj{klList(own), klList(prims), klList(rows), klSymbols(closedBanned), klSymbols(closedConstants), klSymbols(reserved)})
 	vm := new(kl.ControlFlow)
 	load(vm, closedImage)
 	result := kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("yk.check")), klList(forms), context)
@@ -176,44 +277,278 @@ func closedReason(row []kl.Obj) string {
 	return s
 }
 
-// closedProgram compiles one source file with the built-in host and checks it.
-// The full export is used because it is the compiler's output unaltered: none
-// of the ordinary shake's analysis runs, so none of it has to be trusted here.
-func closedProgram(prog string) (v closedVerdict, err error) {
+// closedLateMacro finds the first macro that does not precede all other code.
+// The export expands macros throughout the file. Full Shen expands one only in
+// what follows it. The two agree when macros come first. This is a question
+// about the source, which the compiled KLambda no longer answers.
+func closedLateMacro(src string) (name string, late bool) {
+	depth, other := 0, false
+	for i := 0; i < len(src); i++ {
+		rest := src[i:]
+		skip := func(from int, end string) {
+			if n := strings.Index(rest[from:], end); n >= 0 {
+				i += from + n + len(end) - 1
+			} else {
+				i = len(src)
+			}
+		}
+		switch {
+		case strings.HasPrefix(rest, `\\`):
+			skip(2, "\n")
+		case strings.HasPrefix(rest, `\*`):
+			skip(2, `*\`)
+		case rest[0] == '"':
+			other = other || depth == 0
+			skip(1, `"`)
+		case rest[0] == '(' || rest[0] == '[':
+			word := strings.Fields(rest[1:])
+			if rest[0] == '(' && len(word) > 0 && word[0] == "defmacro" {
+				if other || depth > 0 {
+					return strings.Join(word[1:min(2, len(word))], ""), true
+				}
+			} else if depth == 0 {
+				other = true
+			}
+			depth++
+		case rest[0] == ')' || rest[0] == ']':
+			depth--
+		case depth == 0 && !strings.ContainsRune(" \t\r\n", rune(rest[0])):
+			other = true
+		}
+	}
+	return "", false
+}
+
+// closedCompile is the worker action behind closedProgram.
+const closedCompile = "closed-compile"
+
+// closedProgram compiles one source file with the kernel's own compiler and
+// checks the result. It returns the compiled file's name and bytes along with
+// the verdict. None of the ordinary shake runs, so none of it is trusted.
+func closedProgram(prog string) (name string, app []byte, v closedVerdict, err error) {
+	name = strings.TrimSuffix(filepath.Base(prog), ".shen") + ".kl"
+	if strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == '"' || r == '\\' }) {
+		return "", nil, v, fmt.Errorf("unsuitable file name %q", prog)
+	}
+	source, err := os.ReadFile(prog)
+	if err != nil {
+		return "", nil, v, err
+	}
 	tmp, err := os.MkdirTemp("", "ygg-closed-")
 	if err != nil {
-		return v, err
+		return "", nil, v, err
 	}
 	defer os.RemoveAll(tmp)
-	if _, err = shakeMode(prog, tmp, []string{"builtin"}, "sub", true, shakeOpts{kernel: closedKernelVersion, full: true}); err != nil {
-		return v, err
+	// The compiler writes beside its input, so give it a copy.
+	if err = os.WriteFile(filepath.Join(tmp, "program.shen"), source, 0o600); err != nil {
+		return "", nil, v, err
 	}
-	manifest, err := os.ReadFile(filepath.Join(tmp, "yggdrasil.manifest.txt"))
+	out, err := (request{Action: closedCompile, Program: "program.shen"}).invoke(tmp, []string{"builtin"}, "")
 	if err != nil {
-		return v, err
+		return "", nil, v, fmt.Errorf("the program does not compile\n%s", strings.TrimSpace(out))
 	}
-	users := regexp.MustCompile("(?m)^user=(.*)$").FindAllSubmatch(manifest, -1)
-	if len(users) == 0 {
-		return v, errors.New("the export names no program file")
+	if app, err = os.ReadFile(filepath.Join(tmp, "program.kl")); err != nil {
+		return "", nil, v, err
 	}
-	if len(users) > 1 {
-		v.Reasons = []string{"REFUSED top: files: the program loads other files"}
-		return v, nil
+	if v, err = closedCheck(app); err != nil {
+		return "", nil, v, err
 	}
-	app, err := os.ReadFile(filepath.Join(tmp, string(users[0][1])))
+	if macro, late := closedLateMacro(string(source)); late {
+		v.Reasons = append([]string{"REFUSED top: macro-after-code: " + macro}, v.Reasons...)
+	}
+	return name, app, v, nil
+}
+
+// The kernel's own initialiser is not in the slice. This one writes the two
+// constants the port does not supply, under the name builders already call.
+const closedInit = `(defun shen.initialise () (do (set *hush* false) (set *maximum-print-sequence-size* 20)))`
+
+// closedExport returns the files of an accepted program's
+// slice, in the format of docs/targets.md.
+func closedExport(name string, app []byte, v closedVerdict) (map[string][]byte, error) {
+	if len(v.Reasons) > 0 {
+		return nil, errors.New("refused programs have no slice")
+	}
+	if name == "kernel.kl" {
+		return nil, errors.New("a program cannot be called kernel")
+	}
+	defs, err := closedKernel()
 	if err != nil {
-		return v, err
+		return nil, err
 	}
-	return closedCheck(app)
+	var kernel bytes.Buffer
+	kept := 0
+	for _, d := range defs {
+		// shen.initialise calls do, whether or not the program does.
+		if d.name == "do" || slices.Contains(v.Kernel, d.name) {
+			kernel.Write(d.source)
+			kernel.WriteString("\n\n")
+			kept++
+		}
+	}
+	want := len(v.Kernel)
+	if !slices.Contains(v.Kernel, "do") {
+		want++
+	}
+	if kept != want {
+		return nil, fmt.Errorf("found %d of %d kernel functions", kept, want)
+	}
+	kernel.WriteString(closedInit + "\n")
+	user, fns, err := closedUser(app)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{"kernel.kl": kernel.Bytes(), name: user}
+	prims, err := closedUsed(kernel.Bytes(), user)
+	if err != nil {
+		return nil, err
+	}
+	files["yggdrasil.manifest"], files["yggdrasil.manifest.txt"] = closedManifests(name, fns, prims)
+	return files, nil
+}
+
+// closedUser drops the signatures the checker skipped and copies every other
+// byte. It also lists the program's functions as "name arity".
+func closedUser(app []byte) (out []byte, fns []string, err error) {
+	spans, err := closedForms(app)
+	if err != nil {
+		return nil, nil, err
+	}
+	from := 0
+	for _, s := range spans {
+		forms, err := kl.ReadForms(bytes.NewReader(app[s[0]:s[1]]))
+		if err != nil || len(forms) != 1 {
+			return nil, nil, errors.Join(err, errors.New("misread program form"))
+		}
+		switch d := closedSlice(forms[0]); {
+		case len(d) == 3 && d[0] == kl.MakeSymbol("declare"):
+			out = append(out, app[from:s[0]]...)
+			from = s[1]
+		case len(d) == 4 && d[0] == kl.MakeSymbol("defun"):
+			fns = append(fns, fmt.Sprintf("%s %d", kl.GetSymbol(d[1]), len(closedSlice(d[2]))))
+		}
+	}
+	return append(out, app[from:]...), fns, nil
+}
+
+var closedSpecial = strings.Fields("defun lambda let if cond and or freeze trap-error set value")
+
+// closedUsed lists the primitives the slice names. Allowed ones cannot occur
+// as data, so an occurrence is a call.
+func closedUsed(sources ...[]byte) ([]string, error) {
+	seen := map[string]bool{}
+	var walk func(kl.Obj)
+	walk = func(x kl.Obj) {
+		if kl.IsSymbol(x) {
+			seen[kl.GetSymbol(x)] = true
+			return
+		}
+		for _, y := range closedSlice(x) {
+			walk(y)
+		}
+	}
+	for _, src := range sources {
+		forms, err := kl.ReadForms(bytes.NewReader(src))
+		if err != nil {
+			return nil, err
+		}
+		for _, form := range forms {
+			walk(form)
+		}
+	}
+	var out []string
+	for name := range seen {
+		if _, ok := closedPrimitives[name]; ok || slices.Contains(closedSpecial, name) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+// closedManifests writes version 4 of the manifest, as yggdrasil.shen does,
+// with one more key: profile=closed. Builders ignore keys they do not know.
+func closedManifests(user string, fns, prims []string) (sexp, text []byte) {
+	required := slices.DeleteFunc(slices.Clone(prims), func(p string) bool { return p == "write-string" })
+	var optional []string
+	if len(required) != len(prims) {
+		optional = []string{"write-string"}
+	}
+	var reaches []string
+	cannot := []string{"eval"}
+	for _, c := range [][2]string{{"read", "read-byte"}, {"write", "write-byte"}} {
+		if slices.Contains(prims, c[1]) {
+			reaches = append(reaches, c[0])
+		} else {
+			cannot = append(cannot, c[0])
+		}
+	}
+	cannot = append(cannot, "file", "clock")
+	var s, t bytes.Buffer
+	line := func(sexpKey, key, value string) {
+		fmt.Fprintf(&s, "(%q %s)\n", sexpKey, value)
+		fmt.Fprintf(&t, "%s=%s\n", key, strings.Trim(value, `"`))
+	}
+	list := func(sexpKey, key string, values []string) {
+		fmt.Fprintf(&s, "(%s)\n", strings.Join(append([]string{fmt.Sprintf("%q", sexpKey)}, values...), " "))
+		for _, value := range values {
+			fmt.Fprintf(&t, "%s=%s\n", key, value)
+		}
+	}
+	line("yggdrasil-manifest", "manifest-version", "4")
+	line("kernel-version", "kernel-version", `"`+closedKernelVersion+`"`)
+	line("kernel", "kernel", `"kernel.kl"`)
+	line("init", "init", "shen.initialise")
+	line("user", "user", `"`+user+`"`)
+	for _, fn := range fns {
+		line("fn", "fn", fn)
+	}
+	list("primitives", "primitive", required)
+	list("primitives-optional", "primitive-optional", optional)
+	list("globals", "global", []string{"*stinput*", "*stoutput*"})
+	line("needs-eval", "needs-eval", "false")
+	line("init-order", "init-order", "checked")
+	line("computed-names", "computed-names", `"none"`)
+	line("pruned-init", "pruned-init", "0")
+	list("reaches", "reaches", reaches)
+	list("cannot-reach", "cannot-reach", cannot)
+	line("profile", "profile", `"closed"`)
+	return s.Bytes(), t.Bytes()
+}
+
+// closedPublish writes the slice the way an ordinary shake does: staged
+// beside its destination, then moved into place with rollback.
+func closedPublish(dest string, files map[string][]byte) error {
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp(dest, ".ygg-export-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	var names []string
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(stage, name), data, 0o644); err != nil {
+			return err
+		}
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return publishExport(stage, dest, names, os.Rename)
 }
 
 // cmdClosed exits 0 when accepted, 1 when refused, 2 when it cannot tell.
-func cmdClosed(args []string) int {
-	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
-		fmt.Fprintln(os.Stderr, "usage: yggdrasil check --closed PROG")
+func cmdClosed(mode string, args []string) int {
+	usage, want := "usage: yggdrasil check --closed PROG", 1
+	if mode == "shake" {
+		usage, want = "usage: yggdrasil shake --closed PROG OUTDIR", 2
+	}
+	if len(args) != want || slices.ContainsFunc(args, func(a string) bool { return a == "" || a[0] == '-' }) {
+		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	v, err := closedProgram(args[0])
+	name, app, v, err := closedProgram(args[0])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "yggdrasil: not checked:", err)
 		return 2
@@ -222,10 +557,23 @@ func cmdClosed(args []string) int {
 		fmt.Fprintln(os.Stderr, strings.Join(v.Reasons, "\n"))
 		return 1
 	}
-	fmt.Printf("ACCEPTED closed profile (rules checked, equivalence unproved, nothing built)\nkernel functions: %d", len(v.Kernel))
-	if len(v.Kernel) > 0 {
-		fmt.Printf(" (%s)", strings.Join(v.Kernel, " "))
+	fmt.Println("ACCEPTED closed profile (rules checked, equivalence unproved)")
+	if mode == "check" {
+		fmt.Printf("kernel functions: %d", len(v.Kernel))
+		if len(v.Kernel) > 0 {
+			fmt.Printf(" (%s)", strings.Join(v.Kernel, " "))
+		}
+		fmt.Println()
+		return 0
 	}
-	fmt.Println()
+	files, err := closedExport(name, app, v)
+	if err == nil {
+		err = closedPublish(args[1], files)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "yggdrasil: not written:", err)
+		return 2
+	}
+	fmt.Printf("shaken -> %s\nkernel.kl: %d functions, %d bytes\n", args[1], len(v.Kernel), len(files["kernel.kl"]))
 	return 0
 }

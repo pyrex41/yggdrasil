@@ -3,11 +3,13 @@
 \\ refuse. The compiled image uses KLambda primitives only, so it loads
 \\ without a Shen kernel.
 \\
-\\ A context C is [Own Prims Kernel Banned Constants]:
-\\   Own, Prims   rows [Name Arity]
+\\ A context C is [Own Prims Kernel Banned Constants Reserved]:
+\\   Own          rows [Name Arity Params Body]
+\\   Prims        rows [Name Arity]
 \\   Kernel       rows [Name Arity Params Body], replacements already applied
 \\   Banned       function names that are neither own nor an allowed primitive
 \\   Constants    the globals every binary starts with
+\\   Reserved     names the kernel does not let a program define
 \\ A reason is [Where Rule Name]. The rule `call` is not a reason: it records
 \\ a call to a kernel function, which yk.kernel then checks by the same rules.
 
@@ -33,18 +35,19 @@
   [] N -> N
   [_ | T] N -> (yk.size T (+ N 1)))
 
-(define yk.own       [Own _ _ _ _] -> Own)
-(define yk.prims     [_ Prims _ _ _] -> Prims)
-(define yk.rows      [_ _ Kernel _ _] -> Kernel)
-(define yk.banned    [_ _ _ Banned _] -> Banned)
-(define yk.constants [_ _ _ _ Constants] -> Constants)
+(define yk.own       [Own | _] -> Own)
+(define yk.prims     [_ Prims | _] -> Prims)
+(define yk.rows      [_ _ Kernel | _] -> Kernel)
+(define yk.banned    [_ _ _ Banned | _] -> Banned)
+(define yk.constants [_ _ _ _ Constants _] -> Constants)
+(define yk.reserved  [_ _ _ _ _ Reserved] -> Reserved)
 
 (define yk.row?
   F Rows -> (cons? (yk.row F Rows)))
 
 \\ Special forms are included: some ports also bind them as functions.
 (define yk.form?
-  F -> (yk.member F [defun lambda let if cond and or freeze thaw trap-error]))
+  F -> (yk.member F [defun lambda let if cond and or freeze trap-error]))
 
 (define yk.function?
   X C -> (or (yk.form? X)
@@ -67,7 +70,6 @@
   [or A B] Env W C Acc -> (yk.args [A B] Env W C Acc)
   [trap-error A B] Env W C Acc -> (yk.args [A B] Env W C Acc)
   [freeze A] Env W C Acc -> (yk.expr A Env W C Acc)
-  [thaw A] Env W C Acc -> (yk.expr A Env W C Acc)
   \\ A failure handler is told which function failed, by name. The profile's
   \\ handler only prints that name, so it is not a function used as a value.
   [shen.f-error F] _ W _ Acc -> [[W call shen.f-error] | Acc]
@@ -88,6 +90,8 @@
 \\ The result of any expression may be applied to one argument. No symbol
 \\ that names a function can be that result, so it is a closure or an error.
 (define yk.value-call
+  \\ (defun thaw (F) (F)) is the one place a value is applied to nothing.
+  F [] Env thaw C Acc -> (yk.head F Env thaw C Acc)
   F [A] Env W C Acc -> (yk.expr A Env W C (yk.head F Env W C Acc))
   F As Env W C Acc -> (yk.args As Env W C
                         (yk.head F Env W C [[W malformed value-call] | Acc])))
@@ -162,10 +166,47 @@
     (yk.program T [F | Seen] C
       (yk.expr Body Params F C (yk.binders Params F C (yk.fresh F Seen C Acc))))
   [[defun | _] | T] Seen C Acc -> (yk.program T Seen C [[top malformed defun] | Acc])
-  \\ A signature only informs the typechecker, which the binary lacks.
-  [[declare F _] | T] Seen C Acc -> (yk.program T Seen C Acc)
-                                    where (if (cons? F) false true)
-  [X | T] Seen C Acc -> (yk.program T Seen C (yk.expr X [] top C Acc)))
+  [[declare F Type] | T] Seen C Acc -> (yk.program T [[declare F] | Seen] C Acc)
+                                       where (yk.signature? F Type Seen C)
+  [X | T] Seen C Acc ->
+    (yk.program T Seen C
+      (yk.early (yk.mentions X C []) [] Seen C (yk.expr X [] top C Acc))))
+
+\\ Full Shen defines functions as it reaches them. So an expression must not
+\\ lead to a function defined below it, whether or not it would be called.
+\\ A function name can only occur where it is called, so mentions are calls.
+(define yk.early
+  [] _ _ _ Acc -> Acc
+  [F | Fs] Done Seen C Acc -> (yk.early Fs Done Seen C Acc) where (yk.member F Done)
+  [F | Fs] Done Seen C Acc ->
+    (yk.early (yk.mentions (yk.body (yk.row F (yk.own C))) C Fs) [F | Done] Seen C Acc)
+    where (yk.member F Seen)
+  [F | Fs] Done Seen C Acc ->
+    (yk.early Fs [F | Done] Seen C [[top called-before-definition F] | Acc]))
+
+(define yk.body
+  [_ _ _ Body] -> Body)
+
+(define yk.mentions
+  [X | Y] C Acc -> (yk.mentions X C (yk.mentions Y C Acc))
+  X C Acc -> [X | Acc] where (yk.row? X (yk.own C))
+  _ _ Acc -> Acc)
+
+\\ A signature informs only the typechecker, which the binary lacks, so it
+\\ can be skipped when evaluating it does nothing else. Its type must be
+\\ literal data: in (declare f (string --> string)) the type is a call of a
+\\ function named string. Declaring a function that already has a type, as
+\\ kernel functions do, can print a warning. A dotted type fails.
+(define yk.signature?
+  F Type Seen C -> (and (yk.row? F (yk.own C))
+                        (and (if (yk.member [declare F] Seen) false true)
+                             (yk.literal? Type))))
+
+(define yk.literal?
+  [cons A []] -> (yk.literal? A)
+  [cons A [cons | B]] -> (and (yk.literal? A) (yk.literal? [cons | B]))
+  [_ | _] -> false
+  _ -> true)
 
 (define yk.binders
   [] _ _ Acc -> Acc
@@ -174,10 +215,11 @@
 
 (define yk.fresh
   F Seen C Acc -> [[F redefines F] | Acc]
-    where (or (yk.form? F)
+    where (or (or (= F true) (= F false)) (or (yk.form? F)
               (or (yk.member F Seen)
                   (or (yk.member F (yk.banned C))
-                      (or (yk.row? F (yk.prims C)) (yk.row? F (yk.rows C))))))
+                      (or (yk.member F (yk.reserved C))
+                          (or (yk.row? F (yk.prims C)) (yk.row? F (yk.rows C))))))))
   _ _ _ Acc -> Acc)
 
 \\ Replace each kernel call by the reason its callee is refused, if any, and

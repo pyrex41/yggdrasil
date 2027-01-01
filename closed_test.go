@@ -23,13 +23,28 @@ func TestClosedRules(t *testing.T) {
 		{"kernel call", `(append (cons 1 ()) ())`, ""},
 		{"map", `(map (lambda X (+ X 1)) (cons 1 ()))`, ""},
 		{"print", `(pr (shen.app 1 "" shen.a) (stoutput))`, ""},
+		{"mutual recursion", `(defun f (X) (g X)) (defun g (X) (f X)) (f 1)`, ""},
+		{"thaw", `(thaw (freeze 1))`, ""},
+		{"reserved name as data", `(cons run (cons string ()))`, ""},
 		{"own failure", `(defun f (X) (shen.f-error f))`, ""},
 		{"curried", `(defun f (G) ((G 1) 2))`, ""},
 		{"constant", `(value *stinput*)`, ""},
 		{"signature", `(defun f (X) X) (declare f (cons number (cons --> ())))`, ""},
+		{"nested signature", `(declare f (cons (cons list (cons A ())) (cons --> (cons A ())))) (defun f (X) X)`, ""},
 		{"string is not a name", `(cn "reverse" "eval-kl")`, ""},
 
+		{"signature that is a call", `(defun f (X) X) (declare f (string --> string))`, "REFUSED top: kernel: declare"},
+		{"signature with a call", `(defun f (X) X) (declare f (cons (string) ()))`, "REFUSED top: kernel: declare"},
+		{"dotted signature", `(defun f (X) X) (declare f (cons number -->))`, "REFUSED top: kernel: declare"},
+		{"kernel signature", `(declare append (cons number ()))`, "REFUSED top: kernel: declare"},
+		{"two signatures", `(defun f (X) X) (declare f number) (declare f string)`, "REFUSED top: kernel: declare"},
+		{"nested declare", `(defun f (X) X) (if true (declare f number) 1)`, "REFUSED top: kernel: declare"},
+
 		{"own name", `(defun f (X) X) (cons f ())`, "REFUSED top: name-as-value: f"},
+		{"called early", `(f 1) (defun f (X) X)`, "REFUSED top: called-before-definition: f"},
+		{"called early through another", `(defun f (X) (g X)) (f 1) (defun g (X) X)`, "REFUSED top: called-before-definition: g"},
+		{"reserved name", `(defun run (X) X)`, "REFUSED run: redefines: run"},
+		{"true", `(defun true (X) X)`, "REFUSED true: redefines: true"},
 		{"later name", `(cons f ()) (defun f (X) X)`, "REFUSED top: name-as-value: f"},
 		{"kernel name", `(cons reverse ())`, "REFUSED top: name-as-value: reverse"},
 		{"primitive name", `(cons + ())`, "REFUSED top: name-as-value: +"},
@@ -111,6 +126,9 @@ func TestClosedKernelFunctions(t *testing.T) {
 	if err != nil || len(v.Reasons) > 0 {
 		t.Fatal(err, v.Reasons)
 	}
+	if thaw, err := closedCheck([]byte(`(thaw (freeze 1))`)); err != nil || !slices.Equal(thaw.Kernel, []string{"thaw"}) {
+		t.Errorf("thaw needs %v, %v", thaw.Kernel, err)
+	}
 	for _, f := range []string{"append", "pr", "shen.app", "shen.arg->str"} {
 		if !slices.Contains(v.Kernel, f) {
 			t.Errorf("%s missing from %v", f, v.Kernel)
@@ -145,7 +163,7 @@ func TestClosedCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accepted := strings.Fields("fib hello joy-sum partial stdin-sum typed-bad typed-ok typed-unsigned")
+	accepted := strings.Fields("fib hello joy-sum partial stdin-sum typed-unsigned")
 	files, err := filepath.Glob("tests/*.shen")
 	if err != nil {
 		t.Fatal(err)
@@ -185,13 +203,6 @@ func TestClosedCorpus(t *testing.T) {
 			text, code := stdout.String(), 0
 			if want != "ACCEPTED" {
 				text, code = stderr.String(), 1
-			}
-			if filepath.Base(file) == "init-order-bad.shen" {
-				// The exporter cannot compile this one, so there is no verdict.
-				if got := cmd.ProcessState.ExitCode(); got != 2 || stdout.Len() > 0 {
-					t.Fatalf("exit %d, want 2\n%s", got, stdout.String())
-				}
-				return
 			}
 			if got := cmd.ProcessState.ExitCode(); got != code {
 				t.Fatalf("exit %d, want %d\n%s%s", got, code, stdout.String(), stderr.String())
@@ -255,37 +266,28 @@ func TestClosedRunHelper(t *testing.T) {
 		os.Exit(8)
 	}
 	vm := new(kl.ControlFlow)
+	var kernel []string
 	if mode == "full" {
-		files, _ := filepath.Glob("KLambda/" + closedKernelVersion + "/*.kl")
-		for _, file := range files {
-			data, err := os.ReadFile(file)
-			if err != nil {
-				os.Exit(8)
-			}
-			load(vm, data)
-		}
-		checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("shen.initialise"))))
+		kernel, _ = filepath.Glob("KLambda/" + closedKernelVersion + "/*.kl")
 	} else {
-		v, err := closedCheck(app)
-		rows, kernelErr := closedKernel()
-		if err != nil || kernelErr != nil || len(v.Reasons) > 0 {
+		kernel = []string{filepath.Join(filepath.Dir(path), "kernel.kl")}
+	}
+	for _, file := range kernel {
+		data, err := os.ReadFile(file)
+		if err != nil {
 			os.Exit(8)
 		}
-		load(vm, []byte(`(set *hush* false) (set *maximum-print-sequence-size* 20)`))
-		for _, row := range kl.ListToSlice(rows) {
-			d := kl.ListToSlice(row)
-			name := kl.GetSymbol(d[0])
-			if slices.Contains(v.Kernel, name) && "without "+name != mode {
-				checked(kl.Eval(vm, klList([]kl.Obj{kl.MakeSymbol("defun"), d[0], d[2], d[3]})))
-			}
+		if name, ok := strings.CutPrefix(mode, "without "); ok {
+			data = bytes.Replace(data, []byte("(defun "+name+" "), []byte("(defun removed "), 1)
 		}
+		load(vm, data)
 	}
+	checked(kl.Call(vm, kl.PrimFunc(kl.MakeSymbol("shen.initialise"))))
 	load(vm, app)
 	os.Exit(0)
 }
 
-// An accepted program runs on nothing but the kernel functions the checker
-// lists, and then reads, writes and ends as it does under the full kernel.
+// An accepted program runs on nothing but its own slice, and then reads, writes and ends as it does under the full kernel.
 func TestClosedRuns(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds standalone CLI")
@@ -294,11 +296,11 @@ func TestClosedRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, prog := range strings.Fields("fib hello joy-sum partial stdin-sum typed-ok closed/accept-higher-order closed/accept-symbols closed/accept-failure") {
+	for _, prog := range strings.Fields("fib hello joy-sum partial stdin-sum closed/accept-signature closed/accept-higher-order closed/accept-symbols closed/accept-failure closed/accept-printing closed/accept-many-clauses closed/accept-library closed/accept-errors closed/accept-numbers closed/accept-backtrack closed/accept-where-str") {
 		t.Run(prog, func(t *testing.T) {
 			t.Parallel()
 			out := t.TempDir()
-			if b, err := exec.Command(exe, "shake", "tests/"+prog+".shen", out, "--host", "builtin").CombinedOutput(); err != nil {
+			if b, err := exec.Command(exe, "shake", "--closed", "tests/"+prog+".shen", out).CombinedOutput(); err != nil {
 				t.Fatalf("%v %s", err, b)
 			}
 			run := func(mode string) (string, int) {
@@ -330,5 +332,112 @@ func TestClosedRuns(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestClosedExport(t *testing.T) {
+	app := []byte("(declare f (cons number (cons --> (cons number ()))))\n\n(defun f (X) (+ X 1))\n\n(pr \"(a \" (stoutput))\n")
+	v, err := closedCheck(app)
+	if err != nil || len(v.Reasons) > 0 {
+		t.Fatal(err, v.Reasons)
+	}
+	files, err := closedExport("p.kl", app, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(files["p.kl"]), "\n\n(defun f (X) (+ X 1))\n\n(pr \"(a \" (stoutput))\n"; got != want {
+		t.Errorf("program %q, want %q", got, want)
+	}
+	// Every definition is the pinned source's own text, or a replacement.
+	source := slices.Clone(closedRuntime)
+	paths, _ := filepath.Glob("KLambda/" + closedKernelVersion + "/*.kl")
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source = append(source, data...)
+	}
+	kernel := files["kernel.kl"]
+	spans, err := closedForms(kernel)
+	if err != nil || len(spans) != len(v.Kernel)+1 {
+		t.Fatalf("%d forms for %d functions: %v", len(spans), len(v.Kernel), err)
+	}
+	for _, s := range spans[:len(spans)-1] {
+		if !bytes.Contains(source, kernel[s[0]:s[1]]) {
+			t.Errorf("not kernel source: %s", kernel[s[0]:s[1]])
+		}
+	}
+	text := string(files["yggdrasil.manifest.txt"])
+	for _, line := range []string{"manifest-version=4", "kernel-version=43.9", "kernel=kernel.kl", "init=shen.initialise", "user=p.kl", "fn=f 1", "primitive=+", "primitive-optional=write-string", "needs-eval=false", "reaches=write", "cannot-reach=eval", "cannot-reach=file", "profile=closed"} {
+		if !slices.Contains(strings.Split(text, "\n"), line) {
+			t.Errorf("manifest has no %s", line)
+		}
+	}
+	if _, err := kl.ReadForms(bytes.NewReader(files["yggdrasil.manifest"])); err != nil {
+		t.Error(err)
+	}
+	if _, err := closedExport("p.kl", app, closedVerdict{Reasons: []string{"x"}}); err == nil {
+		t.Error("exported a refused program")
+	}
+	if _, err := closedExport("kernel.kl", app, v); err == nil {
+		t.Error("the program would overwrite the kernel")
+	}
+}
+
+// Even a program that needs no kernel function gets an initialiser that runs.
+func TestClosedExportInitialiser(t *testing.T) {
+	files, err := closedExport("p.kl", []byte("(defun f (X) X)"), closedVerdict{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(files["kernel.kl"], []byte("(defun do ")) {
+		t.Fatalf("shen.initialise calls do, which is missing:\n%s", files["kernel.kl"])
+	}
+}
+
+func TestClosedShakeCommand(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds standalone CLI")
+	}
+	exe, err := closedExe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	err = exec.Command(exe, "shake", "--closed", "tests/closed/refuse-tuple.shen", out).Run()
+	if err == nil {
+		t.Fatal("refused program exited 0")
+	}
+	if _, err := os.Lstat(out); !os.IsNotExist(err) {
+		t.Fatal("a refusal left something behind")
+	}
+	for range 2 { // a second run replaces the first
+		if b, err := exec.Command(exe, "shake", "--closed", "tests/hello.shen", out).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, b)
+		}
+	}
+	if err := exactFiles(out, []string{"kernel.kl", "hello.kl", "yggdrasil.manifest", "yggdrasil.manifest.txt"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestClosedMacrosComeFirst(t *testing.T) {
+	for _, tc := range []struct{ src, late string }{
+		{`(define f X -> X)`, ""},
+		{`(defmacro a X -> X) (defmacro b X -> X) (f 1)`, ""},
+		{`(f 1) (defmacro a X -> X)`, "a"},
+		{`f (defmacro a X -> X)`, "a"},
+		{`"f" (defmacro a X -> X)`, "a"},
+		{`(defmacro a X -> X) (f 1) (defmacro b X -> X)`, "b"},
+		{`(do (defmacro a X -> X) 1)`, "a"},
+		{"\\\\ (f 1) \"\n\\* (g \" *\\ (defmacro a X -> X)", ""},
+		{`(f "(defmacro a")`, ""},
+		{"(f 1) ( defmacro\n a X -> X)", "a"},
+	} {
+		name, late := closedLateMacro(tc.src)
+		if name != tc.late || late != (tc.late != "") {
+			t.Errorf("%s: got %q %v", tc.src, name, late)
+		}
 	}
 }

@@ -1,13 +1,21 @@
 # Spec: the closed profile
 
-**Status**: the checker exists, the compiler does not (January 2027, kernel
-43.9). `yggdrasil check --closed PROG` gives a verdict and builds nothing.
+**Status**: experimental (January 2027, kernel 43.9). The guarantee below is
+tested, not proved.
 **In one line**: compile a pure Shen program to a small binary that contains
 no Shen environment, or refuse and say why.
 
 The ordinary shake asks what can be removed from a Shen image. This profile
 asks whether a program needs the image at all. It is a separate mode. The
 ordinary shake and `--strict` do not change.
+
+```sh
+yggdrasil check --closed PROG          # the verdict only
+yggdrasil shake --closed PROG OUTDIR   # and the slice, if accepted
+```
+
+The slice has the [usual layout](targets.md), so a port's existing builder
+compiles it.
 
 ## Contract
 
@@ -21,18 +29,18 @@ forever, except as listed under [Known differences](#known-differences).
 `REFUSED <function or top>: <rule>: <offending name>`. There are no warnings:
 anything the checker does not recognise is refused. No flag overrides it.
 
-The checker exits 0 when it accepts and 1 when it refuses. It exits 2 when the
-program could not be compiled to KLambda, so there is no verdict.
+Both commands exit 0 on acceptance and 1 on refusal. They exit 2 when the
+program does not compile to KLambda, so there is no verdict.
 
 ## What is assumed
 
 | Area | Assumption |
 |---|---|
-| Source | One file. Names are unique and do not redefine a kernel function or primitive. |
-| Build | The build host and the program's own macros are trusted. Macros expand at build time only. |
-| Start | No `shen.initialise`. Four constants exist: `*stinput*`, `*stoutput*`, `*hush*` = false, `*maximum-print-sequence-size*` = 20. |
+| Source | One file. Names are unique, and are not kernel functions, primitives or names the kernel reserves. |
+| Build | The build host and the program's own macros are trusted. Macros expand at build time only, and come before all other code. |
+| Start | The kernel's initialiser is gone. Four constants exist: `*stinput*`, `*stoutput*`, `*hush*` = false, `*maximum-print-sequence-size*` = 20. |
 | Run | One thread. Input is bytes from standard input. Output is standard output. No files, clock or network. |
-| Order | Top-level forms run in source order. Nothing is reordered, so there is no order to search for. |
+| Order | Top-level forms run in source order. Nothing is reordered, so there is no order to search for. An expression cannot lead to a function defined below it. |
 | Port | The port supplies a fixed prelude (for Common Lisp, the case-sensitive readtable) and correct primitives. Both are outside the guarantee. |
 
 ## What is accepted
@@ -41,7 +49,7 @@ The rules apply to the compiled KLambda, and equally to every kernel function
 it pulls in.
 
 1. **Forms**: `defun`, `if`, `cond`, `and`, `or`, `let`, `lambda`, `freeze`,
-   `thaw`, `do`, `trap-error`, and top-level expressions.
+   `trap-error`, and top-level expressions.
 2. **Named calls**: to a program function, an allowed primitive or an
    accepted kernel function, with exactly its number of arguments. The
    compiler already expands `(+ 1)` and `(fn inc)` into lambdas.
@@ -53,6 +61,10 @@ it pulls in.
    `number?` `string?`, `cn` `pos` `tlstr` `str` `string->n` `n->string`,
    `simple-error` `error-to-string`, `read-byte` `write-byte`
    `write-string` `char-stream?`. `value` may read the four constants.
+6. **Signatures**: `{number --> number}`, or one `(declare f [number -->
+   number])` for a function of the program. They are dropped. Written as
+   `(declare f (number --> number))` the type is a call, which fails in full
+   Shen too.
 
 Rule 4 is what makes rule 3 safe. Full Shen treats a symbol in call position
 as a function name. With no way to create a symbol at run time, and no
@@ -73,48 +85,61 @@ So every function the binary can call is named in its code.
 
 ## Known differences
 
-- **Pattern-match failure** raises a plain error. Full Shen's handler can
-  prompt to track the function, which needs the reader and `eval`.
-- **Printing or comparing a procedure** cannot be refused without types. The
-  profile printer must raise an error, and `=` on procedures is outside the
-  guarantee.
+- **Pattern-match failure** raises a plain error. When the source is loaded,
+  full Shen's handler first prints a prompt to track the function and reads the
+  answer from standard input, even if the program catches the error.
+- **Printing or comparing a procedure** cannot be refused without types. What
+  it gives depends on the port and can change between runs (shen-go prints an
+  address), so it is outside the guarantee.
+- **Output from a macro** while it expands appears when the program is built.
 - **Error text** produced by a port's own primitives, and exhaustion of
   memory or stack, are outside the guarantee.
 
-Typechecking stays optional (`--typecheck`), since untyped pure Shen is valid.
+Typechecking stays separate (`yggdrasil check PROG`), since untyped pure Shen is
+valid.
 
 ## Runtime
 
 Three kernel definitions are [replaced](../checker/closed-runtime.kl) and each
 replacement needs its own equivalence argument: `shen.f-error` (plain error),
 `shen.arg->str` (no vector branch) and `shen.atom->str` (no fallback name for
-procedures). Everything else is copied unchanged. Selection is one worklist traversal,
-O(V + E). [Warshall's closure does not help](reachability.md).
+procedures). Every other definition is the pinned source, byte for byte.
+`shen.initialise` is two assignments, for the constants a port does not supply.
+
+The program is compiled by the kernel's own `bootstrap`. None of the ordinary
+shake runs. Selection is one worklist traversal.
+[Warshall's closure does not help](reachability.md).
 
 ## Evidence so far
 
 The rules are in [checker/closed.shen](../checker/closed.shen) and the tests in
 `closed_test.go`. These are finite observations, not a proof.
 
-- **Verdicts**: 8 of the 28 programs in `tests/` are accepted: `fib`, `hello`,
-  `joy-sum`, `partial`, `stdin-sum`, `typed-bad`, `typed-ok` and
-  `typed-unsigned`. `typed-bad` is ill-typed but pure. `init-order-bad` does
-  not compile, so it gets no verdict. The other 19 are refused.
-- **Refusals**: `tests/closed/` has a small program for each row above, each
-  stating the reason it expects.
-- **Execution**: nine accepted programs were run on the shen-go VM twice, on
-  only the kernel functions the checker lists and on the whole kernel. Output
-  and success or failure agree, including one program that ends in an error.
-- **Size**: `fib` needs 16 kernel functions, about 1.7 KB of KLambda, against
-  19.5 KB from the ordinary shake.
+- **Verdicts**: 6 of the 28 programs in `tests/` are accepted: `fib`, `hello`,
+  `joy-sum`, `partial`, `stdin-sum` and `typed-unsigned`. The other 22 are
+  refused. `tests/closed/` has accepted programs and a small program for each
+  kind of refusal, each stating the verdict it expects.
+- **Execution**: [closed-ports.py](../scripts/closed-ports.py) builds each
+  accepted program with the slice and with the whole kernel, on shen-go and on
+  Shen/JIT, and also loads the source in stock Shen/JIT. All 18
+  agree on output and on success or failure, apart from the tracking prompt.
+- **Size**: `fib` needs 16 kernel functions, 1.8 KB of KLambda, against 19.5 KB
+  from the ordinary shake. The executable is 0.4 MB on Shen/JIT (1.4 MB with the
+  whole kernel) and 3.8 MB on shen-go (7.7 MB).
+- **Time**: 0.1 s for 10 functions, 0.3 s for 100, 3.7 s for 1,000 and 11 s for 2,000
+  (one run each). Large programs grow faster than linearly.
+
+Comparing with a load of the source mattered. It found four programs the first
+version accepted and full Shen rejects: a type written as a call, a call before
+its definition, a reserved name, and a macro used before it is defined.
 
 ## Done when
 
 1. ~~The checker gives the expected verdict, with its reason, on every
    fixture, plus one small fixture per refusal row.~~ Done.
-2. Each accepted fixture matches full Shen on at least two ports, on success
-   and failure, with input supplied where it is read. One VM so far.
-3. Extraction time is measured against program size.
+2. ~~Each accepted fixture matches full Shen on at least two ports, on success
+   and failure, with input supplied where it is read.~~ Done, on Linux x86-64.
+3. ~~Extraction time is measured against program size.~~ Done.
 4. The guarantee is stated and proved for the KLambda subset above, with the
    port and build host listed as trusted.
 
