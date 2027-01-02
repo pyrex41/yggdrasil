@@ -19,7 +19,7 @@ func TestClosureStudy(t *testing.T) {
 		t.Skip("builds the CLI")
 	}
 	tmp := t.TempDir()
-	exe := filepath.Join(tmp, "yg")
+	exe := filepath.Join(tmp, "yg.exe") // Windows runs nothing without the suffix
 	if out, err := exec.Command("go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
 		t.Fatalf("%s: %s", err, out)
 	}

@@ -565,6 +565,9 @@ func run(args []string) int {
 		}
 		return 0
 	}
+	if len(args) > 1 && (args[0] == "check" || args[0] == "shake") && args[1] == "--closed" {
+		return cmdClosed(args[0], args[2:])
+	}
 	if len(args) > 0 && args[0] == "source" {
 		return cmdSource(args[1:])
 	}

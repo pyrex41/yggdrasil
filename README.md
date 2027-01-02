@@ -73,6 +73,11 @@ yggdrasil shake tests/fib.shen out/
 # Typecheck under (tc +) before shaking
 yggdrasil shake tests/typed-ok.shen out/ --typecheck
 
+# Ask whether a program is pure enough to need no Shen environment
+# (docs/closed-profile.md). Says why if not. shake also writes the slice
+yggdrasil check --closed tests/fib.shen
+yggdrasil shake --closed tests/fib.shen closed-out/
+
 # Explain why a kernel function is in the slice
 yggdrasil why tests/fib.shen shen.cons?
 
@@ -82,6 +87,9 @@ yggdrasil facts tests/fib.shen facts-out/
 # List supported kernels and stage-1 hosts
 yggdrasil kernels
 ```
+
+[Shen Programs Without Shen](research/closed-profile/paper.pdf) explains the
+closed profile and what it guarantees.
 
 Compare Shen source and exported KLambda in [four THORN launch configurations](examples/thorn/README.md).
 

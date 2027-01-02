@@ -1,0 +1,5 @@
+(defun shen.f-error (V) (simple-error (cn (str V) ": partial function or unhandled case")))
+
+(defun shen.arg->str (V7118 V7119) (cond ((= V7118 (fail)) "...") ((shen.list? V7118) (shen.list->str V7118 V7119)) ((string? V7118) (shen.str->str V7118 V7119)) (true (shen.atom->str V7118))))
+
+(defun shen.atom->str (V7161) (str V7161))
