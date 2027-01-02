@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -365,7 +366,7 @@ func TestClosedRuns(t *testing.T) {
 			if want := map[bool]int{false: 0, true: 7}[prog == "closed/accept-failure"]; code != want || closed == "" {
 				t.Fatalf("exit %d, want %d, output %q", code, want, closed)
 			}
-			if want, err := os.ReadFile("tests/" + prog + ".expected"); err == nil && !strings.Contains(closed, strings.TrimSpace(string(want))) {
+			if want, err := os.ReadFile("tests/" + prog + ".expected"); err == nil && !strings.Contains(closed, strings.TrimSpace(strings.ReplaceAll(string(want), "\r\n", "\n"))) {
 				t.Fatalf("got %q, want %q", closed, want)
 			}
 			if prog == "fib" {
@@ -528,8 +529,10 @@ func TestClosedBootstrap(t *testing.T) {
 				done := false
 				defer func() {
 					recover()
-					if !done { // a failed run can leave part of a file
-						os.Remove(filepath.Join(dir, strconv.Itoa(i)+".kl"))
+					if !done { // a failed run can leave part of a file, still open
+						if err := os.WriteFile(filepath.Join(dir, strconv.Itoa(i)+".failed"), nil, 0o600); err != nil {
+							t.Fatal(err)
+						}
 					}
 				}()
 				if mode == "kernel" {
@@ -551,10 +554,17 @@ func TestClosedBootstrap(t *testing.T) {
 			t.Fatalf("%s: %v\n%s", mode, err, out)
 		}
 	}
+	compiled := func(mode string, i int) ([]byte, error) {
+		base := filepath.Join(dirs[mode], strconv.Itoa(i))
+		if _, err := os.Stat(base + ".failed"); err == nil {
+			return nil, errors.New("did not compile")
+		}
+		return os.ReadFile(base + ".kl")
+	}
 	failed := 0
 	for i, name := range names {
-		want, err := os.ReadFile(filepath.Join(dirs["kernel"], strconv.Itoa(i)+".kl"))
-		got, err2 := os.ReadFile(filepath.Join(dirs["closed"], strconv.Itoa(i)+".kl"))
+		want, err := compiled("kernel", i)
+		got, err2 := compiled("closed", i)
 		if (err == nil) != (err2 == nil) || !bytes.Equal(got, want) {
 			t.Errorf("%s\nclosed: %v %s\nkernel: %v %s", name, err2, got, err, want)
 		}
