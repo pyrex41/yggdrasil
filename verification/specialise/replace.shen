@@ -1,5 +1,5 @@
 \\ Replacing a function by an equivalent one changes no program.
-\\ Load ../closed/anvil/model.shen and proof.shen first.
+\\ Load answer.shen first.
 
 \\ fns and fns2 are the same functions, except that some with one parameter
 \\ have another body. Where d answers for the first body, d2 gives the same
@@ -11,12 +11,6 @@
                               [= [fns2 f] [some [pair [cons p nil] b2]]]
                               [! v s [more [d [with p v empty-env] b s]
                                            [d2 [with p v empty-env] b2 s]]]]]]]]])
-
-(hol.theorem more-trans [! a b c [==> [more a b] [more b c] [more a c]]]
-  [(hol.simp [more]) (hol.auto [])])
-
-(hol.theorem more-use [! x y [==> [more x y] [~ [= [fst x] timeout]] [= y x]]]
-  [(hol.simp [more])])
 
 \\ The case of one function, with its two bodies taken out of the definition.
 (hol.theorem replaces-cases
@@ -67,12 +61,6 @@
   [(hol.intros [de re]) (fn hol.induct) (hol.auto [])
    (hol.chain [then-more catch-more perform-replace open-frozen-more enter-replace branch-more more-refl])])
 
-(hol.define run-at [[= [run-at port full fns k] [lam env e [eval port full fns k e env]]]])
-
-(hol.theorem more-eval
-  [! k j e env s [more [eval port full fns k e env s] [eval port full fns [+ k j] e env s]]]
-  [(hol.intros [k j e env s]) (hol.simp [more]) (hol.chain [more-calls])])
-
 (hol.theorem replaces-update
   [==> [= [fns f] [some [pair [cons p nil] b]]]
        [! v s [more [d [with p v empty-env] b s] [d2 [with p v empty-env] b2 s]]]
@@ -90,100 +78,59 @@
    [cases [(fn hol.right) (hol.exists p) (hol.exists b2) (hol.exists b) (hol.simp [])]
           [(fn hol.left) (hol.simp [])]]])
 
-\\ Each call of a replaced function may take n more nested calls.
-(hol.define enough.eqs
-  [[= [enough n 0] 0]
-   [= [enough n [suc k]] [suc [+ [enough n k] n]]]])
-
 (define state-type -> [prod [string -> [opt val]] 'a])
 (define run-type -> [env -> exp -> (state-type) -> [prod [res val] (state-type)]])
-(define no-calls
-  -> [: [lam env e [pair timeout]] (run-type)])
 
-\\ The bodies are compared among the functions fns2, where both are run with
-\\ any bound. If they were compared among fns, f could be replaced by a
-\\ function that only calls itself.
+\\ The bodies are compared among the functions fns2, where both are run. If
+\\ they were compared among fns, f could be replaced by a function that only
+\\ calls itself.
 (hol.theorem one-way
-  [! port full fns fns2 p b b2 n
-  [==> [! [d (run-type)] [d2 (run-type)] [==> [! v s [more [d [with p v empty-env] b s] [d2 [with p v empty-env] b2 s]]]
-                    [replaces d d2 fns fns2]]]
-       [! k v s [more [eval port full fns2 k b [with p v empty-env] s]
-                      [eval port full fns2 [+ k n] b2 [with p v empty-env] s]]]
-       [! k e env [s (state-type)] [more [eval port full fns k e env s] [eval port full fns2 [enough n k] e env s]]]]]
-  [(hol.intros [port full fns fns2 p b b2 n re sc]) (fn hol.induct)
+  [! port full fns fns2 p b b2
+    [==> [! [d (run-type)] [d2 (run-type)]
+           [==> [! v s [more [d [with p v empty-env] b s] [d2 [with p v empty-env] b2 s]]]
+                [replaces d d2 fns fns2]]]
+         [! k v s [more [below port full fns2 k [with p v empty-env] b s]
+                        [answer port full fns2 [with p v empty-env] b2 s]]]
+         [! k env e [s (state-type)] [more [below port full fns k env e s] [answer port full fns2 env e s]]]]]
+  [(hol.intros [port full fns fns2 p b b2 re sc]) (fn hol.induct)
    [cases
-     [(hol.intros [e env s])
-      (hol.have rep [replaces (no-calls) (no-calls) fns fns2]
-        [(hol.apply re) (hol.simp [more])])
-      (hol.simp []) (hol.chain [ev-replace start-deepens])]
-     [(hol.intros [k ih e env s])
-      (hol.have up [! e2 env2 s2 [more [eval port full fns k e2 env2 s2]
-                                       [eval port full fns2 [+ [enough n k] n] e2 env2 s2]]]
-        [(hol.intros [e2 env2 s2])
-         (hol.have m [more [eval port full fns2 [enough n k] e2 env2 s2]
-                           [eval port full fns2 [+ [enough n k] n] e2 env2 s2]]
-           [(hol.chain [more-eval])])
-         (hol.use-theorem i ih [e2 env2 s2]) (hol.chain [more-trans])])
-      (hol.have d [deepens [run-at port full fns k] [run-at port full fns2 [+ [enough n k] n]]]
-        [(hol.simp [deepens run-at])])
-      (hol.have rep [replaces [run-at port full fns k] [run-at port full fns2 [+ [enough n k] n]] fns fns2]
-        [(hol.apply re) (hol.intros [v s2]) (hol.simp [run-at])
-         (hol.use-theorem i ih [b [with p v empty-env] s2])
-         (hol.use-theorem j sc [[enough n k] v s2]) (hol.chain [more-trans])])
-      (hol.simp-at d [run-at]) (hol.simp-at rep [run-at]) (hol.simp []) (hol.chain [ev-replace])]]])
+     [(hol.simp []) (hol.chain [more-timeout])]
+     [(hol.intros [k ih env e s])
+      (hol.have d [deepens [below port full fns k] [answer port full fns2]] [(hol.simp [deepens])])
+      (hol.have rep [replaces [below port full fns k] [answer port full fns2] fns fns2]
+        [(hol.apply re) (hol.intros [v s2])
+         (hol.use-theorem i ih [[with p v empty-env] b s2])
+         (hol.have j [more [answer port full fns2 [with p v empty-env] b s2]
+                           [answer port full fns2 [with p v empty-env] b2 s2]]
+           [(hol.chain [answer-least])])
+         (hol.drop ih) (hol.chain [more-trans])])
+      (hol.have w [more [ev port full fns [below port full fns k] e env s]
+                        [ev port full fns2 [answer port full fns2] e env s]] [(hol.chain [ev-replace])])
+      (hol.use-theorem st answer-step [e env s])
+      (hol.simp [eval-ev]) (hol.drop ih) (hol.chain [more-trans answer-step])]]])
 
-\\ Equal from some bounds on, so the second answers whenever the first does.
-(hol.theorem equal-more
-  [! port full g p b b2 n m
-    [==> [! k v s [= [eval port full g [+ k n] b [with p v empty-env] s]
-                     [eval port full g [+ k m] b2 [with p v empty-env] s]]]
-         [! k v s [more [eval port full g k b [with p v empty-env] s]
-                        [eval port full g [+ k m] b2 [with p v empty-env] s]]]]]
-  [(hol.intros [port full g p b b2 n m h k v s])
-   (hol.have a [more [eval port full g k b [with p v empty-env] s]
-                     [eval port full g [+ k n] b [with p v empty-env] s]] [(hol.chain [more-eval])])
-   (hol.simp-at a []) (hol.chain [])])
-
-(hol.theorem equal-back
-  [! port full g p b b2 n m
-    [==> [! k v s [= [eval port full g [+ k n] b [with p v empty-env] s]
-                     [eval port full g [+ k m] b2 [with p v empty-env] s]]]
-         [! k v s [more [eval port full g k b2 [with p v empty-env] s]
-                        [eval port full g [+ k n] b [with p v empty-env] s]]]]]
-  [(hol.intros [port full g p b b2 n m h k v s])
-   (hol.have a [more [eval port full g k b2 [with p v empty-env] s]
-                     [eval port full g [+ k m] b2 [with p v empty-env] s]] [(hol.chain [more-eval])])
-   (hol.simp []) (hol.chain [])])
-
-\\ The bodies b and b2 are equal, with n and m nested calls to spare, both
-\\ before and after f is replaced. Then any expression, in any state, ends with
-\\ the same result and state for both systems, or for neither.
+\\ Each of the bodies b and b2 gives the answer of the other, b2 after f is
+\\ replaced and b before. Then any expression, in any state, has the
+\\ same answer in both systems: the same result and state, or no end.
 (hol.theorem replace
-  [! port full fns f p b b2 n m
+  [! port full fns f p b b2
     [==> [= [fns f] [some [pair [cons p nil] b]]]
-         [! k v s [= [eval port full fns [+ k n] b [with p v empty-env] s]
-                     [eval port full fns [+ k m] b2 [with p v empty-env] s]]]
-         [! k v s [= [eval port full [update fns f [pair [cons p nil] b2]] [+ k n] b [with p v empty-env] s]
-                     [eval port full [update fns f [pair [cons p nil] b2]] [+ k m] b2 [with p v empty-env] s]]]
-         [! k e env s
-           [and [==> [~ [= [fst [eval port full fns k e env s]] timeout]]
-                     [= [eval port full [update fns f [pair [cons p nil] b2]] [enough m k] e env s]
-                        [eval port full fns k e env s]]]
-                [==> [~ [= [fst [eval port full [update fns f [pair [cons p nil] b2]] k e env s]] timeout]]
-                     [= [eval port full fns [enough n k] e env s]
-                        [eval port full [update fns f [pair [cons p nil] b2]] k e env s]]]]]]]
-  [(hol.intros [port full fns f p b b2 n m h old new k e env s])
-   (hol.use-theorem there equal-more [port full [update fns f [pair [cons p nil] b2]] p b b2 n m])
-   (hol.use-theorem back equal-back [port full fns p b b2 n m])
-   (hol.have a [more [eval port full fns k e env s]
-                     [eval port full [update fns f [pair [cons p nil] b2]] [enough m k] e env s]]
-     [(hol.use-theorem w one-way [port full fns [update fns f [pair [cons p nil] b2]] p b b2 m]) (hol.apply w)
+         [! k v s [more [below port full [update fns f [pair [cons p nil] b2]] k [with p v empty-env] b s]
+                        [answer port full [update fns f [pair [cons p nil] b2]] [with p v empty-env] b2 s]]]
+         [! k v s [more [below port full fns k [with p v empty-env] b2 s]
+                        [answer port full fns [with p v empty-env] b s]]]
+         [! env e s [= [answer port full [update fns f [pair [cons p nil] b2]] env e s]
+                       [answer port full fns env e s]]]]]
+  [(hol.intros [port full fns f p b b2 h new old env e s])
+   (hol.have a [! k env e s [more [below port full fns k env e s]
+                                  [answer port full [update fns f [pair [cons p nil] b2]] env e s]]]
+     [(hol.use-theorem w one-way [port full fns [update fns f [pair [cons p nil] b2]] p b b2]) (hol.apply w)
       [cases [(hol.chain [replaces-update])] [(hol.chain [])]]])
-   (hol.have z [more [eval port full [update fns f [pair [cons p nil] b2]] k e env s]
-                     [eval port full fns [enough n k] e env s]]
-     [(hol.use-theorem w one-way [port full [update fns f [pair [cons p nil] b2]] fns p b2 b n]) (hol.apply w)
+   (hol.have z [! k env e s [more [below port full [update fns f [pair [cons p nil] b2]] k env e s]
+                                  [answer port full fns env e s]]]
+     [(hol.use-theorem w one-way [port full [update fns f [pair [cons p nil] b2]] fns p b2 b]) (hol.apply w)
       [cases [(hol.intros [d d2 c]) (hol.use-theorem r replaces-back [fns f p b b2 d d2]) (hol.chain [])] [(hol.chain [])]]])
-   (fn hol.split) (hol.chain [more-use])])
+   (hol.drop new) (hol.drop old) (hol.apply same-answer) (hol.chain [])])
 
 \\ Look a function up after f is replaced.
 (hol.theorem update-same [! fns f v [= [[update fns f v] f] [some v]]]

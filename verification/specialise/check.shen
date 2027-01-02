@@ -1,9 +1,12 @@
 \\ Check one specialised function, and prove the theorem for it.
-\\ (specialise.check Name Params Before After Defs), as bundle.py writes it.
-\\ Defs are the functions that Before may call, as [Name Params Body].
+\\ (specialise.check Name Params Before After Defs Loops), as bundle.py writes it.
+\\ Defs are the functions that either body may call, as [Name Params Body].
+\\ Loops says what each function that ANVIL added does, as [F Args New Vars]:
+\\ New called with Vars gives what F gives with Args, where Vars occur in Args.
+\\ This is only a suggestion, and the proof fails if it is wrong.
 
 (define specialise.check
-  Name [P] Before After Defs ->
+  Name [P] Before After Defs Loops ->
     (let Fns (hol.tm [: fns [string -> [opt [prod [list string] exp]]]])
          Port [var port (run.port-type)]
          F (str-tm Name)
@@ -15,21 +18,26 @@
          Given2 [(use update-same [Fns F New] [])
                  | (map (/. D (specialise.still Fns F New D)) (specialise.others Name Defs))]
          Prims (hol.r-eq-mp (hol.thm list-prims) (hol.r-assume (hol.fm [list-prims Port numeq])))
-         One (specialise.equal Name Port Fns P B B2 (run.rules [Prims | Given]))
-         Two (specialise.equal Name Port Fns2 P B B2 (run.rules [Prims | Given2]))
-         N (specialise.most (hd One) (hd Two))
-         M (specialise.most (hd (tl One)) (hd (tl Two)))
-         Out (use replace [Port (hol.tm [: full bool]) Fns F (str-tm P) B B2 (hol.numeral N) (hol.numeral M)]
-                  [(hol.r-assume (specialise.defined Fns [Name [P] Before]))
-                   ((hd (tl (tl One))) N M) ((hd (tl (tl Two))) N M)])
+         Arg (hol.tm [: arg val])
+         Main [[Arg] [P] [Arg] B [P] [Arg] B2]
+         Pairs (/. SS (map (/. L (specialise.loop SS Port Fns Defs L)) Loops))
+         Rules (run.rules [Prims | Given])
+         Rules2 (run.rules [Prims | Given2])
+         There (specialise.by-calls Rules2 Port Fns2 first [Main | (Pairs Rules)])
+         Back (specialise.by-calls Rules Port Fns second
+                (map (fn specialise.turn) [Main | (Pairs Rules)]))
+         Out (use replace [Port (hol.tm [: full bool]) Fns F (str-tm P) B B2]
+                  [(hol.r-assume (specialise.defined Fns [Name [P] Before])) There Back])
          _ (hol.save (concat (intern Name) .specialised) Out)
-      (do (output "SPECIALISED ~A (nested calls: ~A before, ~A after)~%" Name N M)
+      (do (output "SPECIALISED ~A~A~%" Name
+                  (if (empty? Loops) "" (cn " with the loop " (specialise.names Loops))))
           (map (fn specialise.print-assumed) (hol.thm-hyps Out))
           ok))
-  Name Ps _ _ _ -> (error "~A has ~A parameters, and only one is supported" Name (length Ps)))
+  Name Ps _ _ _ _ -> (error "~A has ~A parameters, and only one is supported" Name (length Ps)))
 
-(define specialise.most
-  A B -> (if (> A B) A B))
+(define specialise.names
+  [[_ _ New _]] -> New
+  [[_ _ New _] | Ls] -> (cn New (cn ", " (specialise.names Ls))))
 
 (define specialise.others
   Name Defs -> (hol.filter-list (/. D (not (= (hd D) Name))) Defs))
@@ -40,29 +48,90 @@
     (use update-other [Fns F New (str-tm G) (specialise.entry Ps E)]
          [(hol.eqf-intro (differ (str-tm G) F)) (hol.r-assume (specialise.defined Fns [G Ps E]))]))
 
-\\ Run both bodies among the functions Table. The result has the extra calls
-\\ that each needs, and a function from N and M, which are at least those, to
-\\ |- ! k arg s. eval (k + N) b = eval (k + M) b2
-(define specialise.equal
-  Name Port Table P B B2 SS ->
-    (let Run (/. K E (hol.tm [eval Port full Table K E [with (str-tm P) arg empty-env] s]))
-         Old (specialise.search SS Run B [0 1 2 4 8 16])
-         New (specialise.search SS Run B2 [0 1 2 4 8 16])
-         _ (specialise.same Name (hd (tl Old)) (hd (tl New)))
-      [(hd Old) (hd New)
-       (/. N (/. M (specialise.for-all
-         (hol.r-trans (specialise.add Run B N)
-           (hol.r-trans (specialise.same Name (specialise.at SS Run B N Old) (specialise.at SS Run B2 M New))
-                        (hol.hol-sym (specialise.add Run B2 M)))))))]))
+\\ -------------------- pairs of runs --------------------
+\\ [Vars Params Args Body Params2 Args2 Body2] is a run of the original and one
+\\ of the new code, for any values of Vars.
 
-(define specialise.at
-  _ _ _ N [N Th] -> Th
-  SS Run B N _ -> (run.all SS (Run (specialise.deeper N) B)))
+(define specialise.loop
+  SS Port Fns Defs [F Args New Vars] ->
+    (let D (specialise.find F Defs)
+         D2 (specialise.find New Defs)
+         Vs (map (/. V [var (intern (cn "x-" V)) val]) Vars)
+         Given (specialise.env Vars Vs)
+         Run (hol.tm [evs Port full Fns [answer Port full Fns] (specialise.exps Args) Given s])
+         Done (hol.after (run.full SS Run) Run)
+      [Vs (hd (tl D)) (specialise.values Args Done) (specialise.exp (hd (tl (tl D))))
+          (hd (tl D2)) Vs (specialise.exp (hd (tl (tl D2))))]))
 
-(define specialise.for-all
-  Th -> (hol.foldl (/. T V (hol.forall-intro V T)) Th
-                   [(hol.tm [: s [prod [string -> [opt val]] 'a]]) (hol.tm [: arg val]) [var k nat]]))
+(define specialise.find
+  F [[F Ps B] | _] -> [F Ps B]
+  F [_ | Ds] -> (specialise.find F Ds)
+  F [] -> (error "~A is not defined" F))
 
+(define specialise.exps
+  [] -> no-exps
+  [E | Es] -> [exps-cons (specialise.exp E) (specialise.exps Es)])
+
+(define specialise.env
+  [] [] -> (hol.const-app empty-env [])
+  [P | Ps] [V | Vs] -> (hol.const-app with [(str-tm P) V (specialise.env Ps Vs)]))
+
+(define specialise.values
+  Args [app [app [const pair _] [app [const ok _] Vs]] _] -> (specialise.items Vs)
+  Args Tm -> (error "the arguments of a loop are not values: ~A" (hol.show Tm)))
+(define specialise.items
+  [const nil _] -> []
+  [app [app [const cons _] V] Vs] -> [V | (specialise.items Vs)])
+
+(define specialise.turn
+  [Vs Ps As B Ps2 As2 B2] -> [Vs Ps2 As2 B2 Ps As B])
+
+\\ |- ! k arg s. more (below k ... b) (answer ... b2) for the first pair, proved
+\\ together with the same for the others by induction on k. Side says which run
+\\ of a pair is the original.
+(define specialise.by-calls
+  SS Port Fns Side Pairs ->
+    (let K [var k nat]
+         S (hol.tm [: s [prod [string -> [opt val]] 'a]])
+         Says (/. N P (specialise.says Port Fns S N P))
+         All (/. N (specialise.conj (map (Says N) Pairs)))
+         Known (specialise.split (length Pairs) (hol.r-assume (All K)))
+         Ih (specialise.zip (/. P Th [[S | (hd P)] (hol.spec-all Th)]) Pairs Known)
+         Zero (hol.conj-thms (map (/. P (match.for-all [S | (reverse (hd P))]
+                 (match.rule first-call (specialise.start Port Fns S P) []))) Pairs))
+         Next (hol.conj-thms (map (/. P (match.for-all [S | (reverse (hd P))]
+                 (match.rule next-call (specialise.step Port Fns K S P) [(match.more [SS Ih Side] 64)]))) Pairs))
+         Th (match.rule by-calls [[abs k nat (All K)]]
+              [(/. G (hol.r-eq-mp (hol.r-refl G) Zero))
+               (/. G (hol.r-eq-mp (hol.r-refl G) (hol.forall-intro K (hol.r-disch (All K) Next))))])
+      (hol.forall-intro K (hd (specialise.split (length Pairs) (hol.forall-elim K Th))))))
+
+(define specialise.says
+  Port Fns S N [Vs Ps As B Ps2 As2 B2] ->
+    (hol.foldl (/. T V (hol.mk-forall (hd (tl V)) (hd (tl (tl V))) T))
+      (hol.fm [more [below Port full Fns N (specialise.env Ps As) B S]
+                    [answer Port full Fns (specialise.env Ps2 As2) B2 S]])
+      [S | (reverse Vs)]))
+
+(define specialise.start
+  Port Fns S [Vs Ps As B Ps2 As2 B2] ->
+    [Port (hol.tm [: full bool]) Fns (specialise.env Ps As) B S
+     (hol.tm [answer Port full Fns (specialise.env Ps2 As2) B2 S])])
+(define specialise.step
+  Port Fns K S [Vs Ps As B Ps2 As2 B2] ->
+    [Port (hol.tm [: full bool]) Fns K (specialise.env Ps As) B S (specialise.env Ps2 As2) B2])
+
+(define specialise.conj
+  [A] -> A
+  [A | As] -> (hol.fm [and A (specialise.conj As)]))
+(define specialise.split
+  1 Th -> [Th]
+  N Th -> [(hol.conj-eliml Th) | (specialise.split (- N 1) (hol.conj-elimr Th))])
+(define specialise.zip
+  _ [] _ -> []
+  F [X | Xs] [Y | Ys] -> [(F X Y) | (specialise.zip F Xs Ys)])
+
+\\ -------------------- terms --------------------
 (define specialise.exp
   E -> (hol.tm [: (name-strings E) exp]))
 
@@ -71,33 +140,6 @@
 
 (define specialise.defined
   Fns [F Ps E] -> (hol.fm [= [Fns (str-tm F)] [some (specialise.entry Ps E)]]))
-
-(define specialise.deeper
-  0 -> [var k nat]
-  N -> (hol.mk-suc (specialise.deeper (- N 1))))
-
-\\ The first number of extra calls that is enough to run B.
-(define specialise.search
-  _ _ _ [] -> (error "this may not end: it needs more than 16 nested calls")
-  SS Run B [N | Ns] ->
-    (let Th (trap-error (run.all SS (Run (specialise.deeper N) B))
-              (/. E (if (= (error-to-string E) "more nested calls are needed")
-                        again
-                        (error (error-to-string E)))))
-      (if (= Th again) (specialise.search SS Run B Ns) [N Th])))
-
-\\ |- eval (k + n) b = eval (suc ... k) b
-(define specialise.add
-  Run B N ->
-    (let Same (hol.prove [= [+ k (hol.numeral N)] (specialise.deeper N)] [(hol.simp [add-suc add-0])])
-      (hol.beta-thm (hol.hol-ap-term [abs k nat (Run [var k nat] B)] Same))))
-
-(define specialise.same
-  Name Old New ->
-    (if (hol.alpha-eq? (hol.rhs Old) (hol.rhs New))
-        (hol.r-trans Old (hol.hol-sym New))
-        (error "~A is not shown to be the same.~%Before: ~A~%After: ~A" Name
-               (hol.show (hol.rhs Old)) (hol.show (hol.rhs New)))))
 
 \\ What the theorem assumes: the primitives on lists, the definitions in the
 \\ program, and the facts about particular numbers that the proof used. The

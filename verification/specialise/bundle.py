@@ -25,10 +25,29 @@ def reached(names, defs):
         f = todo.pop()
         if f in defs and f not in seen:
             seen.append(f)
-            calls = set()
-            terms.exp(defs[f][1], defs[f][0], calls)
-            todo += sorted(calls)
+            todo += called(defs[f][1], defs[f][0])
     return seen
+
+
+def called(body, params):
+    calls = set()
+    terms.exp(body, params, calls)
+    return sorted(calls)
+
+
+def found(form):
+    """The [sim, call, new function, its parameters] in a certificate."""
+    if not isinstance(form, list):
+        return []
+    if form[:1] == ["sim"]:
+        return [form]
+    return [loop for part in form for loop in found(part)]
+
+
+def written(loop):
+    _, (f, *args), new, params = loop
+    return terms.many([terms.name(f), terms.many(terms.exp(a, params) for a in args),
+                       terms.name(new), terms.many(map(terms.name, params))])
 
 
 def main():
@@ -42,15 +61,20 @@ def main():
     params2, body2 = after[name]
     if params != params2:
         sys.exit(f"the parameters of {name} changed")
-    calls = set()
-    terms.exp(body2, params2, calls)
-    added = sorted(calls & set(after) - set(before))
-    if added:
-        sys.exit(f"{name} now calls {', '.join(added)}, which is new. Loops are not supported.")
+    # A function that ANVIL added has the same name in every target.
+    both = {**after, **before}
+    used = reached([name, *called(body2, params2)], both)
+    added = [f for f in used if f not in before]
+    loops = {new: loop for loop in found(terms.hol4.read((bundle / "cert.kl").read_text()))
+             for new in [loop[2]]}
+    for f in added:
+        if f not in loops:
+            sys.exit(f"{name} now calls {f}, and the certificate does not say what it does")
     print("\\\\ Written by bundle.py. Do not edit.\n"
           f"(specialise.check {terms.name(name)} {terms.many(map(terms.name, params))}\n"
           f"  {terms.exp(body, params)}\n  {terms.exp(body2, params2)}\n"
-          f"  {terms.table(reached([name, *sorted(calls)], before), before)})")
+          f"  {terms.table(used, both)}\n"
+          f"  {terms.many(written(loops[f]) for f in added)})")
 
 
 if __name__ == "__main__":

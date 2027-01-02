@@ -1,6 +1,6 @@
 \\ Small interpreters for ANVIL to specialise, each with a fixed program.
 
-(anvil.allow-unfold [band poly steps])
+(anvil.allow-unfold [band poly steps repeated scaled])
 
 \\ A table of price bands, with an unknown price.
 (define band
@@ -37,5 +37,23 @@
   X -> 1 where (noisy X)
   X -> 1)
 
+\\ Instructions repeated an unknown number of times. A loop is left, and it
+\\ prints each time round.
+(define repeated
+  Is N Acc -> (if (= N 0) Acc (repeated Is (- N 1) (steps Is Acc))))
+(define dots
+  X -> (repeated [[show 46] [add 2]] X 0))
+
+\\ A loop with something left to do after each call.
+(define scaled
+  [times K] N -> (if (= N 0) 0 (+ K (scaled [times K] (- N 1)))))
+(define sevens
+  X -> (scaled [times 7] X))
+
+\\ Two loops.
+(define both
+  X -> (+ (repeated [[add 3]] X 1) (scaled [times 5] X)))
+
 (define main
-  -> (output "~A ~A ~A ~A ~A~%" (price-band 60) (cubic 2) (total 3) (greet 1) (by-cond 1)))
+  -> (output "~A ~A ~A ~A ~A ~A ~A ~A~%" (price-band 60) (cubic 2) (total 3) (greet 1) (by-cond 1)
+             (dots 3) (sevens 6) (both 4)))

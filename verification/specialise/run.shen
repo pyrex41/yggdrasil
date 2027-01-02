@@ -1,12 +1,13 @@
 \\ Run a function in the model with an unknown argument, by derived rules.
 \\ The code here need not be trusted: every step is a theorem of the kernel.
 \\
-\\ A computation ends up as one of
+\\ A computation is taken to one of
 \\   [pair r s]                 a result and a state
 \\   [go r s [lam v s1 ...]]    a primitive whose result r is not known, and
 \\                              what follows it
 \\   [choose v x y s]           a test whose outcome is not known
-\\ Two functions whose computations are the same term are equivalent.
+\\   [then [d env b s] f]       a call of the code b, and what follows it. d is
+\\                              [below port full fns k] or [answer port full fns]
 
 \\ -------------------- what is assumed of the primitives --------------------
 \\ numeq says which numerals are equal. What a proof needs to know about
@@ -39,16 +40,6 @@
                          [pair [ok [atom [lbool false]]] w]]]]]]))
 
 \\ -------------------- rules for computations --------------------
-(hol.define below.eqs
-  [[= [below port full fns 0] [lam env b s [pair timeout s]]]
-   [= [below port full fns [suc k]] [lam env b [eval port full fns k b env]]]])
-(hol.theorem eval-ev
-  [! k b env s [= [eval port full fns k b env s] [ev port full fns [below port full fns k] b env s]]]
-  [(fn hol.induct) (hol.auto [])])
-(hol.theorem below-use
-  [! k b env s [= [below port full fns [suc k] env b s] [eval port full fns k b env s]]]
-  [(hol.simp [])])
-
 (hol.define choose [[= [choose v x y s] [branch v [lam z x] [lam z y] s]]])
 (hol.theorem branch-choose [! v f g s [= [branch v f g s] [choose v [f s] [g s] s]]]
   [(fn hol.induct) (hol.auto [choose]) (hol.cases-on a1) (hol.auto [])])
@@ -64,6 +55,9 @@
 (hol.theorem then-pair
   [! r s f [= [then [pair r s] f] [go r s [lam v s1 [f v s1]]]]]
   [(hol.simp [])])
+(hol.theorem then-then
+  [! m f g [= [then [then m f] g] [then m [lam v s1 [then [f v s1] g]]]]]
+  [(hol.intros [m f g]) (hol.cases-on m) (hol.simp [then-go])])
 (hol.theorem go-end [! r s [= [go r s [lam v s1 [pair [ok v] s1]]] [pair r s]]]
   [(fn hol.induct) (hol.auto [])])
 
@@ -73,8 +67,8 @@
 \\ Rules for computations go before the definitions they replace.
 (define run.rules
   Facts -> (hol.simpset (append (map (fn hol.thm)
-                                     [eval-ev below-use branch-choose choose-known then-choose then-go
-                                      then-pair go-end])
+                                     [branch-choose choose-known then-choose then-go then-pair
+                                      then-then go-end])
                                 Facts)))
 
 (define run.root
@@ -158,13 +152,12 @@
   SS Tm -> (let Before (run.look SS Tm (run.first (hol.head Tm)))
                 Th (if (= Before same) (run.root SS Tm) Before)
                 Th2 (if (= Th same) (run.look SS Tm (run.needs (hol.head Tm))) Th)
-             (cases (not (= Th2 same)) (hol.then-conv Th2 (run.steps SS (hol.rhs Th2)))
-                    (= (hol.head-name Tm) below) (error "more nested calls are needed")
-                    true same)))
+             (if (= Th2 same) same (hol.then-conv Th2 (run.steps SS (hol.rhs Th2))))))
 
 \\ A step can copy these, so they are simplified before it.
 (define run.first
-  [const below _] -> [[5 run.full] [7 run.full]]
+  [const below _] -> [[5 run.full] [6 run.steps] [7 run.full]]
+  [const answer _] -> [[4 run.full] [5 run.steps] [6 run.full]]
   [const go _] -> [[1 run.full] [2 run.full]]
   [const rescue _] -> [[1 run.full] [2 run.full]]
   _ -> [])
@@ -194,28 +187,3 @@
   SS [app F X] N N Conv -> (hol.comb same (Conv SS X) F X)
   SS [app F X] I N Conv -> (hol.comb (run.at-arg SS F I (- N 1) Conv) same F X)  where (< I N)
   _ _ _ _ _ -> same)
-
-\\ --- To the end, on every path ---
-(define run.all
-  SS Tm -> (let Th (run.steps SS Tm)
-                Th2 (hol.then-conv Th (run.rest SS (hol.after Th Tm)))
-                End (run.root SS (hol.after Th2 Tm))
-             (hol.then-conv Th2 End)))
-
-(define run.rest
-  SS Tm -> (run.rest-h SS Tm (hol.head Tm)))
-
-(define run.rest-h
-  SS Tm [const pair _] -> (run.full SS Tm)
-  SS Tm [const go _] -> (run.at-arg SS Tm 3 3 (fn run.after))
-  SS Tm [const choose _] ->
-    (let Th (run.at-arg SS Tm 2 4 (fn run.all))
-      (hol.then-conv Th (run.at-arg SS (hol.after Th Tm) 3 4 (fn run.all))))
-  SS Tm H -> (error "cannot follow ~A" (hol.show Tm)))
-
-\\ What follows a primitive, for any value and state it may leave.
-(define run.after
-  SS [abs N Ty [abs M Ty2 B]] ->
-    (hol.simp-abs SS N Ty [abs M Ty2 B]
-      (/. SS2 Tm (hol.simp-abs SS2 (hd (tl Tm)) (hd (tl (tl Tm))) (hd (tl (tl (tl Tm)))) (fn run.all))))
-  _ Tm -> (error "cannot follow ~A" (hol.show Tm)))
