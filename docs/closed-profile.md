@@ -1,7 +1,7 @@
 # Spec: the closed profile
 
 **Status**: experimental (January 2027, kernel 43.9). The guarantee below is
-tested and argued on paper, not machine-checked.
+tested, and proved in HOL4 for a model of KLambda.
 **In one line**: compile a pure Shen program to a small binary that contains
 no Shen environment, or refuse and say why.
 
@@ -19,8 +19,8 @@ compiles it.
 
 ## Contract
 
-**Guarantee (argued in the [paper](../research/closed-profile/paper.pdf), not
-machine-checked).** If a program is accepted, its binary and the
+**Guarantee ([proved in HOL4](../verification/closed/README.md) for a model of
+KLambda, explained in the [paper](../research/closed-profile/paper.pdf)).** If a program is accepted, its binary and the
 same program under full Shen on the same port (the kernel alone, without
 libraries or port extensions) read the same input bytes and
 write the same output bytes, and both finish normally, both fail, or both run
@@ -159,7 +159,8 @@ its definition, a reserved name, and a macro used before it is defined.
    and failure, with input supplied where it is read.~~ Done, on Linux x86-64.
 3. ~~Extraction time is measured against program size.~~ Done.
 4. The guarantee is stated and proved for the KLambda subset above, with the
-   port and build host listed as trusted. Stated and argued in the
-   [paper](../research/closed-profile/paper.pdf). A machine-checked proof is open.
+   port and build host listed as trusted. Done for a model of
+   KLambda in [HOL4](../verification/closed/README.md). The checker itself is
+   not verified.
 
 **Next, in order**: immutable tuples, multiple files. Each is added only with its own rule, fixtures and proof.

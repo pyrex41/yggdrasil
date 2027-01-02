@@ -1,6 +1,6 @@
 #set document(title: "Shen Programs Without Shen: Extraction That Refuses What It Cannot Justify")
 #set page(paper: "us-letter", margin: (x: 25mm, y: 23mm), numbering: "1",
-  header: text(size: 8pt, fill: rgb("116863"))[YGGDRASIL / CLOSED PROFILE #h(1fr) DRAFT FOR REVIEW · 1 JANUARY 2027])
+  header: text(size: 8pt, fill: rgb("116863"))[YGGDRASIL / CLOSED PROFILE #h(1fr) DRAFT FOR REVIEW · 2 JANUARY 2027])
 #set text(size: 10.5pt)
 #set par(leading: 0.68em, justify: false)
 #set heading(numbering: "1.")
@@ -16,7 +16,7 @@
 #text(size: 14pt)[Extraction that refuses what it cannot justify]
 
 #block(fill: rgb("edf5f3"), inset: 11pt)[
-*Abstract.* Yggdrasil extracts a standalone program from a Shen image by deleting what the program does not use. Shen is reflective, so "does not use" is hard to establish, and earlier versions sometimes changed a program's answer. We describe a separate mode, the _closed profile_, that handles a smaller language and refuses every program outside it. The central rule is that no function name may appear as a value. With no way to make a symbol at run time, every function a program can call is then named in its code, and a simple traversal finds them all. We state the conditions under which the extracted program behaves like the original and argue that they suffice. The argument is on paper and has not been machine-checked. All 22 accepted test programs agree with the full kernel on two ports.]
+*Abstract.* Yggdrasil extracts a standalone program from a Shen image by deleting what the program does not use. Shen is reflective, so "does not use" is hard to establish, and earlier versions sometimes changed a program's answer. We describe a separate mode, the _closed profile_, that handles a smaller language and refuses every program outside it. The central rule is that no function name may appear as a value. With no way to make a symbol at run time, every function a program can call is then named in its code, and a simple traversal finds them all. We state the conditions under which the extracted program behaves like the original, and prove in HOL4 that they suffice for a model of KLambda. HOL4 also checks the slices of all 22 accepted test programs against the theorem, and the built programs agree with the full kernel on two ports. The compiler, the ports and our checker remain unverified.]
 
 = The problem
 
@@ -38,7 +38,7 @@ Finding those sixteen looks easy: start from the functions the program calls, ad
 Mark Tarver, who wrote the original Yggdrasil, has called it a "porcupine program" for this reason, and suggested starting again from pure Shen with a tool that says "Sorry, not my game" when a program is out of its reach [1]. This paper follows that advice. Its contribution is a definition of the game:
 
 - a set of syntactic rules, applied to compiled code, that decide whether a program is accepted (Sections 2 and 3)
-- a statement of what acceptance guarantees, with its assumptions and an argument for it (Section 4)
+- a statement of what acceptance guarantees, with its assumptions and a machine-checked proof (Section 4)
 - an implementation, with its cost and its test results (Sections 5 and 6).
 
 Section 7 returns to the questions that prompted the work.
@@ -123,6 +123,8 @@ Three things can happen in an accepted program that the rules do not prevent. Th
 
 == The argument
 
+This is the proof in outline. Section 4.5 describes the HOL4 version.
+
 Call a value _clean_ if it contains no symbol that names a function. In detail: numbers, strings, booleans, `()`, streams and error objects are clean; a symbol is clean if it is not a function's name; a pair is clean if both parts are; a closure is clean if its code is checked and the values it has captured are clean.
 
 #claim("Lemma 1 (values stay clean)")[In either run, every value that checked code computes, binds or stores in a global is clean.]
@@ -141,9 +143,19 @@ Call a value _clean_ if it contains no symbol that names a function. In detail: 
 
 The initial states are related by A3. A definition changes nothing that matters, by Lemma 3, and a signature changes nothing that matters, by A4. Now take any step of checked code. By Lemma 2 both runs find the same function, or both fail. By A1 a primitive gives both the same result and the same input and output. Checked code reads and writes only the program's globals and the four constants, and the program may not assign a global that the kernel uses, so the ignored part of the full run's state cannot affect the step. A call of a replaced function takes a different but finite number of steps and ends in related states, by Lemma 4. So each run can always follow the other. If one stops, the other stops in the same way with the same output. If one never stops, neither does the other. #h(1fr) $square$
 
+== The HOL4 proof
+
+The proof in `verification/closed` is checked by HOL4 [6]. It defines KLambda by an evaluator with a bound on nested calls, and shows that the full run and the slice run give the same result at every bound. That covers runs that never finish. The evaluator has a separate outcome for code that needs a missing function, variable or global, and the theorem says that neither run ever reaches it.
+
+The port is left open. The theorem holds for any primitives that satisfy three conditions, which restate A1 and C2. So that these are known to be satisfiable, the proof includes a small concrete port that meets them, and runs two of the compiled test programs on it. They print what they should.
+
+The rules are also written as a function that HOL4 can execute, and proved to imply the theorem's hypotheses. We ran it on the slices of all 22 accepted programs, next to the unmodified kernel definitions, and HOL4 derived the theorem for each. Six deliberately broken programs or slices are refused. No step is assumed without proof.
+
 == What this does and does not establish
 
-The theorem is about the rules. It is not about the program that implements them, which has been tested but not proved to match. It is also conditional on A1–A5. A3 and A4 are statements about kernel code that could be proved and have only been tested. Nobody has reviewed the argument yet. Writing it was still useful. It showed that the specification described the tracking prompt as something that only happens when source is loaded, when a failure inside `map` also causes it in a compiled program.
+The theorem is about a model. It takes A1--A5 and C1--C3 as given, and it relies on a small Python translator from KLambda to HOL4. A3 and A4 are statements about kernel code that could be proved and have only been tested. The checker that users run is written in Shen and is not verified. For the 22 programs this matters less, because HOL4 checked their slices independently.
+
+The proof found one discrepancy. Two of our replacement kernel functions used different parameter names from the originals, which is harmless but not the exact match the theorem asks for. Writing out the argument had earlier exposed an error in the specification. It described the tracking prompt as something that only happens when source is loaded, when a failure inside `map` also causes it in a compiled program.
 
 = The checker and its cost
 
@@ -167,7 +179,9 @@ Warshall's algorithm finds every pair of functions in which the first can reach 
   [Warshall, one byte per pair], [17 ms], [35,455 reachable pairs],
   [Warshall, packed into machine words], [1.4 ms], [35,455 reachable pairs])
 
-Warshall is affordable at this size, but it does thousands of times more work to produce answers that are then thrown away. It would help a tool that asked about many starting points.
+Warshall is affordable at this size, but it does thousands of times more work to produce answers that are then thrown away. It could help a tool that asked about many starting points in one fixed graph.
+
+Keeping more of Shen's reflection would not change this. When names are data, some edges exist only if something else is reachable: if `eval` can be reached, so can any function whose name the program can build. A worklist can add such edges as it finds them. Warshall's algorithm needs the whole graph first. The hard question is then which edges exist, and no closure algorithm answers it.
 
 = Evidence
 
@@ -180,9 +194,9 @@ Warshall is affordable at this size, but it does thousands of times more work to
 #gridtable(columns: (1fr, auto, auto, auto, auto, auto),
   [*Program*], [*Kernel text*], [*JIT slice*], [*JIT full*], [*Go slice*], [*Go full*],
   [`hello`], [634 B], [398 KB], [1,373 KB], [3.74 MB], [7.66 MB],
-  [`fib`], [1,805 B], [402 KB], [1,373 KB], [3.76 MB], [7.67 MB],
-  [`stdin-sum`], [2,092 B], [404 KB], [1,374 KB], [3.78 MB], [7.68 MB],
-  [`parity`], [3,934 B], [411 KB], [1,376 KB], [3.80 MB], [7.65 MB])
+  [`fib`], [1,853 B], [402 KB], [1,373 KB], [3.76 MB], [7.67 MB],
+  [`stdin-sum`], [2,140 B], [404 KB], [1,374 KB], [3.78 MB], [7.68 MB],
+  [`parity`], [3,982 B], [411 KB], [1,376 KB], [3.80 MB], [7.65 MB])
 
 The ordinary shake keeps about 19,500 bytes of kernel for `fib`. We make no claim about running speed, which was not measured carefully.
 
@@ -193,7 +207,7 @@ The ordinary shake keeps about 19,500 bytes of kernel for `fib`. We make no clai
 #gridtable(columns: (1fr, 1.55fr),
   [*Question*], [*Answer for the closed profile*],
   [How do you choose the right order of assignments from a factorial number?], [You do not. Source order is kept, and a program that depends on a later definition or assignment is refused.],
-  [Is there a correctness proof?], [There is a theorem with a paper argument. It is not machine-checked, and the checker is not proved to implement the rules.],
+  [Is there a correctness proof?], [Yes, in HOL4, for a model of KLambda. The compiler, the port and the Shen checker are not verified.],
   [How is a port's own setup, such as the Common Lisp readtable, separated out?], [It is not extracted. It belongs to the port, which supplies it unchanged, and it falls under A5.],
   [What about macros at run time?], [Macros run only at build time and come first in the file. A program that needs them while running calls a function that is refused.],
   [Are there programs it should give up on?], [Yes, and it does so with reasons. It never produces a doubtful result with a warning.],
@@ -204,7 +218,7 @@ The ordinary shake keeps about 19,500 bytes of kernel for `fib`. We make no clai
 
 Agesen and Ungar extracted applications from Self, where a message can also select its target by name, and used type inference to bound the possibilities [2]. We avoid the analysis by restricting the language. Yvon and Feeley fit a Scheme system with its evaluator into 4 KB [3], which is the better approach for programs that need to evaluate. CompCert removes unused globals with a machine-checked proof of preservation [4], and is the standard this work should be held to. An earlier Yggdrasil paper studies the harder problem of reflective programs [5].
 
-The next step is to mechanise the theorem. The language is small: eight special forms, 27 primitives and a store. The simplest route is to define it in a proof assistant, prove Lemmas 1 to 3 for the rules, and then show that the Shen checker implements them. Lemma 4 concerns three short functions. After that, tuples and programs in several files would widen what is accepted. Each should come with its own rule and its own case in the proof.
+Two gaps remain in the proof. The Shen checker could be verified, or made to emit the evidence that HOL4 now checks for the test programs. The assumptions about the kernel's initialiser and type signatures could be proved from their code. After that, tuples and programs in several files would widen what is accepted. Each should come with its own rule and its own case in the proof.
 
 #set heading(numbering: none)
 = References
@@ -218,6 +232,8 @@ The next step is to mechanise the theorem. The language is small: eight special 
 [4] CompCert. `Unusedglob` and `Unusedglobproof`. https:\//compcert.org/doc/
 
 [5] _What Can a Shen Program See? Tree Shaking in a Reflective Programming Language._ Yggdrasil research draft, December 2026.
+
+[6] The HOL4 theorem prover, Kananaskis-14. https:\//hol-theorem-prover.org
 #set par(hanging-indent: 0pt, spacing: 1.2em)
 
 = Appendix: how to use it and how to repeat the results
@@ -229,4 +245,4 @@ go build -o yggdrasil .
 go test -run TestClosed .                         # rules and fixtures
 ```
 
-The command exits with 0 if the program is accepted, 1 if it is refused, and 2 if it does not compile and so has no verdict. A port's builder compiles the output directory as it would any other Yggdrasil slice. The two-port comparison is `scripts/closed-ports.py`, which lists what it needs at the top. The rules are in `checker/closed.shen`, and the three replaced functions are in `checker/closed-runtime.kl`.
+The command exits with 0 if the program is accepted, 1 if it is refused, and 2 if it does not compile and so has no verdict. A port's builder compiles the output directory as it would any other Yggdrasil slice. The two-port comparison is `scripts/closed-ports.py`, which lists what it needs at the top. The proof is replayed by `verification/closed/check.sh`. The rules are in `checker/closed.shen`, and the three replaced functions are in `checker/closed-runtime.kl`.
