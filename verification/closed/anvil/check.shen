@@ -5,45 +5,6 @@
 \\ every step, so they cannot accept a program that breaks the rules. They need
 \\ not be trusted.
 
-\\ -------------------- names --------------------
-\\ A program mentions the same few strings many times, so each gets a constant,
-\\ such as $shen.app. It is defined as the string it stands for.
-
-(define str-const
-  S -> (let N (str-name S)
-            _ (if (str-known? N)
-                  ok
-                  (do (put N closed.string S) (put N closed.def (hol.def N (hol.string-tm S)))))
-         N))
-
-(define str-name
-  S -> (let N (intern (cn "$" S)) (if (symbol? N) N (text-name S))))
-
-\\ The string is not a symbol, so number it.
-(set closed.*texts* 0)
-(define text-name
-  S -> (trap-error (get S closed.text)
-         (/. E (put S closed.text (concat text. (set closed.*texts* (+ 1 (value closed.*texts*))))))))
-
-(define str-known?
-  N -> (trap-error (string? (get N closed.string)) (/. E false)))
-
-(define str-tm
-  S -> [const (str-const S) string])
-
-\\ Replace the strings in a term by their constants.
-(define name-strings
-  S -> (str-const S)  where (string? S)
-  [X | Xs] -> [(name-strings X) | (name-strings Xs)]
-  X -> X)
-
-(define list-of
-  Ty [] -> (hol.const-at nil [[[tyvar 'a] Ty]])
-  Ty [X | Xs] -> (hol.const-app cons [X (list-of Ty Xs)]))
-
-(define str-list
-  Ss -> (list-of string (map (fn str-tm) Ss)))
-
 \\ The names of the full kernel, in parts so that each is a short list.
 (define define-names
   _ [] -> []

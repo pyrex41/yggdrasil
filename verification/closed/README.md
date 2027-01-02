@@ -25,7 +25,8 @@ ends with `CHECKED 22 programs`.
 | `closedExampleScript.sml` | A small concrete port, two programs run on it, six bad slices refused, and an audit for unproved steps |
 
 [anvil/](anvil/README.md) has the same proof in a HOL kernel written in Shen.
-It needs no HOL4.
+It needs no HOL4. [../specialise](../specialise/README.md) uses the same model to
+check functions that ANVIL has specialised.
 
 ## What is assumed
 

@@ -20,8 +20,8 @@ python3 "$here/programs.py" "$root/KLambda/43.9" "$out/terms" "$out"/slices/*
 # run LOG FILE...: load the proof and then the files
 run() {
     log=$1; shift
-    set -- "$here/model.shen" "$here/proof.shen" "$out/terms/names.shen" \
-        "$here/check.shen" "$here/derive.shen" "$@" "$here/audit.shen"
+    set -- "$here/model.shen" "$here/proof.shen" "$here/strings.shen" \
+        "$out/terms/names.shen" "$here/check.shen" "$here/derive.shen" "$@" "$here/audit.shen"
     for f in data datatype inductive theory tactics kernel; do
         set -- "$anvil/tools/hol-$f.shen" "$@"
     done

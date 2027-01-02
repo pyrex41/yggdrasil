@@ -19,6 +19,7 @@ dependencies must be built (`make test-hol` does that).
 | --- | --- |
 | `model.shen` | KLambda, how it runs, and the rules |
 | `proof.shen` | `closed-profile`, and `one-answer`: two bounds that let a run end give the same answer |
+| `strings.shen` | Constants for the strings of a program, also used by [../../specialise](../../specialise/README.md) |
 | `check.shen` | The rules as derived rules, and `passed`, the theorem for a program |
 | `derive.shen` | Builds the derivation for a program |
 | `programs.py` | Translates slices, using `../programs.py` to read them |
