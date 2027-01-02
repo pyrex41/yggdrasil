@@ -18,7 +18,7 @@ if [ -z "$SELF_HOST" ]; then
     if [ -x "$candidate" ]; then SELF_HOST=$candidate; break; fi
   done
 fi
-[ -n "$SELF_HOST" ] || { echo "self-host: set YGGDRASIL_HOST to a Shen 43.9 host" >&2; exit 3; }
+[ -n "$SELF_HOST" ] || { echo "self-host: set YGGDRASIL_HOST to Shen/JIT 0.16" >&2; exit 3; }
 
 SELF_TMP=$(mktemp -d "${TMPDIR:-/tmp}/yggdrasil-self.XXXXXX")
 cleanup_self() {
@@ -94,7 +94,7 @@ grep -q '^user=yggdrasil.kl$' "$SELF_TMP/slice-a/yggdrasil.manifest.txt"
 
 # Run the emitted full and sliced artifacts in an independent Shen-Go
 # stage-2 VM. The working directory is intentional because the artifact's
-# initialization validates the pinned KLambda/43.9 tree.
+# initialization validates the KLambda tree of the kernel it runs on.
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/full-a" full
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/slice-a" slice
 
@@ -121,13 +121,18 @@ for name in kernel.kl yggdrasil.manifest yggdrasil.manifest.txt; do
 done
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/yggdrasil-seed-first" seed
 YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/memory-engine-seed-first" seed
+# A shake uses the kernel it runs on. The pinned host runs 43.7 and the builtin
+# engine the default kernel, so run the host-built engine on that one as well.
 "$SELF_TMP/yggdrasil" shake "$SELF_ROOT/tests/fib.shen" "$SELF_TMP/builtin" --host builtin
+"$SELF_TMP/yggdrasil" shake --no-shake "$SELF_ROOT/tests/fib.shen" "$SELF_TMP/default-kernel" --host builtin >/dev/null
+cp "$SELF_TMP/slice-a/yggdrasil.kl" "$SELF_TMP/default-kernel/"
+YGGDRASIL_ARTIFACT_ROOT="$SELF_ROOT" "$SELF_TMP/self-artifact-run" "$SELF_TMP/default-kernel" full
 for file in kernel.kl fib.kl yggdrasil.manifest yggdrasil.manifest.txt; do
   test -s "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/full-a/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/yggdrasil-seed-first/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
   cmp "$SELF_TMP/memory-engine-seed-first/downstream/$file" "$SELF_TMP/slice-a/downstream/$file"
-  cmp "$SELF_TMP/builtin/$file" "$SELF_TMP/slice-a/downstream/$file"
+  cmp "$SELF_TMP/builtin/$file" "$SELF_TMP/default-kernel/downstream/$file"
 done
 full_bytes=$(wc -c < "$SELF_TMP/full-a/yggdrasil.kl" | tr -d ' ')
 slice_bytes=$(wc -c < "$SELF_TMP/slice-a/yggdrasil.kl" | tr -d ' ')
