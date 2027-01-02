@@ -160,7 +160,8 @@ its definition, a reserved name, and a macro used before it is defined.
 3. ~~Extraction time is measured against program size.~~ Done.
 4. The guarantee is stated and proved for the KLambda subset above, with the
    port and build host listed as trusted. Done for a model of
-   KLambda in [HOL4](../verification/closed/README.md). The checker itself is
+   KLambda in [HOL4](../verification/closed/README.md) and again in
+   [Shen](../verification/closed/anvil/README.md). The checker itself is
    not verified.
 
 **Next, in order**: immutable tuples, multiple files. Each is added only with its own rule, fixtures and proof.
